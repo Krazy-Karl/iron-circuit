@@ -9,6 +9,12 @@ plaques au sol. Quatre modes :
   - **Fort-Ardoise** : le circuit d'origine, équilibré (≈ 1,4 km) ;
   - **Les Docks** : longues lignes droites et épingles serrées, la vitesse de pointe compte (≈ 1,8 km) ;
   - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km).
+
+  Chaque circuit a **deux raccourcis** signalés par un portique « RACCOURCI » : une piste
+  de terre plus étroite qui coupe un enchaînement de virages. C'est plus court, mais la
+  terre bride la vitesse (60 %) et fait glisser, et on y saute des plaques. Les IA les
+  prennent aussi, une fois sur deux environ. Le choix de la carte affiche un **aperçu du
+  tracé**, raccourcis compris.
 - **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi, sur deux cartes.
   **La Cour** : grande cour à reliefs (deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline
   centrale avec un bouclier, dos-d'âne, tremplins, tonneaux explosifs). Le premier à 10 destructions gagne, sinon
@@ -230,10 +236,42 @@ cinq premières finissent dans un écart d'environ 3 %, le Mastodonte un peu der
 | `F3` | Mesures de performance (images/s, ping, charge du serveur) avec un diagnostic |
 
 Surchauffe : la tourelle refroidit un peu même pendant le tir, et vite dès que tu
-relâches ; une surchauffe bloque le tir 1,5 s. Roquettes : 4 au départ, 8 au maximum,
-2 au minimum après une réapparition.
+relâches ; une surchauffe bloque le tir 1,5 s. Roquettes : 4 au départ, 8 au maximum
+en arène, 2 au minimum après une réapparition.
 
-Plaques au sol : **rouge** +3 roquettes · **ambre** arme arrière · **verte** +35 de blindage.
+**Plaques au sol** : chacune annonce son bonus par un hologramme coloré qui flotte au-dessus
+d'elle (visible de loin) :
+
+| Couleur | Bonus |
+|---|---|
+| Rouge | Roquettes (+3) |
+| Verte | Réparation (+35 de blindage) |
+| Ambre | Mines (×3) |
+| Turquoise | Huile (×2) |
+| Violette | Fumée |
+| Bleue (arène) | Bouclier (+50 pendant 15 s) |
+
+**En course, pas de cumul** : les roquettes se rechargent jusqu'à 4, pas au-delà, et on ne
+garde qu'une arme arrière à la fois. Tant qu'elle n'est pas utilisée (`E`), les plaques
+mines, huile et fumée restent en place pour les autres. En arène, on peut toujours monter
+à 8 roquettes et changer d'arme arrière.
+
+**Manette** (Xbox, PlayStation ou toute manette reconnue par le navigateur, en USB ou
+Bluetooth) : branche-la et appuie sur un bouton, rien à installer.
+
+| Manette | Action |
+|---|---|
+| `RT` / `LT` | Accélérer / freiner, marche arrière |
+| Stick gauche | Diriger (analogique) |
+| Stick droit | Viser (la vue revient vers l'avant si tu le lâches) |
+| `RB` | Mitrailleuse |
+| `LB` | Roquette (maintenir pour verrouiller une roquette guidée) |
+| `A` | Dérapage (saut en mode Balle) |
+| `X` | Turbo |
+| `B` | Arme arrière |
+| `Y` | Recentrer la vue (caméra balle en mode Balle) |
+| `Start` | Pause |
+| Menus | Croix ou stick gauche pour se déplacer, `A` pour valider, `B` pour revenir |
 
 ---
 

@@ -134,6 +134,11 @@ table.arena .c-destr{display:none}
 .btn:hover{background:#ffc45c}
 .btn.ghost{background:var(--plate-2);color:var(--bone);font-size:20px}
 button:focus-visible,input:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
+body.padnav button:focus,body.padnav input:focus{outline:3px solid var(--sodium);outline-offset:3px}
+body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:attr(data-pad);font-size:13px}
+.mapInfo{flex-basis:100%;display:flex;gap:14px;align-items:center}
+.mapPrev{width:240px;height:150px;flex:none;background:#0d0f12;border:1px solid var(--line)}
+@media (max-width:560px){.mapInfo{flex-direction:column;align-items:flex-start}.mapPrev{width:100%;max-width:320px;height:auto;aspect-ratio:8/5}}
 .note{margin:0;font-size:15px;color:var(--dim);letter-spacing:.03em;line-height:1.4}
 .field{display:grid;gap:6px}
 .field input{font:600 22px var(--f-ui);letter-spacing:.06em;text-transform:uppercase;background:var(--plate-2);color:var(--bone);border:1px solid var(--line);border-bottom-width:3px;padding:10px 14px;width:min(320px,100%);-webkit-user-select:text;user-select:text}
@@ -230,8 +235,8 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
     <div class="hud hud-br">
       <div class="speed"><span id="hSpeed">0</span><small>KM/H</small><small id="hGear">1</small></div>
       <div class="slots">
-        <div class="slot" id="slotRocket"><span class="key">CLIC D</span><span class="lbl">ROQUETTES</span><b id="hRockets">3</b></div>
-        <div class="slot empty" id="slotRear"><span class="key">E</span><span class="lbl" id="hRearName">ARME ARRIÈRE</span><b id="hRear">—</b></div>
+        <div class="slot" id="slotRocket"><span class="key" data-pad="LB">CLIC D</span><span class="lbl">ROQUETTES</span><b id="hRockets">3</b></div>
+        <div class="slot empty" id="slotRear"><span class="key" data-pad="B">E</span><span class="lbl" id="hRearName">ARME ARRIÈRE</span><b id="hRear">—</b></div>
       </div>
     </div>
     <div id="grabHint" class="hud" hidden>CLIQUE SUR LE JEU POUR VISER À LA SOURIS</div>
@@ -277,7 +282,7 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
       <div class="diff" id="soloMapBox">
         <span class="lbl">CARTE</span>
         <div class="seg" id="soloMapSeg" role="group" aria-label="Carte"></div>
-        <span class="note mapDesc"></span>
+        <div class="mapInfo"><canvas class="mapPrev" width="480" height="300" aria-hidden="true"></canvas><span class="note mapDesc"></span></div>
       </div>
       <div class="diff" id="soloTimeBox">
         <span class="lbl">DURÉE DU MATCH</span>
@@ -323,13 +328,16 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
       <div><dt><kbd>E</kbd></dt><dd>Arme arrière : huile, mines ou fumée</dd></div>
       <div><dt><kbd>C</kbd><kbd>M</kbd></dt><dd>Recentrer la vue · couper le son</dd></div>
       <div><dt><kbd>B</kbd></dt><dd>Mode Balle : caméra balle ou voiture</dd></div>
+      <div><dt><kbd>Manette</kbd></dt><dd>RT/LT accélérer/freiner · stick droit viser · RB mitrailleuse · LB roquette · A dérapage (saut) · X turbo · B arme arrière · Y recentrer · Start pause</dd></div>
       <div><dt><kbd>Échap</kbd><kbd>F3</kbd></dt><dd>Menu et réglages · mesures de performance</dd></div>
     </dl>
     <div class="pads" aria-label="Plaques au sol">
-      <span><i style="background:#e0402f"></i>Rouge : +3 roquettes</span>
-      <span><i style="background:#ffb22e"></i>Ambre : arme arrière</span>
-      <span><i style="background:#3fc28a"></i>Verte : +35 blindage</span>
-      <span><i style="background:#4aa8ff"></i>Bleue (arène) : bouclier +50</span>
+      <span><i style="background:#e0402f"></i>Roquettes</span>
+      <span><i style="background:#3fc28a"></i>Réparation +35</span>
+      <span><i style="background:#ffb22e"></i>Mines ×3</span>
+      <span><i style="background:#2fd3c0"></i>Huile ×2</span>
+      <span><i style="background:#b779ff"></i>Fumée</span>
+      <span><i style="background:#4aa8ff"></i>Bouclier +50 (arène)</span>
     </div>
     <div class="settings" data-settings></div>
     <p class="note" id="joinNote">Connexion au serveur…</p>
@@ -356,7 +364,7 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
     <div class="diff" id="mapBox">
       <span class="lbl">CARTE</span>
       <div class="seg" id="mapSeg" role="group" aria-label="Carte"></div>
-      <span class="note mapDesc"></span>
+      <div class="mapInfo"><canvas class="mapPrev" width="480" height="300" aria-hidden="true"></canvas><span class="note mapDesc"></span></div>
     </div>
     <div class="diff" id="timeBox">
       <span class="lbl">DURÉE DU MATCH</span>
@@ -535,13 +543,53 @@ const MODES = ['race', 'arena', 'ring', 'ball'];
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
 const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
-const PAD_ORDER = [['rocket', 'rear', 'repair'], ['rear', 'repair', 'rocket'], ['repair', 'rocket', 'rear']];
+const PAD_ORDER = [['rocket', 'oil', 'repair'], ['mines', 'repair', 'rocket'], ['repair', 'rocket', 'smoke']];
 const REAR_KEYS = ['oil', 'mines', 'smoke'], REAR_N = { oil: 2, mines: 3, smoke: 1 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3 };
 // snapshot layout of one car
 const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28 };
 const FL = { alive: 1, finished: 2, turbo: 4, drifting: 8, oil: 16, air: 32 };
 
 TRACKS.ardoise.ctrl = CTRL;
+// shortcuts: [entry sample, exit sample, tangent scale]. A narrower dirt lane that leaves the track
+// where it bends away and joins it further on: shorter, but slower ground and fewer pads.
+TRACKS.ardoise.cuts = [[280, 540, 1.2], [780, 1050, 1.2]];
+TRACKS.docks.cuts = [[190, 340, 1.2], [880, 1180, 0.9]];
+TRACKS.canyon.cuts = [[170, 330, 1.2], [770, 1000, 1.2]];
+const CUT_HALF = 6, CUT_STEP = 1.5;
+function buildCut(T, a, b, k) {
+  const ax = T.PX[a], az = T.PZ[a], bx = T.PX[b], bz = T.PZ[b], m = Math.hypot(bx - ax, bz - az) * k;
+  const dense = [];
+  for (let i = 0; i <= 600; i++) {
+    const t = i / 600, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+    dense.push([h00 * ax + h10 * m * T.TX[a] + h01 * bx + h11 * m * T.TX[b], h00 * az + h10 * m * T.TZ[a] + h01 * bz + h11 * m * T.TZ[b]]);
+  }
+  // even spacing along the curve
+  const pts = [dense[0]]; let acc = 0;
+  for (let i = 1; i < dense.length; i++) {
+    const [x0, z0] = dense[i - 1], [x1, z1] = dense[i]; let seg = Math.hypot(x1 - x0, z1 - z0);
+    while (acc + seg >= CUT_STEP) { const f = (CUT_STEP - acc) / seg; const nx = x0 + (x1 - x0) * f, nz = z0 + (z1 - z0) * f; pts.push([nx, nz]); dense[i - 1] = [nx, nz]; seg = Math.hypot(x1 - nx, z1 - nz); acc = 0; }
+    acc += seg;
+  }
+  pts.push([bx, bz]);
+  const M = pts.length, sc = { a, b, M, half: CUT_HALF, PX: new Float32Array(M), PZ: new Float32Array(M), TX: new Float32Array(M), TZ: new Float32Array(M), NX: new Float32Array(M), NZ: new Float32Array(M) };
+  for (let j = 0; j < M; j++) {
+    sc.PX[j] = pts[j][0]; sc.PZ[j] = pts[j][1];
+    const p0 = pts[Math.max(0, j - 1)], p1 = pts[Math.min(M - 1, j + 1)], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+    sc.TX[j] = (p1[0] - p0[0]) / l; sc.TZ[j] = (p1[1] - p0[1]) / l; sc.NX[j] = -sc.TZ[j]; sc.NZ[j] = sc.TX[j];
+  }
+  sc.x0 = Math.min(...sc.PX) - 20; sc.x1 = Math.max(...sc.PX) + 20; sc.z0 = Math.min(...sc.PZ) - 20; sc.z1 = Math.max(...sc.PZ) + 20;
+  sc.len = (M - 1) * CUT_STEP;
+  sc.nearest = (x, z) => {
+    if (x < sc.x0 || x > sc.x1 || z < sc.z0 || z > sc.z1) return -1;
+    let best = -1, bd = Infinity;
+    for (let j = 0; j < M; j++) { const dx = x - sc.PX[j], dz = z - sc.PZ[j], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
+    return best;
+  };
+  sc.lateral = (x, z, j) => (x - sc.PX[j]) * sc.NX[j] + (z - sc.PZ[j]) * sc.NZ[j];
+  // main-track sample that stands for a point of the shortcut (keeps lap progress counting)
+  sc.mapIdx = j => (a + Math.round((b - a) * j / (M - 1))) % T.N;
+  return sc;
+}
 function buildTrack(THREE, id) {
   const N = C.N, tid = TRACKS[id] ? id : 'ardoise';
   const curve = new THREE.CatmullRomCurve3(TRACKS[tid].ctrl.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
@@ -569,9 +617,33 @@ function buildTrack(THREE, id) {
     return true;
   };
   T.kind = 'track'; T.id = tid; T.name = TRACKS[tid].name;
+  T.cuts = (TRACKS[tid].cuts || []).map(([a, b, k]) => buildCut(T, a, b, k));
+  // which shortcut (if any) holds this point: the one it overflows least
+  T.inCut = (x, z, slack) => {
+    let best = null;
+    for (const sc of T.cuts) {
+      const j = sc.nearest(x, z); if (j < 0) continue;
+      const l = sc.lateral(x, z, j), o = Math.abs(l) - (sc.half - slack);
+      if (!best || o < best.o) best = { sc, j, l, o };
+    }
+    return best;
+  };
+  const isClear0 = T.isClear;
+  T.isClear = (x, z, margin) => {
+    if (!isClear0(x, z, margin)) return false;
+    const m = margin - C.HALF_W + CUT_HALF, m2 = m * m;
+    for (const sc of T.cuts) for (let j = 0; j < sc.M; j += 2) { const dx = x - sc.PX[j], dz = z - sc.PZ[j]; if (dx * dx + dz * dz < m2) return false; }
+    return true;
+  };
   T.collide = (c, onWall) => { collideWalls(T, c, onWall); updateProgress(T, c); };
   // projectile vs walls; o carries a nearest-sample hint in o.idx
-  T.blocked = (o, y) => { o.idx = T.nearest(o.x, o.z, o.idx); return y < 1.4 && Math.abs(T.lateral(o.x, o.z, o.idx)) > C.HALF_W + 0.4; };
+  T.blocked = (o, y) => {
+    o.idx = T.nearest(o.x, o.z, o.idx);
+    if (y >= 1.4 || Math.abs(T.lateral(o.x, o.z, o.idx)) <= C.HALF_W + 0.4) return false;
+    const h = T.cuts.length ? T.inCut(o.x, o.z, -0.4) : null;
+    if (h && h.o <= 0) { o.idx = h.sc.mapIdx(h.j); return false; }
+    return true;
+  };
   T.pads = [];
   PAD_GROUPS.forEach((gi, g) => PAD_LAT.forEach((lat, k) => {
     T.pads.push({ type: PAD_ORDER[g % 3][k], gi, lat, x: PX[gi] + NX[gi] * lat, z: PZ[gi] + NZ[gi] * lat });
@@ -639,7 +711,7 @@ const ARENA = {
     { type: 'shield', x: 0, z: 0, y: 2 },
     { type: 'rocket', x: 48, z: 38, y: P }, { type: 'rocket', x: -48, z: -38, y: P }, { type: 'rocket', x: 84, z: 0, y: 0 }, { type: 'rocket', x: -84, z: 0, y: 0 },
     { type: 'repair', x: -46, z: 30, y: 0 }, { type: 'repair', x: 46, z: -30, y: 0 },
-    { type: 'rear', x: 0, z: 62, y: 0 }, { type: 'rear', x: 0, z: -62, y: 0 }, { type: 'rear', x: -45, z: 0, y: 0 }, { type: 'rear', x: 45, z: 0, y: 0 }
+    { type: 'mines', x: 0, z: 62, y: 0 }, { type: 'mines', x: 0, z: -62, y: 0 }, { type: 'oil', x: -45, z: 0, y: 0 }, { type: 'smoke', x: 45, z: 0, y: 0 }
   ],
   spawns: [[-85, -60], [85, 60], [-85, 60], [85, -60], [-30, -62], [30, 62], [30, -62], [-30, 62]],
   // routes the AI can follow (deck: over a platform, avoided while the vents burn)
@@ -684,7 +756,7 @@ const DEPOT = {
     { type: 'shield', x: 0, z: 0, y: 2.2 },
     { type: 'rocket', x: 30, z: 32, y: 0 }, { type: 'rocket', x: -30, z: -32, y: 0 }, { type: 'rocket', x: -68, z: 68, y: 0 }, { type: 'rocket', x: 68, z: -68, y: 0 },
     { type: 'repair', x: -30, z: 34, y: 0 }, { type: 'repair', x: 30, z: -34, y: 0 },
-    { type: 'rear', x: 0, z: 70, y: 0 }, { type: 'rear', x: 0, z: -70, y: 0 }, { type: 'rear', x: 72, z: 0, y: 0 }, { type: 'rear', x: -72, z: 0, y: 0 }
+    { type: 'oil', x: 0, z: 70, y: 0 }, { type: 'mines', x: 0, z: -70, y: 0 }, { type: 'smoke', x: 72, z: 0, y: 0 }, { type: 'mines', x: -72, z: 0, y: 0 }
   ],
   spawns: [[-70, -70], [70, 70], [-70, 70], [70, -70], [-20, -72], [20, 72], [-72, 30], [72, -30]],
   routes: [{ pts: [[-26, 0], [-10, 0], [0, 0], [10, 0], [26, 0]] }, { pts: [[26, 0], [10, 0], [0, 0], [-10, 0], [-26, 0]] }]
@@ -716,7 +788,7 @@ const RING = {
   pads: [
     { type: 'shield', x: 0, z: 0, y: 0 },
     ...[0, 1, 2, 3].map(k => ({ type: 'rocket', x: Math.sin(k * PI / 2 + PI / 4) * 42, z: Math.cos(k * PI / 2 + PI / 4) * 42, y: 0 })),
-    ...[0, 1, 2, 3].map(k => ({ type: k % 2 ? 'rear' : 'repair', x: Math.sin(k * PI / 2) * 66, z: Math.cos(k * PI / 2) * 66, y: 0 }))
+    ...[0, 1, 2, 3].map(k => ({ type: k === 1 ? 'mines' : k === 3 ? 'oil' : 'repair', x: Math.sin(k * PI / 2) * 66, z: Math.cos(k * PI / 2) * 66, y: 0 }))
   ],
   spawns: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.sin(k * PI / 4 + PI / 8) * 74, Math.cos(k * PI / 4 + PI / 8) * 74])
 };
@@ -854,13 +926,14 @@ function carPhysics(T, c, ctl, dt, onWall) {
   const turbo = !air && ctl.turbo && c.nitro > 0.02 && vF > 2 && ctl.throttle;
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
   else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
-  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul;
+  const dirt = c.dirt && !air;
+  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul * (dirt ? 0.6 : 1);
   if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
   vF -= vF * 0.06 * dt;
   if (vF > maxF) vF -= (vF - maxF) * 2.2 * dt;
-  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1);
+  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1) * (dirt ? 0.7 : 1);
   if (ctl.drift) vF -= vF * 0.2 * dt;
   if (c.oil > 0) grip = 0.45;
   if (air) grip = 0.3;
@@ -876,8 +949,16 @@ function carPhysics(T, c, ctl, dt, onWall) {
 function collideWalls(T, c, onWall) {
   const i = T.nearest(c.x, c.z, c.idx); c.idx = i;
   const d = T.lateral(c.x, c.z, i), lim = C.HALF_W - C.CAR_R;
+  c.dirt = false;
   if (Math.abs(d) <= lim) return;
-  const s = Math.sign(d), pen = Math.abs(d) - lim, NX = T.NX[i], NZ = T.NZ[i];
+  let s = Math.sign(d), pen = Math.abs(d) - lim, NX = T.NX[i], NZ = T.NZ[i];
+  // off the main road: maybe on a shortcut (then its own walls hold the car)
+  const h = T.cuts && T.cuts.length ? T.inCut(c.x, c.z, C.CAR_R) : null;
+  if (h && h.o < pen) {
+    c.idx = h.sc.mapIdx(h.j); c.dirt = true;
+    if (h.o <= 0) return;
+    s = Math.sign(h.l); pen = h.o; NX = h.sc.NX[h.j]; NZ = h.sc.NZ[h.j];
+  }
   c.x -= NX * s * pen; c.z -= NZ * s * pen;
   const vn = (c.vx * NX + c.vz * NZ) * s;
   if (vn > 0) {
@@ -1037,11 +1118,15 @@ function createRace(T, opts) {
     ev({ e: 'drop', c: c.id });
   }
   function pickup(c, p) {
-    if (p.type === 'rocket') { if (c.rockets >= C.ROCKETS_MAX) return false; c.rockets = Math.min(C.ROCKETS_MAX, c.rockets + C.ROCKETS_PAD); }
+    // race: no hoarding. Rockets refill up to the starting count, and a rear weapon
+    // must be used up before another one can be picked up.
+    const rCap = ARENA_MODE ? C.ROCKETS_MAX : C.ROCKETS_START;
+    if (p.type === 'rocket') { if (c.rockets >= rCap) return false; c.rockets = Math.min(rCap, c.rockets + C.ROCKETS_PAD); }
+    else if (REAR_N[p.type]) { if (c.rear && (!ARENA_MODE || c.rear === p.type && c.rearN >= REAR_N[p.type])) return false; c.rear = p.type; c.rearN = REAR_N[p.type]; }
     else if (p.type === 'repair') { if (c.armor >= c.maxArmor) return false; c.armor = Math.min(c.maxArmor, c.armor + 35); }
     else if (p.type === 'shield') { if (c.shield >= 45) return false; c.shield = 50; c.shieldT = 15; }
     else { c.rear = REAR_KEYS[Math.floor(Math.random() * 3)]; c.rearN = REAR_N[c.rear]; }
-    ev({ e: 'pick', c: c.id, type: p.type, rear: c.rear, n: c.rearN });
+    ev({ e: 'pick', c: c.id, type: p.type, rear: c.rear, n: c.rearN, rk: c.rockets });
     return true;
   }
   function damage(c, amt, src) {
@@ -1166,8 +1251,9 @@ function createRace(T, opts) {
     if (a.padLock <= 0) {
       let want = null;
       if (c.armor < 0.6 * c.maxArmor) want = 'repair'; else if (c.rockets < 3) want = 'rocket'; else if (!c.rear) want = 'rear';
+      const rcap = C.ROCKETS_START;
       if (want) for (const p of R.pads) {
-        if (!p.active || p.type !== want) continue;
+        if (!p.active || (want === 'rear' ? !REAR_N[p.type] : p.type !== want) || (want === 'rocket' && c.rockets >= rcap)) continue;
         let ahead = p.gi - c.idx; if (ahead < 0) ahead += N;
         if (ahead > 15 && ahead < 110) { a.laneTarget = p.lat; a.laneT = 2; a.padLock = 1.5; break; }
       }
@@ -1179,12 +1265,40 @@ function createRace(T, opts) {
       if (dx * dx + dz * dz < 900 && s.owner !== c && dx * Math.sin(c.h) + dz * Math.cos(c.h) > 0) a.laneTarget = clamp(a.lane + (T.lateral(s.x, s.z, c.idx) > a.lane ? -5 : 5), -7, 7);
     }
     const look = Math.floor(12 + Math.abs(spd) * 0.55);
-    const ti = (c.idx + look) % N;
-    const tx = T.PX[ti] + T.NX[ti] * a.lane, tz = T.PZ[ti] + T.NZ[ti] * a.lane;
+    // shortcuts: decide once per lap on the way in, then follow the dirt lane to its end
+    if (T.cuts.length && !c.finished) {
+      const lap = Math.floor(c.progress / N);
+      if (a.cut == null) T.cuts.forEach((sc, k) => {
+        let ahead = sc.a - c.idx; if (ahead < 0) ahead += N;
+        const key = lap * 10 + k;
+        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; if (Math.random() < (opts.cutRate != null ? opts.cutRate : 0.3 + 0.3 * D.aggr)) a.cut = k; }
+      });
+      else {
+        const sc = T.cuts[a.cut]; let into = c.idx - sc.a; if (into < -N / 2) into += N;
+        if (into > (sc.b - sc.a) - 6 || into < -90) a.cut = null;
+      }
+    }
+    let tx, tz, bend;
+    const sc = a.cut != null ? T.cuts[a.cut] : null;
+    let into = sc ? c.idx - sc.a : 0; if (into < -N / 2) into += N;
+    if (sc && into > -14) {
+      const j = Math.max(0, sc.nearest(c.x, c.z));
+      // missed the way in (still on the main road, past the fork and away from the lane): give up
+      if (!c.dirt && into > 12 && Math.abs(sc.lateral(c.x, c.z, j)) > sc.half + 2) a.cut = null;
+      // short aim until on the dirt, so the line in never cuts through the wall
+      const lj = Math.round(look * T.SEG / 1.5 * (c.dirt || j > 20 ? 1 : 0.4)), jt = Math.min(sc.M - 1, j + lj), jf = Math.min(sc.M - 1, j + lj * 2 + 12);
+      tx = sc.PX[jt] + sc.NX[jt] * a.lane * 0.35; tz = sc.PZ[jt] + sc.NZ[jt] * a.lane * 0.35;
+      bend = Math.abs(wrapA(Math.atan2(sc.TX[jf], sc.TZ[jf]) - Math.atan2(sc.TX[j], sc.TZ[j]))) + 0.15;
+    } else {
+      const ti = (c.idx + look) % N;
+      // lining up for a shortcut: stay near the middle so the entry is clean
+      const lane = sc ? a.lane * 0.3 : a.lane;
+      tx = T.PX[ti] + T.NX[ti] * lane; tz = T.PZ[ti] + T.NZ[ti] * lane;
+      const far = (c.idx + look * 2 + 20) % N;
+      bend = Math.abs(wrapA(T.tangAng(far) - T.tangAng(c.idx)));
+    }
     let diff = wrapA(Math.atan2(tx - c.x, tz - c.z) - c.h);
     if (a.blind > 0) diff += Math.sin(R.time * 3.3 + a.seed) * 0.5;
-    const far = (c.idx + look * 2 + 20) % N;
-    const bend = Math.abs(wrapA(T.tangAng(far) - T.tangAng(c.idx)));
     // rubber band against the leading human
     let mul = D.speed;
     const hs = humanCars().filter(h => !h.finished);
@@ -1602,7 +1716,11 @@ function createRace(T, opts) {
       if (!p.active) { p.t -= dt; if (p.t <= 0) p.active = true; continue; }
       for (const c of R.cars) {
         if (!c.alive || c.finished) continue;
-        if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 7 && Math.abs((c.y || 0) - (p.y || 0)) < 1.5 && pickup(c, p)) { p.active = false; p.t = p.type === 'shield' ? 25 : 8; break; }
+        if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 7 && Math.abs((c.y || 0) - (p.y || 0)) < 1.5) {
+          if (pickup(c, p)) { p.active = false; p.t = p.type === 'shield' ? 25 : 8; break; }
+          // tell a human why the pad stayed (once every 2 s)
+          if (c.human && (p.type === 'rocket' || REAR_N[p.type]) && !(c.fullT > R.time)) { c.fullT = R.time + 2; ev({ e: 'full', c: c.id, w: p.type === 'rocket' ? 'rocket' : 'rear' }); }
+        }
       }
     }
     // arena vents: warning at 15 s of each 20 s cycle, fire from 17 s
@@ -1805,47 +1923,85 @@ const wallTex = (() => {
 const concreteTex = (() => { const [c, g] = cv(64, 64); g.fillStyle = '#6a6761'; g.fillRect(0, 0, 64, 64); speckle(g, 64, 64, 300, ['#5a5752', '#77746d']); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
 const groundTex = (() => { const [c, g] = cv(256, 256); g.fillStyle = '#17171a'; g.fillRect(0, 0, 256, 256); speckle(g, 256, 256, 5000, ['#1d1c1f', '#121214', '#232125', '#1a1816']); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(90, 90); return t; })();
 const checkerTex = (() => { const [c, g] = cv(256, 32); for (let x = 0; x < 16; x++) for (let y = 0; y < 2; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#eee'; g.fillRect(x * 16, y * 16, 16, 16); } return new THREE.CanvasTexture(c); })();
-const PAD_COL = { rocket: '#e0402f', rear: '#ffb22e', repair: '#3fc28a', shield: '#4aa8ff' };
-const PAD_TXT = { rocket: 'ROQUETTES', rear: 'ARRIÈRE', repair: 'RÉPARATION', shield: 'BOUCLIER' };
-function padTex(type) {
-  const [c, g] = cv(128, 128), col = PAD_COL[type];
-  g.fillStyle = '#0f1114'; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = col; g.lineWidth = 7; g.strokeRect(6, 6, 116, 116);
-  g.fillStyle = col; g.strokeStyle = col;
-  g.save(); g.translate(64, 56);
+const PAD_COL = { rocket: '#e0402f', repair: '#3fc28a', shield: '#4aa8ff', oil: '#2fd3c0', mines: '#ffb22e', smoke: '#b779ff' };
+const PAD_TXT = { rocket: 'ROQUETTES', repair: 'RÉPARATION', shield: 'BOUCLIER', oil: 'HUILE', mines: 'MINES', smoke: 'FUMÉE' };
+const PAD_TYPES = Object.keys(PAD_COL);
+// one icon per bonus, drawn around (0, 0) in the current colour
+function padIcon(g, type) {
   if (type === 'rocket') {
     g.fillRect(-8, -22, 16, 38);
     g.beginPath(); g.moveTo(-8, -22); g.lineTo(0, -38); g.lineTo(8, -22); g.fill();
     g.beginPath(); g.moveTo(-8, 6); g.lineTo(-18, 22); g.lineTo(-8, 16); g.fill();
     g.beginPath(); g.moveTo(8, 6); g.lineTo(18, 22); g.lineTo(8, 16); g.fill();
-  } else if (type === 'rear') {
+  } else if (type === 'mines') {
     g.beginPath(); g.arc(0, 0, 15, 0, TAU); g.fill(); g.lineWidth = 5;
     for (let k = 0; k < 8; k++) { const a = k * TAU / 8; g.beginPath(); g.moveTo(Math.cos(a) * 14, Math.sin(a) * 14); g.lineTo(Math.cos(a) * 26, Math.sin(a) * 26); g.stroke(); }
+  } else if (type === 'oil') {
+    g.beginPath(); g.moveTo(0, -30); g.bezierCurveTo(6, -14, 20, -2, 20, 10); g.arc(0, 10, 20, 0, PI); g.bezierCurveTo(-20, -2, -6, -14, 0, -30); g.fill();
+    g.save(); g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.arc(-7, 10, 5, 0, TAU); g.fill(); g.restore();
+  } else if (type === 'smoke') {
+    for (const [x, y, rr] of [[-14, 8, 13], [4, 2, 17], [18, 12, 11], [-4, -14, 12]]) { g.beginPath(); g.arc(x, y, rr, 0, TAU); g.fill(); }
   } else if (type === 'shield') {
     g.lineWidth = 7; g.beginPath();
     for (let k = 0; k < 6; k++) { const a = k * TAU / 6 - PI / 2; g[k ? 'lineTo' : 'moveTo'](Math.cos(a) * 24, Math.sin(a) * 24); }
     g.closePath(); g.stroke(); g.beginPath(); g.arc(0, 0, 8, 0, TAU); g.fill();
   } else { g.fillRect(-8, -26, 16, 52); g.fillRect(-26, -8, 52, 16); }
-  g.restore();
-  g.font = '700 15px "Saira Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText(PAD_TXT[type], 64, 112);
+}
+const PAD_FONT = '700 15px "Saira Condensed", "Arial Narrow", sans-serif';
+function padTex(type) {
+  const [c, g] = cv(128, 128), col = PAD_COL[type];
+  g.fillStyle = '#0f1114'; g.fillRect(0, 0, 128, 128);
+  g.strokeStyle = col; g.lineWidth = 7; g.strokeRect(6, 6, 116, 116);
+  g.fillStyle = col; g.strokeStyle = col;
+  g.save(); g.translate(64, 56); padIcon(g, type); g.restore();
+  g.font = PAD_FONT; g.textAlign = 'center'; g.fillText(PAD_TXT[type], 64, 112);
   return new THREE.CanvasTexture(c);
 }
-const padTexs = { rocket: padTex('rocket'), rear: padTex('rear'), repair: padTex('repair'), shield: padTex('shield') };
+// the floating hologram: glowing icon and label on a transparent card, with scanlines
+function holoTex(type) {
+  const [c, g] = cv(128, 160), col = PAD_COL[type];
+  g.fillStyle = col; g.strokeStyle = col; g.shadowColor = col; g.shadowBlur = 14;
+  g.save(); g.translate(64, 62); g.scale(1.45, 1.45); padIcon(g, type); g.restore();
+  g.font = '700 22px "Saira Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.fillText(PAD_TXT[type], 64, 146);
+  g.shadowBlur = 0; g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,.45)';
+  for (let y = 0; y < 160; y += 4) g.fillRect(0, y, 128, 2);
+  return new THREE.CanvasTexture(c);
+}
+const padTexs = {}, holoTexs = {};
+for (const t of PAD_TYPES) { padTexs[t] = padTex(t); holoTexs[t] = holoTex(t); }
+// light column: bright at the floor, fading up, with bands that scroll
+const beamTex = (() => {
+  const [c, g] = cv(4, 128);
+  for (let y = 0; y < 128; y++) { const f = 1 - y / 127, band = (y % 16) < 9 ? 1 : 0.55; g.fillStyle = 'rgba(255,255,255,' + (f * f * band).toFixed(3) + ')'; g.fillRect(0, y, 4, 1); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+})();
 
 /* ================= Track ================= */
-function ribbon(offA, offB, yA, yB, vScale) {
-  const pos = [], uv = [], idx = [];
-  for (let i = 0; i <= N; i++) {
-    const k = i % N, v = i * SEG / vScale;
-    pos.push(PX[k] + NX[k] * offA, yA, PZ[k] + NZ[k] * offA, PX[k] + NX[k] * offB, yB, PZ[k] + NZ[k] * offB);
+// a strip along a path L (PX/PZ/NX/NZ): closed loop of n samples, or open; skip(i) drops the quad i→i+1
+function ribbonOn(L, n, closed, seg, offA, offB, yA, yB, vScale, skip) {
+  const pos = [], uv = [], idx = [], last = closed ? n : n - 1;
+  for (let i = 0; i <= last; i++) {
+    const k = i % n, v = i * seg / vScale;
+    pos.push(L.PX[k] + L.NX[k] * offA, yA, L.PZ[k] + L.NZ[k] * offA, L.PX[k] + L.NX[k] * offB, yB, L.PZ[k] + L.NZ[k] * offB);
     uv.push(0, v, 1, v);
-    if (i < N) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+    if (i < last && !(skip && skip(k))) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
+function ribbon(offA, offB, yA, yB, vScale, skip) { return ribbonOn({ PX, PZ, NX, NZ }, N, true, SEG, offA, offB, yA, yB, vScale, skip); }
+const dirtTex = (() => { const [c, g] = cv(128, 128); g.fillStyle = '#4a3a28'; g.fillRect(0, 0, 128, 128); speckle(g, 128, 128, 1400, ['#3a2d1f', '#5b4832', '#66553f', '#2e241a']);
+  g.fillStyle = 'rgba(0,0,0,.22)'; for (const x of [34, 94]) g.fillRect(x, 0, 10, 128);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+const cutSignTex = (() => {
+  const [c, g] = cv(512, 96); g.fillStyle = '#121418'; g.fillRect(0, 0, 512, 96);
+  g.save(); g.beginPath(); g.rect(0, 0, 512, 14); g.rect(0, 82, 512, 14); g.clip(); g.fillStyle = '#ffb22e';
+  for (let x = -40; x < 540; x += 28) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 14, 0); g.lineTo(x + 28, 96); g.lineTo(x + 14, 96); g.fill(); } g.restore();
+  g.fillStyle = '#ffb22e'; g.font = '700 48px "Saira Stencil One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('RACCOURCI  ▶', 256, 50);
+  return new THREE.CanvasTexture(c);
+})();
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), stdMat({ map: groundTex, roughness: 1, metalness: 0 }));
 ground.rotation.x = -PI / 2; ground.position.set(20, -0.03, 170); scene.add(ground);
 // each map's scenery lives in its own group; only the current map is shown
@@ -1857,10 +2013,35 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
 {
   const wallMat = stdMat({ map: wallTex, roughness: 0.9, side: THREE.DoubleSide });
   const capMat = stdMat({ map: concreteTex, roughness: 0.95, side: THREE.DoubleSide });
+  // the main walls open where a shortcut leaves or joins
+  const gapAt = (i, s) => { if (!Tk.cuts.length) return false; const o = s * (HALF_W + 0.75), h = Tk.inCut(PX[i] + NX[i] * o, PZ[i] + NZ[i] * o, -0.6); return !!h && h.o < 0; };
   for (const s of [-1, 1]) {
-    trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 0.4), s * (HALF_W + 0.4), 0, 1.3, 5), wallMat));
-    trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 1.1), s * (HALF_W + 1.1), 0, 1.3, 5), wallMat));
-    trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 0.4), s * (HALF_W + 1.1), 1.3, 1.3, 5), capMat));
+    const gap = new Uint8Array(N); for (let i = 0; i < N; i++) gap[i] = gapAt(i, s) ? 1 : 0;
+    const skip = i => gap[i] || gap[(i + 1) % N];
+    trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 0.4), s * (HALF_W + 0.4), 0, 1.3, 5, skip), wallMat));
+    trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 1.1), s * (HALF_W + 1.1), 0, 1.3, 5, skip), wallMat));
+    trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 0.4), s * (HALF_W + 1.1), 1.3, 1.3, 5, skip), capMat));
+  }
+  // shortcuts: a dirt lane with its own walls (cut where it overlaps the main road) and a sign over the way in
+  const dirtMat = stdMat({ map: dirtTex, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  const steel = stdMat({ color: 0x3a3e45, roughness: 0.5, metalness: 0.7 });
+  for (const sc of Tk.cuts) {
+    trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, -(sc.half + 0.6), sc.half + 0.6, 0.006, 0.006, 8), dirtMat));
+    for (const s of [-1, 1]) {
+      const onMain = new Uint8Array(sc.M);
+      for (let j = 0; j < sc.M; j++) { const o = s * (sc.half + 0.75), x = sc.PX[j] + sc.NX[j] * o, z = sc.PZ[j] + sc.NZ[j] * o, i = Tk.nearest(x, z, sc.mapIdx(j)); onMain[j] = Math.abs(Tk.lateral(x, z, i)) < HALF_W + 1.3 ? 1 : 0; }
+      const skip = j => onMain[j] || onMain[j + 1];
+      trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 0.4), s * (sc.half + 0.4), 0, 1.3, 5, skip), wallMat));
+      trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 1.1), s * (sc.half + 1.1), 0, 1.3, 5, skip), wallMat));
+      trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 0.4), s * (sc.half + 1.1), 1.3, 1.3, 5, skip), capMat));
+    }
+    // sign just past the point where the lane leaves the main road
+    let j0 = 0; while (j0 < sc.M - 1 && Math.abs(Tk.lateral(sc.PX[j0], sc.PZ[j0], Tk.nearest(sc.PX[j0], sc.PZ[j0], sc.mapIdx(j0)))) < HALF_W + sc.half + 2) j0++;
+    const gan = new THREE.Group(); gan.position.set(sc.PX[j0], 0, sc.PZ[j0]); gan.rotation.y = Math.atan2(sc.TX[j0], sc.TZ[j0]); trackRoot.add(gan);
+    for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.6), steel); p.position.set(s * (sc.half + 1.8), 3, 0); gan.add(p); }
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(sc.half * 2 + 4, 1.4, 0.6), steel); beam.position.y = 5.6; gan.add(beam);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(sc.half * 2 + 3.4, 1.2), new THREE.MeshBasicMaterial({ map: cutSignTex, side: THREE.DoubleSide }));
+    sign.position.set(0, 5.6, -0.32); sign.rotation.y = PI; gan.add(sign);
   }
 }
 {
@@ -1937,32 +2118,65 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
 mergeScenery(trackRoot.children.filter(o => o.isMesh || (o.isGroup && o.children.length)), trackRoot);
 }
 
-/* pads: per map, 3 instanced meshes (one per type) + 1 instanced glow */
+/* pads: per map, a floor tile per type, a light column and a floating hologram above each pad */
 const padOn = new THREE.Color(1, 1, 1), padOff = new THREE.Color(0.25, 0.25, 0.25), zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
 const padDummy = new THREE.Object3D(); padDummy.rotation.order = 'YXZ';
 const padGlows = [];
+const beamGeo = new THREE.CylinderGeometry(1.75, 1.75, 4.2, 20, 1, true); beamGeo.translate(0, 2.1, 0);
+const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+beamMat.userData.inkKeep = true;
+const holoMats = {};
+for (const t of PAD_TYPES) { holoMats[t] = new THREE.MeshBasicMaterial({ map: holoTexs[t], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); holoMats[t].userData.inkKeep = true; }
+const holoGeo = new THREE.PlaneGeometry(3, 3.75);
 function buildPads(list, root, rot) {
-  const im = {}, glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: radialTex, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }), list.length);
-  for (const type of ['rocket', 'rear', 'repair', 'shield']) {
-    im[type] = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.8, 3.8), new THREE.MeshBasicMaterial({ map: padTexs[type] }), Math.max(1, list.filter(p => p.type === type).length));
+  const im = {}, holo = {}, glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: radialTex, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, list.length));
+  const beam = new THREE.InstancedMesh(beamGeo, beamMat, Math.max(1, list.length)); beam.count = list.length;
+  for (const type of PAD_TYPES) {
+    const n = list.filter(p => p.type === type).length;
+    if (!n) continue;
+    im[type] = new THREE.InstancedMesh(new THREE.PlaneGeometry(3.8, 3.8), new THREE.MeshBasicMaterial({ map: padTexs[type] }), n);
     im[type].count = 0; root.add(im[type]);
+    holo[type] = new THREE.InstancedMesh(holoGeo, holoMats[type], n); holo[type].count = 0; holo[type].frustumCulled = false; root.add(holo[type]);
   }
-  root.add(glow); padGlows.push(glow);
-  return list.map((p, i) => {
+  glow.count = list.length;
+  root.add(glow); padGlows.push(glow); root.add(beam);
+  const out = list.map((p, i) => {
     const m = im[p.type], k = m.count++, y = p.y || 0;
+    holo[p.type].count++;
     padDummy.position.set(p.x, y + 0.04, p.z); padDummy.rotation.set(-PI / 2, rot(p), 0); padDummy.updateMatrix();
     m.setMatrixAt(k, padDummy.matrix); m.setColorAt(k, padOn);
     padDummy.position.y = y + 0.06; padDummy.updateMatrix();
     const gm = padDummy.matrix.clone();
     glow.setMatrixAt(i, gm); glow.setColorAt(i, new THREE.Color(PAD_COL[p.type]));
-    return Object.assign({}, p, { active: true, im: m, k, i, gm, glow });
+    padDummy.position.y = y; padDummy.rotation.set(0, 0, 0); padDummy.updateMatrix();
+    const bm = padDummy.matrix.clone();
+    beam.setMatrixAt(i, bm); beam.setColorAt(i, new THREE.Color(PAD_COL[p.type]));
+    return Object.assign({}, p, { active: true, im: m, k, i, gm, glow, bm, beam, holo: holo[p.type], ph: i * 1.7 });
   });
+  out.holos = Object.values(holo);
+  return out;
 }
 function setPadActive(p, on) {
   if (p.active === on) return;
   p.active = on;
   p.im.setColorAt(p.k, on ? padOn : padOff); p.im.instanceColor.needsUpdate = true;
   p.glow.setMatrixAt(p.i, on ? p.gm : zeroM); p.glow.instanceMatrix.needsUpdate = true;
+  p.beam.setMatrixAt(p.i, on ? p.bm : zeroM); p.beam.instanceMatrix.needsUpdate = true;
+}
+// holograms turn and bob; only the pads of the current map are touched
+function updatePads(time) {
+  beamTex.offset.y = -time * 0.35;
+  for (const p of pads) {
+    if (p.active) {
+      // faces the camera with a slow sway, so it never turns edge-on
+      padDummy.position.set(p.x, (p.y || 0) + 3.4 + Math.sin(time * 2.2 + p.ph) * 0.2, p.z);
+      padDummy.rotation.set(0, Math.atan2(camera.position.x - p.x, camera.position.z - p.z) + Math.sin(time * 1.3 + p.ph) * 0.45, 0);
+      padDummy.scale.setScalar(1);
+    } else { padDummy.position.set(p.x, -50, p.z); padDummy.scale.setScalar(0.001); }
+    padDummy.updateMatrix(); p.holo.setMatrixAt(p.k, padDummy.matrix);
+  }
+  padDummy.scale.setScalar(1);
+  if (pads.holos) for (const h of pads.holos) h.instanceMatrix.needsUpdate = true;
 }
 const trackSet = {};
 for (const id in TRK) {
@@ -2879,10 +3093,13 @@ function handleEvent(e) {
     case 'drop': if (mine(e.c)) sfx.drop(); break;
     case 'empty': if (mine(e.c)) flashSlot(e.w === 'rocket' ? 'slotRocket' : 'slotRear'); break;
     case 'oil': if (mine(e.c)) feed('Nappe d’huile !', 'bad'); break;
+    case 'full':
+      if (mine(e.c)) feed(e.w === 'rocket' ? 'Roquettes déjà pleines' : 'Utilise d’abord ton arme arrière (E)', 'bad');
+      break;
     case 'pick':
       if (!mine(e.c)) break;
       sfx.pickup();
-      if (e.type === 'rocket') feed('+' + C.ROCKETS_PAD + ' roquettes', 'good');
+      if (e.type === 'rocket') feed('Roquettes : ' + e.rk, 'good');
       else if (e.type === 'repair') feed('Réparation +35', 'heal');
       else if (e.type === 'shield') feed('Bouclier +50 pendant 15 s', 'good');
       else feed(REAR_INFO[e.rear] + ' ×' + e.n + ' · touche E', 'good');
@@ -3049,14 +3266,15 @@ addEventListener('contextmenu', e => { if (e.target === canvas || driving()) e.p
 const k = c => keys.has(c);
 function readInput() {
   if (!$('pause').hidden) return { th: 0, br: 0, st: 0, dr: 0, ju: 0, tu: 0, fi: 0, ay: r3(aimYaw), ap: r3(aimPitch) };
+  const kst = (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0);
   return {
-    th: k('KeyW') || k('ArrowUp') ? 1 : 0,
-    br: k('KeyS') || k('ArrowDown') ? 1 : 0,
-    st: (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0),
-    dr: k('Space') && MODE !== 'ball' ? 1 : 0,
-    ju: k('Space') && MODE === 'ball' ? 1 : 0,
-    tu: k('ShiftLeft') || k('ShiftRight') ? 1 : 0,
-    fi: mouseDown ? 1 : 0,
+    th: k('KeyW') || k('ArrowUp') || gp.th ? 1 : 0,
+    br: k('KeyS') || k('ArrowDown') || gp.br ? 1 : 0,
+    st: kst || r3(gp.st),
+    dr: (k('Space') || gp.a) && MODE !== 'ball' ? 1 : 0,
+    ju: (k('Space') || gp.a) && MODE === 'ball' ? 1 : 0,
+    tu: k('ShiftLeft') || k('ShiftRight') || gp.tu ? 1 : 0,
+    fi: mouseDown || gp.fi ? 1 : 0,
     ay: r3(aimYaw), ap: r3(aimPitch), lk: lockFire
   };
 }
@@ -3553,6 +3771,7 @@ function updateVisuals(dt, time) {
   }
   trGeo.attributes.position.needsUpdate = true;
   for (const g of padGlows) g.material.opacity = 0.25 + 0.15 * Math.sin(time * 5);
+  updatePads(time);
   const vt = MODE === 'arena' && curSnap && mode === 'race' ? curSnap.vt || 0 : 0;
   ventGlowMat.opacity = vt === 1 ? ((time * 4) % 1 < 0.5 ? 0.35 : 0.05) : vt === 2 ? 0.4 + 0.15 * Math.sin(time * 30) : 0;
   if (vt === 2) for (const v of MAP.vents) for (let k = 0; k < 3; k++) {
@@ -3636,6 +3855,10 @@ function drawMinimap() {
   mg.beginPath();
   for (let i = 0; i <= N; i += 6) { const j = i % N; i === 0 ? mg.moveTo(MM.X(PX[j]), MM.Y(PZ[j])) : mg.lineTo(MM.X(PX[j]), MM.Y(PZ[j])); }
   mg.closePath(); mg.strokeStyle = '#3a3f48'; mg.lineWidth = 16; mg.stroke(); mg.strokeStyle = '#1d2027'; mg.lineWidth = 10; mg.stroke();
+  for (const sc of MAP.cuts || []) {
+    mg.beginPath(); for (let j = 0; j < sc.M; j += 4) mg[j ? 'lineTo' : 'moveTo'](MM.X(sc.PX[j]), MM.Y(sc.PZ[j])); mg.lineTo(MM.X(sc.PX[sc.M - 1]), MM.Y(sc.PZ[sc.M - 1]));
+    mg.strokeStyle = '#5a4a33'; mg.lineWidth = 9; mg.stroke(); mg.strokeStyle = '#2b241b'; mg.lineWidth = 5; mg.stroke();
+  }
   mg.fillStyle = '#ece6d6'; mg.fillRect(MM.X(PX[0]) - 2, MM.Y(PZ[0]) - 9, 4, 18);
   for (const p of pads) { if (!p.active) continue; mg.fillStyle = PAD_COL[p.type]; mg.fillRect(MM.X(p.x) - 2.5, MM.Y(p.z) - 2.5, 5, 5); }
   for (const c of cars) {
@@ -3703,7 +3926,8 @@ function updateHUD(dt) {
   H.crossTxt.textContent = ball && curSnap.gt ? 'BUT !' : p.finished ? 'ARRIVÉ' : !p.alive ? 'RÉAPPARITION ' + Math.max(1, Math.ceil(p.respawnT)) : curSnap.ph === 'race' && rt < armDelay() ? 'ARMES DANS ' + Math.ceil(armDelay() - rt) : p.overheat > 0 ? 'SURCHAUFFE' : '';
   hitFlash = Math.max(0, hitFlash - dt * 2.2); hitMarker -= dt;
   H.hit.style.opacity = hitFlash.toFixed(2);
-  $('grabHint').hidden = !!document.pointerLockElement || p.finished;
+  $('grabHint').hidden = !!document.pointerLockElement || p.finished || gp.on;
+  document.body.classList.toggle('padui', gp.on);
 }
 
 function drawArenaMap() {
@@ -3829,6 +4053,45 @@ function updateCamera(dt, time) {
   listener.x = fxp; listener.z = fzp;
 }
 
+/* map preview: the layout seen from above, drawn from the simulation's own data */
+function drawMapPreview(cvs, M) {
+  const g = cvs.getContext('2d'), W = cvs.width, H = cvs.height, pad = 18;
+  g.clearRect(0, 0, W, H);
+  let x0, x1, z0, z1;
+  if (M.kind === 'track') { x0 = Math.min(...M.PX); x1 = Math.max(...M.PX); z0 = Math.min(...M.PZ); z1 = Math.max(...M.PZ); const m = C.HALF_W + 2; x0 -= m; x1 += m; z0 -= m; z1 += m; }
+  else { const w = M.R || M.W, d = M.R || M.D; x0 = -w; x1 = w; z0 = -d; z1 = d; }
+  // seen from the south: +z up the screen like the minimap
+  const s = Math.min((W - pad * 2) / (x1 - x0), (H - pad * 2) / (z1 - z0));
+  // same orientation as the in-game minimap (x runs right to left, z up)
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const X = x => W / 2 - (x - cx) * s, Y = z => H / 2 - (z - cz) * s;
+  const rect = (xa, xb, za, zb) => g.fillRect(Math.min(X(xa), X(xb)), Math.min(Y(za), Y(zb)), Math.abs(xb - xa) * s, Math.abs(zb - za) * s);
+  g.lineCap = g.lineJoin = 'round';
+  if (M.kind === 'track') {
+    const path = (list) => { g.beginPath(); for (let i = 0; i <= list.N; i += 4) { const k = i % list.N; g[i ? 'lineTo' : 'moveTo'](X(list.PX[k]), Y(list.PZ[k])); } g.closePath(); };
+    for (const sc of M.cuts || []) { g.beginPath(); for (let i = 0; i < sc.M; i++) g[i ? 'lineTo' : 'moveTo'](X(sc.PX[i]), Y(sc.PZ[i])); g.strokeStyle = '#6b5a3a'; g.lineWidth = sc.half * 2 * s; g.setLineDash([]); g.stroke(); g.strokeStyle = '#ffb22e'; g.lineWidth = 2; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]); }
+    path(M); g.strokeStyle = '#3a3f47'; g.lineWidth = (C.HALF_W * 2 + 2) * s; g.stroke();
+    g.strokeStyle = '#8a8f96'; g.lineWidth = 2; g.stroke();
+    // start line and direction
+    const a = 0, b = 14;
+    g.strokeStyle = '#eee'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(X(M.PX[a] + M.NX[a] * C.HALF_W), Y(M.PZ[a] + M.NZ[a] * C.HALF_W)); g.lineTo(X(M.PX[a] - M.NX[a] * C.HALF_W), Y(M.PZ[a] - M.NZ[a] * C.HALF_W)); g.stroke();
+    const tx = X(M.PX[b]), ty = Y(M.PZ[b]), ang = Math.atan2(-M.TZ[b], -M.TX[b]);
+    g.fillStyle = '#ffb22e'; g.save(); g.translate(tx, ty); g.rotate(ang); g.beginPath(); g.moveTo(9, 0); g.lineTo(-6, -6); g.lineTo(-6, 6); g.fill(); g.restore();
+  } else {
+    g.fillStyle = '#1c2026'; g.strokeStyle = '#8a8f96'; g.lineWidth = 2;
+    if (M.R) { g.beginPath(); g.arc(X(0), Y(0), M.R * s, 0, TAU); g.fill(); g.stroke(); }
+    else { rect(-M.W, M.W, -M.D, M.D); g.strokeRect(X(M.W), Y(M.D), M.W * 2 * s, M.D * 2 * s); }
+    for (const o of M.solids) {
+      const top = Math.max(o.h0 || 0, o.h1 || 0);
+      g.fillStyle = o.b > 0 ? '#3a3f47' : top > 2.5 ? (o.k === 'cont' ? '#7a4a30' : '#5b616b') : top > 1 ? '#4a5058' : '#353a41';
+      rect(o.x0, o.x1, o.z0, o.z1);
+    }
+    if (M.ball) { for (const sx of [-1, 1]) { g.fillStyle = hex(S.TEAM_COLORS[sx > 0 ? 1 : 0]); rect(sx * M.W, sx * (M.W + M.GD), -M.GW, M.GW); } }
+  }
+  for (const p of M.pads || []) { g.fillStyle = PAD_COL[p.type] || '#fff'; g.beginPath(); g.arc(X(p.x), Y(p.z), 4, 0, TAU); g.fill(); }
+}
+
 /* map picker (solo and lobby share it) */
 function fillMapSeg(seg, md, cur, locked, pick) {
   const ids = S.MAP_LIST[md] || [];
@@ -3843,6 +4106,8 @@ function fillMapSeg(seg, md, cur, locked, pick) {
   seg.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.id === cur)); b.disabled = locked; });
   const info = (md === 'race' ? S.TRACKS : md === 'arena' ? S.ARENAS : {})[cur], d = seg.parentNode.querySelector('.mapDesc');
   if (d) d.textContent = info ? info.desc : '';
+  const pv = seg.parentNode.querySelector('.mapPrev');
+  if (pv && (pv.dataset.k !== md + ':' + cur)) { pv.dataset.k = md + ':' + cur; drawMapPreview(pv, getMap(md, cur)); }
 }
 
 /* ================= Solo: the race runs inside the page ================= */
@@ -4043,12 +4308,107 @@ function drawPerf(span) {
 /* ================= Loop ================= */
 let last = performance.now(), time = 0;
 camPos.set(PX[0] + 30, 12, PZ[0] + 30);
+/* ================= Gamepad (standard layout: Xbox, PlayStation, most USB pads) =================
+   RT accelerate · LT brake/reverse · left stick steer · right stick aim · RB machine gun · LB rocket
+   A drift (jump in Ball) · X turbo · B rear weapon · Y recentre (ball cam in Ball) · Start pause.
+   In menus: D-pad / left stick move between buttons, A presses, B goes back. */
+const gp = { on: false, st: 0, th: 0, br: 0, a: 0, tu: 0, fi: 0, prev: [], navT: 0, idle: 0, lastAny: -1 };
+addEventListener('gamepadconnected', e => { if (mode === 'race') feed('Manette connectée', ''); });
+addEventListener('gamepaddisconnected', () => { Object.assign(gp, { st: 0, th: 0, br: 0, a: 0, tu: 0, fi: 0 }); });
+// the focusable controls a pad can reach: visible, enabled buttons and inputs
+function padTargets() {
+  return [...document.querySelectorAll('button, input[type=text], input[type=color]')].filter(el => !el.disabled && el.offsetParent !== null && el.getClientRects().length);
+}
+function padMove(dx, dy) {
+  const list = padTargets(); if (!list.length) return;
+  const cur = document.activeElement && list.includes(document.activeElement) ? document.activeElement : null;
+  if (!cur) { (['resumeBtn', 'soloStart', 'joinBtn', 'startBtn', 'backBtn', 'garageDone'].map($).find(el => el && list.includes(el)) || list[0]).focus(); return; }
+  const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
+  let best = null, bs = Infinity;
+  for (const el of list) {
+    if (el === cur) continue;
+    const b = el.getBoundingClientRect(), bx = b.left + b.width / 2, by = b.top + b.height / 2;
+    const along = (bx - ax) * dx + (by - ay) * dy, across = Math.abs((bx - ax) * dy) + Math.abs((by - ay) * dx);
+    if (along <= 4) continue;
+    const sc = along + across * 2.5;
+    if (sc < bs) { bs = sc; best = el; }
+  }
+  if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
+}
+function pollPad(dt) {
+  const list = navigator.getGamepads ? navigator.getGamepads() : [];
+  let g = null;
+  for (const x of list) if (x && x.connected && (!g || x.mapping === 'standard')) g = x;
+  if (!g) { if (gp.on) Object.assign(gp, { on: false, st: 0, th: 0, br: 0, a: 0, tu: 0, fi: 0 }); return; }
+  const btn = i => { const b = g.buttons[i]; return !!b && (b.pressed || b.value > 0.4); };
+  const val = i => { const b = g.buttons[i]; return b ? b.value || (b.pressed ? 1 : 0) : 0; };
+  const axis = i => { const v = g.axes[i] || 0, a = Math.abs(v); return a < 0.16 ? 0 : Math.sign(v) * (a - 0.16) / 0.84; };
+  const now = [], hit = i => now[i] && !gp.prev[i];
+  for (let i = 0; i < Math.min(17, g.buttons.length); i++) now[i] = btn(i);
+  const lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
+  const any = now.some(Boolean) || lx || ly || rx || ry;
+  if (any) { gp.on = true; gp.lastAny = time; }
+  const inMenu = !driving() || !$('pause').hidden;
+  if (driving() && $('pause').hidden) {
+    gp.st = -Math.sign(lx) * Math.pow(Math.abs(lx), 1.4);
+    gp.th = val(7) > 0.2 ? 1 : 0; gp.br = val(6) > 0.2 ? 1 : 0;
+    gp.a = now[0] ? 1 : 0; gp.tu = now[2] || now[10] ? 1 : 0; gp.fi = now[5] ? 1 : 0;
+    if (gp.fi) sfx.init();
+    if (hit(1)) rearCount++;
+    if (hit(4)) {
+      if (myCar && myCar.loadout.rocket === 'homing') { lockHold = true; lockT = 0; lockId = -1; }
+      else { lockFire = -1; rocketCount++; }
+    }
+    if (!now[4] && gp.prev[4] && lockHold) {
+      lockHold = false; lockFire = lockT >= S.ROCKETS.homing.lock && lockId >= 0 ? lockId : -1;
+      rocketCount++; lockId = -1; lockT = 0;
+    }
+    if (hit(3)) {
+      if (MODE === 'ball') { ballCam = !ballCam; store.set('ironcircuit.ballcam', ballCam ? 'on' : 'off'); feed(ballCam ? 'Caméra balle' : 'Caméra voiture', ''); }
+      lookOff = 0; lookPitch = 0.14;
+    }
+    if (hit(11)) { lookOff = 0; lookPitch = 0.14; }
+    // right stick turns the view (and so the turret); it drifts back to the front when left alone
+    const sens = 0.55 + 0.45 * settings.sens;
+    if (lookYaw !== null && (rx || ry)) {
+      lookOff = clamp(lookOff - rx * 2.6 * sens * dt, -C.TURRET_ARC, C.TURRET_ARC);
+      lookPitch = clamp(lookPitch + ry * 1.3 * sens * dt, -0.3, 0.45);
+      gp.idle = 0;
+    } else if (gp.on && lookYaw !== null) {
+      gp.idle += dt;
+      if (gp.idle > 1.2) { lookOff *= Math.exp(-1.5 * dt); lookPitch += (0.14 - lookPitch) * Math.min(1, dt * 1.5); }
+    }
+    if (hit(9)) { openPause(); gp.navT = 0.25; }
+  } else {
+    Object.assign(gp, { st: 0, th: 0, br: 0, a: 0, tu: 0, fi: 0 });
+    if (inMenu) {
+      gp.navT -= dt;
+      const dx = (now[15] ? 1 : 0) - (now[14] ? 1 : 0) || (Math.abs(lx) > 0.5 ? Math.sign(lx) : 0);
+      const dy = (now[13] ? 1 : 0) - (now[12] ? 1 : 0) || (Math.abs(ly) > 0.5 ? Math.sign(ly) : 0);
+      if ((dx || dy) && gp.navT <= 0) { document.body.classList.add('padnav'); padMove(dy ? 0 : dx, dy); gp.navT = 0.2; }
+      if (!dx && !dy) gp.navT = Math.min(gp.navT, 0);
+      if (hit(0)) {
+        document.body.classList.add('padnav');
+        const el = document.activeElement;
+        if (el && padTargets().includes(el)) el.click(); else padMove(0, 1);
+      }
+      if (hit(1) || hit(9)) {
+        if (!$('pause').hidden) closePause();
+        else if (garageOpen) closeGarage();
+      }
+    }
+  }
+  gp.prev = now;
+}
+addEventListener('mousemove', () => document.body.classList.remove('padnav'));
+
 function frame(now) {
   requestAnimationFrame(frame);
   const rawMs = now - last;
   const dt = Math.min(0.05, rawMs / 1000); last = now; time += dt; frameDt = dt;
   const tA = performance.now();
   sfx.frame();
+  pollPad(dt);
   if (local) soloTick(dt);
   const tB = performance.now();
   netTick(dt);

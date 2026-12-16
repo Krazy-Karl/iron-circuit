@@ -77,13 +77,53 @@ const MODES = ['race', 'arena', 'ring', 'ball'];
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
 const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
-const PAD_ORDER = [['rocket', 'rear', 'repair'], ['rear', 'repair', 'rocket'], ['repair', 'rocket', 'rear']];
+const PAD_ORDER = [['rocket', 'oil', 'repair'], ['mines', 'repair', 'rocket'], ['repair', 'rocket', 'smoke']];
 const REAR_KEYS = ['oil', 'mines', 'smoke'], REAR_N = { oil: 2, mines: 3, smoke: 1 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3 };
 // snapshot layout of one car
 const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28 };
 const FL = { alive: 1, finished: 2, turbo: 4, drifting: 8, oil: 16, air: 32 };
 
 TRACKS.ardoise.ctrl = CTRL;
+// shortcuts: [entry sample, exit sample, tangent scale]. A narrower dirt lane that leaves the track
+// where it bends away and joins it further on: shorter, but slower ground and fewer pads.
+TRACKS.ardoise.cuts = [[280, 540, 1.2], [780, 1050, 1.2]];
+TRACKS.docks.cuts = [[190, 340, 1.2], [880, 1180, 0.9]];
+TRACKS.canyon.cuts = [[170, 330, 1.2], [770, 1000, 1.2]];
+const CUT_HALF = 6, CUT_STEP = 1.5;
+function buildCut(T, a, b, k) {
+  const ax = T.PX[a], az = T.PZ[a], bx = T.PX[b], bz = T.PZ[b], m = Math.hypot(bx - ax, bz - az) * k;
+  const dense = [];
+  for (let i = 0; i <= 600; i++) {
+    const t = i / 600, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
+    dense.push([h00 * ax + h10 * m * T.TX[a] + h01 * bx + h11 * m * T.TX[b], h00 * az + h10 * m * T.TZ[a] + h01 * bz + h11 * m * T.TZ[b]]);
+  }
+  // even spacing along the curve
+  const pts = [dense[0]]; let acc = 0;
+  for (let i = 1; i < dense.length; i++) {
+    const [x0, z0] = dense[i - 1], [x1, z1] = dense[i]; let seg = Math.hypot(x1 - x0, z1 - z0);
+    while (acc + seg >= CUT_STEP) { const f = (CUT_STEP - acc) / seg; const nx = x0 + (x1 - x0) * f, nz = z0 + (z1 - z0) * f; pts.push([nx, nz]); dense[i - 1] = [nx, nz]; seg = Math.hypot(x1 - nx, z1 - nz); acc = 0; }
+    acc += seg;
+  }
+  pts.push([bx, bz]);
+  const M = pts.length, sc = { a, b, M, half: CUT_HALF, PX: new Float32Array(M), PZ: new Float32Array(M), TX: new Float32Array(M), TZ: new Float32Array(M), NX: new Float32Array(M), NZ: new Float32Array(M) };
+  for (let j = 0; j < M; j++) {
+    sc.PX[j] = pts[j][0]; sc.PZ[j] = pts[j][1];
+    const p0 = pts[Math.max(0, j - 1)], p1 = pts[Math.min(M - 1, j + 1)], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
+    sc.TX[j] = (p1[0] - p0[0]) / l; sc.TZ[j] = (p1[1] - p0[1]) / l; sc.NX[j] = -sc.TZ[j]; sc.NZ[j] = sc.TX[j];
+  }
+  sc.x0 = Math.min(...sc.PX) - 20; sc.x1 = Math.max(...sc.PX) + 20; sc.z0 = Math.min(...sc.PZ) - 20; sc.z1 = Math.max(...sc.PZ) + 20;
+  sc.len = (M - 1) * CUT_STEP;
+  sc.nearest = (x, z) => {
+    if (x < sc.x0 || x > sc.x1 || z < sc.z0 || z > sc.z1) return -1;
+    let best = -1, bd = Infinity;
+    for (let j = 0; j < M; j++) { const dx = x - sc.PX[j], dz = z - sc.PZ[j], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
+    return best;
+  };
+  sc.lateral = (x, z, j) => (x - sc.PX[j]) * sc.NX[j] + (z - sc.PZ[j]) * sc.NZ[j];
+  // main-track sample that stands for a point of the shortcut (keeps lap progress counting)
+  sc.mapIdx = j => (a + Math.round((b - a) * j / (M - 1))) % T.N;
+  return sc;
+}
 function buildTrack(THREE, id) {
   const N = C.N, tid = TRACKS[id] ? id : 'ardoise';
   const curve = new THREE.CatmullRomCurve3(TRACKS[tid].ctrl.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
@@ -111,9 +151,33 @@ function buildTrack(THREE, id) {
     return true;
   };
   T.kind = 'track'; T.id = tid; T.name = TRACKS[tid].name;
+  T.cuts = (TRACKS[tid].cuts || []).map(([a, b, k]) => buildCut(T, a, b, k));
+  // which shortcut (if any) holds this point: the one it overflows least
+  T.inCut = (x, z, slack) => {
+    let best = null;
+    for (const sc of T.cuts) {
+      const j = sc.nearest(x, z); if (j < 0) continue;
+      const l = sc.lateral(x, z, j), o = Math.abs(l) - (sc.half - slack);
+      if (!best || o < best.o) best = { sc, j, l, o };
+    }
+    return best;
+  };
+  const isClear0 = T.isClear;
+  T.isClear = (x, z, margin) => {
+    if (!isClear0(x, z, margin)) return false;
+    const m = margin - C.HALF_W + CUT_HALF, m2 = m * m;
+    for (const sc of T.cuts) for (let j = 0; j < sc.M; j += 2) { const dx = x - sc.PX[j], dz = z - sc.PZ[j]; if (dx * dx + dz * dz < m2) return false; }
+    return true;
+  };
   T.collide = (c, onWall) => { collideWalls(T, c, onWall); updateProgress(T, c); };
   // projectile vs walls; o carries a nearest-sample hint in o.idx
-  T.blocked = (o, y) => { o.idx = T.nearest(o.x, o.z, o.idx); return y < 1.4 && Math.abs(T.lateral(o.x, o.z, o.idx)) > C.HALF_W + 0.4; };
+  T.blocked = (o, y) => {
+    o.idx = T.nearest(o.x, o.z, o.idx);
+    if (y >= 1.4 || Math.abs(T.lateral(o.x, o.z, o.idx)) <= C.HALF_W + 0.4) return false;
+    const h = T.cuts.length ? T.inCut(o.x, o.z, -0.4) : null;
+    if (h && h.o <= 0) { o.idx = h.sc.mapIdx(h.j); return false; }
+    return true;
+  };
   T.pads = [];
   PAD_GROUPS.forEach((gi, g) => PAD_LAT.forEach((lat, k) => {
     T.pads.push({ type: PAD_ORDER[g % 3][k], gi, lat, x: PX[gi] + NX[gi] * lat, z: PZ[gi] + NZ[gi] * lat });
@@ -181,7 +245,7 @@ const ARENA = {
     { type: 'shield', x: 0, z: 0, y: 2 },
     { type: 'rocket', x: 48, z: 38, y: P }, { type: 'rocket', x: -48, z: -38, y: P }, { type: 'rocket', x: 84, z: 0, y: 0 }, { type: 'rocket', x: -84, z: 0, y: 0 },
     { type: 'repair', x: -46, z: 30, y: 0 }, { type: 'repair', x: 46, z: -30, y: 0 },
-    { type: 'rear', x: 0, z: 62, y: 0 }, { type: 'rear', x: 0, z: -62, y: 0 }, { type: 'rear', x: -45, z: 0, y: 0 }, { type: 'rear', x: 45, z: 0, y: 0 }
+    { type: 'mines', x: 0, z: 62, y: 0 }, { type: 'mines', x: 0, z: -62, y: 0 }, { type: 'oil', x: -45, z: 0, y: 0 }, { type: 'smoke', x: 45, z: 0, y: 0 }
   ],
   spawns: [[-85, -60], [85, 60], [-85, 60], [85, -60], [-30, -62], [30, 62], [30, -62], [-30, 62]],
   // routes the AI can follow (deck: over a platform, avoided while the vents burn)
@@ -226,7 +290,7 @@ const DEPOT = {
     { type: 'shield', x: 0, z: 0, y: 2.2 },
     { type: 'rocket', x: 30, z: 32, y: 0 }, { type: 'rocket', x: -30, z: -32, y: 0 }, { type: 'rocket', x: -68, z: 68, y: 0 }, { type: 'rocket', x: 68, z: -68, y: 0 },
     { type: 'repair', x: -30, z: 34, y: 0 }, { type: 'repair', x: 30, z: -34, y: 0 },
-    { type: 'rear', x: 0, z: 70, y: 0 }, { type: 'rear', x: 0, z: -70, y: 0 }, { type: 'rear', x: 72, z: 0, y: 0 }, { type: 'rear', x: -72, z: 0, y: 0 }
+    { type: 'oil', x: 0, z: 70, y: 0 }, { type: 'mines', x: 0, z: -70, y: 0 }, { type: 'smoke', x: 72, z: 0, y: 0 }, { type: 'mines', x: -72, z: 0, y: 0 }
   ],
   spawns: [[-70, -70], [70, 70], [-70, 70], [70, -70], [-20, -72], [20, 72], [-72, 30], [72, -30]],
   routes: [{ pts: [[-26, 0], [-10, 0], [0, 0], [10, 0], [26, 0]] }, { pts: [[26, 0], [10, 0], [0, 0], [-10, 0], [-26, 0]] }]
@@ -258,7 +322,7 @@ const RING = {
   pads: [
     { type: 'shield', x: 0, z: 0, y: 0 },
     ...[0, 1, 2, 3].map(k => ({ type: 'rocket', x: Math.sin(k * PI / 2 + PI / 4) * 42, z: Math.cos(k * PI / 2 + PI / 4) * 42, y: 0 })),
-    ...[0, 1, 2, 3].map(k => ({ type: k % 2 ? 'rear' : 'repair', x: Math.sin(k * PI / 2) * 66, z: Math.cos(k * PI / 2) * 66, y: 0 }))
+    ...[0, 1, 2, 3].map(k => ({ type: k === 1 ? 'mines' : k === 3 ? 'oil' : 'repair', x: Math.sin(k * PI / 2) * 66, z: Math.cos(k * PI / 2) * 66, y: 0 }))
   ],
   spawns: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.sin(k * PI / 4 + PI / 8) * 74, Math.cos(k * PI / 4 + PI / 8) * 74])
 };
@@ -396,13 +460,14 @@ function carPhysics(T, c, ctl, dt, onWall) {
   const turbo = !air && ctl.turbo && c.nitro > 0.02 && vF > 2 && ctl.throttle;
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
   else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
-  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul;
+  const dirt = c.dirt && !air;
+  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul * (dirt ? 0.6 : 1);
   if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
   vF -= vF * 0.06 * dt;
   if (vF > maxF) vF -= (vF - maxF) * 2.2 * dt;
-  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1);
+  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1) * (dirt ? 0.7 : 1);
   if (ctl.drift) vF -= vF * 0.2 * dt;
   if (c.oil > 0) grip = 0.45;
   if (air) grip = 0.3;
@@ -418,8 +483,16 @@ function carPhysics(T, c, ctl, dt, onWall) {
 function collideWalls(T, c, onWall) {
   const i = T.nearest(c.x, c.z, c.idx); c.idx = i;
   const d = T.lateral(c.x, c.z, i), lim = C.HALF_W - C.CAR_R;
+  c.dirt = false;
   if (Math.abs(d) <= lim) return;
-  const s = Math.sign(d), pen = Math.abs(d) - lim, NX = T.NX[i], NZ = T.NZ[i];
+  let s = Math.sign(d), pen = Math.abs(d) - lim, NX = T.NX[i], NZ = T.NZ[i];
+  // off the main road: maybe on a shortcut (then its own walls hold the car)
+  const h = T.cuts && T.cuts.length ? T.inCut(c.x, c.z, C.CAR_R) : null;
+  if (h && h.o < pen) {
+    c.idx = h.sc.mapIdx(h.j); c.dirt = true;
+    if (h.o <= 0) return;
+    s = Math.sign(h.l); pen = h.o; NX = h.sc.NX[h.j]; NZ = h.sc.NZ[h.j];
+  }
   c.x -= NX * s * pen; c.z -= NZ * s * pen;
   const vn = (c.vx * NX + c.vz * NZ) * s;
   if (vn > 0) {
@@ -579,11 +652,15 @@ function createRace(T, opts) {
     ev({ e: 'drop', c: c.id });
   }
   function pickup(c, p) {
-    if (p.type === 'rocket') { if (c.rockets >= C.ROCKETS_MAX) return false; c.rockets = Math.min(C.ROCKETS_MAX, c.rockets + C.ROCKETS_PAD); }
+    // race: no hoarding. Rockets refill up to the starting count, and a rear weapon
+    // must be used up before another one can be picked up.
+    const rCap = ARENA_MODE ? C.ROCKETS_MAX : C.ROCKETS_START;
+    if (p.type === 'rocket') { if (c.rockets >= rCap) return false; c.rockets = Math.min(rCap, c.rockets + C.ROCKETS_PAD); }
+    else if (REAR_N[p.type]) { if (c.rear && (!ARENA_MODE || c.rear === p.type && c.rearN >= REAR_N[p.type])) return false; c.rear = p.type; c.rearN = REAR_N[p.type]; }
     else if (p.type === 'repair') { if (c.armor >= c.maxArmor) return false; c.armor = Math.min(c.maxArmor, c.armor + 35); }
     else if (p.type === 'shield') { if (c.shield >= 45) return false; c.shield = 50; c.shieldT = 15; }
     else { c.rear = REAR_KEYS[Math.floor(Math.random() * 3)]; c.rearN = REAR_N[c.rear]; }
-    ev({ e: 'pick', c: c.id, type: p.type, rear: c.rear, n: c.rearN });
+    ev({ e: 'pick', c: c.id, type: p.type, rear: c.rear, n: c.rearN, rk: c.rockets });
     return true;
   }
   function damage(c, amt, src) {
@@ -708,8 +785,9 @@ function createRace(T, opts) {
     if (a.padLock <= 0) {
       let want = null;
       if (c.armor < 0.6 * c.maxArmor) want = 'repair'; else if (c.rockets < 3) want = 'rocket'; else if (!c.rear) want = 'rear';
+      const rcap = C.ROCKETS_START;
       if (want) for (const p of R.pads) {
-        if (!p.active || p.type !== want) continue;
+        if (!p.active || (want === 'rear' ? !REAR_N[p.type] : p.type !== want) || (want === 'rocket' && c.rockets >= rcap)) continue;
         let ahead = p.gi - c.idx; if (ahead < 0) ahead += N;
         if (ahead > 15 && ahead < 110) { a.laneTarget = p.lat; a.laneT = 2; a.padLock = 1.5; break; }
       }
@@ -721,12 +799,40 @@ function createRace(T, opts) {
       if (dx * dx + dz * dz < 900 && s.owner !== c && dx * Math.sin(c.h) + dz * Math.cos(c.h) > 0) a.laneTarget = clamp(a.lane + (T.lateral(s.x, s.z, c.idx) > a.lane ? -5 : 5), -7, 7);
     }
     const look = Math.floor(12 + Math.abs(spd) * 0.55);
-    const ti = (c.idx + look) % N;
-    const tx = T.PX[ti] + T.NX[ti] * a.lane, tz = T.PZ[ti] + T.NZ[ti] * a.lane;
+    // shortcuts: decide once per lap on the way in, then follow the dirt lane to its end
+    if (T.cuts.length && !c.finished) {
+      const lap = Math.floor(c.progress / N);
+      if (a.cut == null) T.cuts.forEach((sc, k) => {
+        let ahead = sc.a - c.idx; if (ahead < 0) ahead += N;
+        const key = lap * 10 + k;
+        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; if (Math.random() < (opts.cutRate != null ? opts.cutRate : 0.3 + 0.3 * D.aggr)) a.cut = k; }
+      });
+      else {
+        const sc = T.cuts[a.cut]; let into = c.idx - sc.a; if (into < -N / 2) into += N;
+        if (into > (sc.b - sc.a) - 6 || into < -90) a.cut = null;
+      }
+    }
+    let tx, tz, bend;
+    const sc = a.cut != null ? T.cuts[a.cut] : null;
+    let into = sc ? c.idx - sc.a : 0; if (into < -N / 2) into += N;
+    if (sc && into > -14) {
+      const j = Math.max(0, sc.nearest(c.x, c.z));
+      // missed the way in (still on the main road, past the fork and away from the lane): give up
+      if (!c.dirt && into > 12 && Math.abs(sc.lateral(c.x, c.z, j)) > sc.half + 2) a.cut = null;
+      // short aim until on the dirt, so the line in never cuts through the wall
+      const lj = Math.round(look * T.SEG / 1.5 * (c.dirt || j > 20 ? 1 : 0.4)), jt = Math.min(sc.M - 1, j + lj), jf = Math.min(sc.M - 1, j + lj * 2 + 12);
+      tx = sc.PX[jt] + sc.NX[jt] * a.lane * 0.35; tz = sc.PZ[jt] + sc.NZ[jt] * a.lane * 0.35;
+      bend = Math.abs(wrapA(Math.atan2(sc.TX[jf], sc.TZ[jf]) - Math.atan2(sc.TX[j], sc.TZ[j]))) + 0.15;
+    } else {
+      const ti = (c.idx + look) % N;
+      // lining up for a shortcut: stay near the middle so the entry is clean
+      const lane = sc ? a.lane * 0.3 : a.lane;
+      tx = T.PX[ti] + T.NX[ti] * lane; tz = T.PZ[ti] + T.NZ[ti] * lane;
+      const far = (c.idx + look * 2 + 20) % N;
+      bend = Math.abs(wrapA(T.tangAng(far) - T.tangAng(c.idx)));
+    }
     let diff = wrapA(Math.atan2(tx - c.x, tz - c.z) - c.h);
     if (a.blind > 0) diff += Math.sin(R.time * 3.3 + a.seed) * 0.5;
-    const far = (c.idx + look * 2 + 20) % N;
-    const bend = Math.abs(wrapA(T.tangAng(far) - T.tangAng(c.idx)));
     // rubber band against the leading human
     let mul = D.speed;
     const hs = humanCars().filter(h => !h.finished);
@@ -1144,7 +1250,11 @@ function createRace(T, opts) {
       if (!p.active) { p.t -= dt; if (p.t <= 0) p.active = true; continue; }
       for (const c of R.cars) {
         if (!c.alive || c.finished) continue;
-        if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 7 && Math.abs((c.y || 0) - (p.y || 0)) < 1.5 && pickup(c, p)) { p.active = false; p.t = p.type === 'shield' ? 25 : 8; break; }
+        if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 7 && Math.abs((c.y || 0) - (p.y || 0)) < 1.5) {
+          if (pickup(c, p)) { p.active = false; p.t = p.type === 'shield' ? 25 : 8; break; }
+          // tell a human why the pad stayed (once every 2 s)
+          if (c.human && (p.type === 'rocket' || REAR_N[p.type]) && !(c.fullT > R.time)) { c.fullT = R.time + 2; ev({ e: 'full', c: c.id, w: p.type === 'rocket' ? 'rocket' : 'rear' }); }
+        }
       }
     }
     // arena vents: warning at 15 s of each 20 s cycle, fire from 17 s
