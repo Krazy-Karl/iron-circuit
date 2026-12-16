@@ -320,11 +320,12 @@ function carPhysics(T, c, ctl, dt, onWall) {
     const f = Math.exp(-1.6 * dt); c.vx *= f; c.vz *= f; c.vF *= f; c.vL *= f;
     c.px = c.x; c.pz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; T.collide(c, onWall, dt); return;
   }
-  c.steerSm += (ctl.steer - c.steerSm) * Math.min(1, dt * 10);
+  const inward = Math.abs(ctl.steer) > Math.abs(c.steerSm) && ctl.steer * c.steerSm >= 0;
+  c.steerSm += (ctl.steer - c.steerSm) * Math.min(1, dt * (inward ? 6.5 : 12));
   const air = !!c.air;
   let vF = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
   const auth = Math.min(1, Math.abs(vF) / 6) * (vF < -0.5 ? -1 : 1);
-  const hi = 1 - 0.2 * Math.min(1, Math.abs(vF) / 50);
+  const hi = 1 - 0.26 * Math.min(1, Math.abs(vF) / 46);
   c.h += c.steerSm * 2.3 * (c.steerK || 1) * auth * hi * (ctl.drift ? 1.45 : 1) * (air ? 0.3 : 1) * dt;
   if (c.oil > 0) { c.oil -= dt; c.h += c.oilSpin * dt; }
   c.h = wrapA(c.h);
@@ -471,7 +472,7 @@ function createRace(T, opts) {
     const g = c.gun;
     if (c.overheat > 0 || c.fireCd > 0) return;
     c.fireCd = 1 / g.rate; c.lastShot = 0;
-    c.heat += g.heat;
+    if (!BALL) c.heat += g.heat;   // ball mode: unlimited, same fire rate
     if (c.heat >= 1) { c.heat = 1; c.overheat = C.OVERHEAT; ev({ e: 'heat', c: c.id }); }
     const mz = muzzle(c), sp = c.human ? g.spread : g.spread * 1.6 + 0.02;
     for (let k = 0; k < g.pellets; k++) {
@@ -485,7 +486,8 @@ function createRace(T, opts) {
   // lockId: the car a guided rocket should chase (ignored if it is not a valid target)
   function fireRocket(c, lockId) {
     if (c.rockets <= 0 || c.rocketCd > 0) { if (c.rockets <= 0) ev({ e: 'empty', c: c.id, w: 'rocket' }); return; }
-    c.rockets--; c.rocketCd = 0.6;
+    if (!BALL) c.rockets--;
+    c.rocketCd = 0.6;
     const k = c.rkt, sp = k.speed + Math.max(0, c.vF), sx = Math.cos(c.h), sz = -Math.sin(c.h);
     const launch = (yawOff, side, mini, target) => {
       const h = c.h + yawOff, fx = Math.sin(h), fz = Math.cos(h);
@@ -591,7 +593,7 @@ function createRace(T, opts) {
       const B = R.ball, d = Math.hypot(B.x - x, B.z - z, B.y - y), rr = radius * 1.4;
       if (d < rr) {
         const k = 1 - d / rr * 0.6, push = 26 * k * (small ? 0.5 : 1);
-        B.vx += (B.x - x) / (d || 1) * push; B.vz += (B.z - z) / (d || 1) * push; B.vy += push * 0.45; B.last = owner;
+        B.vx += (B.x - x) / (d || 1) * push; B.vz += (B.z - z) / (d || 1) * push; B.vy += push * 0.2; B.last = owner;
       }
     }
   }
@@ -833,27 +835,28 @@ function createRace(T, opts) {
       if (!c.alive) continue;
       const fx = Math.sin(c.h), fz = Math.cos(c.h), cy = c.y || 0;
       const t = clamp((B.x - c.x) * fx + (B.z - c.z) * fz, -CAP_HALF, CAP_HALF);
-      const px = c.x + fx * t, pz = c.z + fz * t, py = clamp(B.y, cy + 0.7, cy + 1.0);
+      const px = c.x + fx * t, pz = c.z + fz * t, py = clamp(B.y, cy + 0.6, cy + 1.1);
       let nx = B.x - px, ny = B.y - py, nz = B.z - pz;
-      const d = Math.hypot(nx, ny, nz), rr = BR + 1.1;
+      const d = Math.hypot(nx, ny, nz), rr = BR + 1.0;
       if (d >= rr || d < 1e-4) continue;
       nx /= d; ny /= d; nz /= d;
       B.x += nx * (rr - d); B.y += ny * (rr - d); B.z += nz * (rr - d);
       const vn = (B.vx - c.vx) * nx + (B.vy - (c.vy || 0)) * ny + (B.vz - c.vz) * nz;
       if (vn < 0) {
+        // mostly a push along the ground: only a little of the hit goes upwards
         const j = -vn;
-        B.vx += nx * j * 1.6; B.vy += ny * j * 1.6 + j * 0.22; B.vz += nz * j * 1.6;
+        B.vx += nx * j * 1.45; B.vy += Math.min(ny * j * 0.6 + j * 0.04, 9); B.vz += nz * j * 1.45;
         c.vx -= nx * j * 0.12 / (c.mass || 1); c.vz -= nz * j * 0.12 / (c.mass || 1);
         if (j > 4) ev({ e: 'thud', x: r2(B.x), z: r2(B.z), k: r2(Math.min(0.8, j / 40)), c: c.id });
       }
       B.last = c;
     }
     // flight, bounces, rolling
-    B.vy -= 22 * dt;
+    B.vy -= 28 * dt;
     const f = Math.exp(-0.12 * dt); B.vx *= f; B.vz *= f;
     const sp = Math.hypot(B.vx, B.vy, B.vz); if (sp > 65) { B.vx *= 65 / sp; B.vy *= 65 / sp; B.vz *= 65 / sp; }
     B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt;
-    if (B.y < BR) { B.y = BR; if (B.vy < -2.5) B.vy *= -0.6; else { B.vy = 0; const g = Math.exp(-0.35 * dt); B.vx *= g; B.vz *= g; } }
+    if (B.y < BR) { B.y = BR; if (B.vy < -3.5) B.vy *= -0.42; else { B.vy = 0; const g = Math.exp(-0.35 * dt); B.vx *= g; B.vz *= g; } }
     const W = T.W, D = T.D, GW = T.GW, GH = T.GH;
     if (B.z > D - BR) { B.z = D - BR; if (B.vz > 0) B.vz *= -0.8; }
     if (B.z < -D + BR) { B.z = -D + BR; if (B.vz < 0) B.vz *= -0.8; }
@@ -866,7 +869,7 @@ function createRace(T, opts) {
       if (Math.abs(B.z) > GW - BR) { B.z = Math.sign(B.z) * (GW - BR); B.vz *= -0.3; }
       if (B.y > GH - BR) { B.y = GH - BR; if (B.vy > 0) B.vy *= -0.3; }
     }
-    if (B.y > 40) { B.y = 40; if (B.vy > 0) B.vy = 0; }
+    if (B.y > 25) { B.y = 25; if (B.vy > 0) B.vy = 0; }
     // goal: the whole ball is over the line
     if (R.goalT <= 0 && R.phase === 'race' && Math.abs(B.x) > W + BR) {
       const team = B.x > 0 ? 0 : 1;   // team 0 attacks +x
@@ -962,7 +965,6 @@ function createRace(T, opts) {
           if (inp.re) useRear(c);
         }
       } else ctl = (BALL ? aiBall : ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive);
-      if (BALL && c.rockets < 3 && (c.rkT += dt) > 5) { c.rockets++; c.rkT = 0; }
       const rate = c.gun.turn * (c.human ? 1 : 1.25);
       const relT = clamp(wrapA(c.aimYaw - c.h), -C.TURRET_ARC, C.TURRET_ARC);
       const relC = clamp(wrapA(c.turretYaw - c.h), -C.TURRET_ARC, C.TURRET_ARC);
@@ -1008,7 +1010,7 @@ function createRace(T, opts) {
         const t = clamp(((B.x - ox) * sx + (B.y - oy) * sy + (B.z - oz) * sz) / sl, 0, 1);
         if ((ox + sx * t - B.x) ** 2 + (oy + sy * t - B.y) ** 2 + (oz + sz * t - B.z) ** 2 < C.BALL_R * C.BALL_R) {
           const k = b.dmg * 0.9 / (Math.hypot(b.vx, b.vy, b.vz) || 1);
-          B.vx += b.vx * k; B.vz += b.vz * k; B.vy += b.dmg * 0.12; B.last = b.owner;
+          B.vx += b.vx * k; B.vz += b.vz * k; B.vy += b.dmg * 0.03; B.last = b.owner;
           hit = spark = true; b.x = ox + sx * t; b.y = oy + sy * t; b.z = oz + sz * t;
         }
       }

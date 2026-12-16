@@ -15,8 +15,12 @@ plaques au sol. Quatre modes :
 - **Balle** : façon foot en voitures. Deux équipes (orange contre bleu, 3 contre 3 avec
   les IA), un ballon géant et un but à chaque bout du stade. On pousse le ballon avec la
   voiture, et **tes tirs et tes roquettes le poussent aussi** (ils ne font pas de dégâts
-  aux voitures, juste un recul). `Espace` = **sauter**. Les roquettes se rechargent
-  toutes seules (1 toutes les 5 s, 3 au maximum). Après chaque but, engagement au centre.
+  aux voitures, juste un recul). `Espace` = **sauter**. Munitions **illimitées** : pas de
+  surchauffe et roquettes à volonté, avec la même cadence de tir (0,6 s entre deux
+  roquettes). La **caméra balle** garde le ballon à l'écran (elle se tourne vers lui et
+  lève les yeux quand il vole) ; `B` bascule entre caméra balle et caméra voiture.
+  Le ballon roule surtout au sol : pour le lober, saute ou tire-lui une roquette dessous.
+  Après chaque but, engagement au centre.
   À égalité à la fin du temps : **prolongation**, le prochain but gagne.
 
 - **Solo** contre 5 pilotes IA, ou seul pour s'entraîner : ouvre `solo/iron-circuit.html` dans un navigateur
@@ -205,6 +209,7 @@ cinq premières finissent dans un écart d'environ 3 %, le Mastodonte un peu der
 | Clic gauche | Tourelle (surchauffe si tu tires trop longtemps) |
 | Clic droit | Roquette (avec une roquette guidée : maintenir pour verrouiller, relâcher pour tirer) |
 | `Espace` | Dérapage (en mode Balle : saut) |
+| `B` | Mode Balle : caméra balle ou caméra voiture |
 | `Maj` | Turbo |
 | `E` | Arme arrière : huile, mines ou fumée |
 | `C` | Recentrer la caméra derrière la voiture |

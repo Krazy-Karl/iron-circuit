@@ -310,6 +310,7 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
       <div><dt><kbd>Maj</kbd></dt><dd>Turbo</dd></div>
       <div><dt><kbd>E</kbd></dt><dd>Arme arrière : huile, mines ou fumée</dd></div>
       <div><dt><kbd>C</kbd><kbd>M</kbd></dt><dd>Recentrer la vue · couper le son</dd></div>
+      <div><dt><kbd>B</kbd></dt><dd>Mode Balle : caméra balle ou voiture</dd></div>
       <div><dt><kbd>Échap</kbd><kbd>F3</kbd></dt><dd>Menu et réglages · mesures de performance</dd></div>
     </dl>
     <div class="pads" aria-label="Plaques au sol">
@@ -913,10 +914,21 @@ function updateBall(dt) {
   const on = MODE === 'ball' && (mode === 'race' || mode === 'results') && ballS.have;
   ballMesh.visible = ballShadow.visible = on;
   if (!on) return;
-  const t = Math.min(0.25, (performance.now() - ballS.t) / 1000), BR = C.BALL_R;
+  const BR = C.BALL_R;
+  if (SOLO && local.prev && local.prev.bl && curSnap && curSnap.bl && local.cur === curSnap) {
+    const a = clamp(local.acc * 60, 0, 1), A = local.prev.bl, B = curSnap.bl, ox = ballS.vis.x, oz = ballS.vis.z;
+    if (Math.hypot(B[0] - A[0], B[2] - A[2]) > 8) ballS.vis.set(B[0], B[1], B[2]);
+    else ballS.vis.set(A[0] + (B[0] - A[0]) * a, A[1] + (B[1] - A[1]) * a, A[2] + (B[2] - A[2]) * a);
+    placeBall(ox, oz); return;
+  }
+  const t = Math.min(0.25, (performance.now() - ballS.t) / 1000);
   const px = ballS.x + ballS.vx * t, pz = ballS.z + ballS.vz * t, py = Math.max(BR, ballS.y + ballS.vy * t - 11 * t * t);
   const ox = ballS.vis.x, oz = ballS.vis.z, k = Math.min(1, dt * 22);
   ballS.vis.x += (px - ballS.vis.x) * k; ballS.vis.y += (py - ballS.vis.y) * k; ballS.vis.z += (pz - ballS.vis.z) * k;
+  placeBall(ox, oz);
+}
+function placeBall(ox, oz) {
+  const BR = C.BALL_R;
   ballMesh.position.copy(ballS.vis);
   const mx = ballS.vis.x - ox, mz = ballS.vis.z - oz, d = Math.hypot(mx, mz);
   if (d > 1e-4 && d < 5) { rollAxis.set(mz / d, 0, -mx / d); ballMesh.rotateOnWorldAxis(rollAxis, d / BR); }
@@ -1259,7 +1271,8 @@ let cars = [], myCar = null, curSnap = null;
 // your own car is predicted locally with the same physics as the server, then corrected.
 const STEP = 1 / 60, TICK_MS = 1000 / 60, INTERP_MS = 50;
 let snaps = [], clockOff = null, stepAcc = 0, seq = 0;
-const pending = [], pc = { valid: false, ex: 0, ez: 0, eh: 0 };
+const pending = [], pc = { valid: false, ex: 0, ez: 0, eh: 0 }, pcPrev = { x: 0, z: 0, h: 0, y: 0 };
+const savePrev = () => { pcPrev.x = pc.x; pcPrev.z = pc.z; pcPrev.h = pc.h; pcPrev.y = pc.y || 0; };
 function connect() {
   try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
   catch (e) { $('joinNote').textContent = 'Impossible de joindre le serveur.'; return; }
@@ -1467,7 +1480,7 @@ function onStart(m) {
   document.body.classList.toggle('racing', !!myCar);
   document.body.classList.toggle('ballmode', MODE === 'ball');
   if (myCar) { lookYaw = null; lookPitch = 0.14; }
-  if (MODE === 'ball' && myCar) feed('Équipe ' + (myCar.team ? 'bleue' : 'orange') + ' · Espace pour sauter · tes tirs poussent le ballon', myCar.team ? '' : 'good');
+  if (MODE === 'ball' && myCar) feed('Équipe ' + (myCar.team ? 'bleue' : 'orange') + ' · Espace : sauter · B : caméra balle ou voiture', myCar.team ? '' : 'good');
   $('countdown').hidden = false; $('countdown').textContent = '';
   canvas.focus();
 }
@@ -1661,6 +1674,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyE' && driving()) rearCount++;
   if (e.code === 'KeyC' && driving() && curSnap) { lookOff = 0; lookPitch = 0.14; }
+  if (e.code === 'KeyB' && driving() && MODE === 'ball') { ballCam = !ballCam; store.set('ironcircuit.ballcam', ballCam ? 'on' : 'off'); lookOff = 0; feed(ballCam ? 'Caméra balle' : 'Caméra voiture', ''); }
   if (e.key && e.key.toLowerCase() === 'm') { sfx.init(); feed(sfx.toggleMute() ? 'Son coupé' : 'Son activé', ''); }
   if ((e.key === 'Escape' && !document.pointerLockElement) || e.code === 'KeyP') { if (driving() && $('pause').hidden) openPause(); }
 });
@@ -2075,9 +2089,10 @@ function reconcile(m) {
   pc.idx = pc.prevIdx = isArena() ? 0 : ((row[F.progress] % N) + N) % N;
   for (const p of pending) S.carPhysics(MAP, pc, ctlOf(p.inp), STEP, null);
   if (had) {
+    pcPrev.x += pc.x - ox; pcPrev.z += pc.z - oz; pcPrev.h = wrapA(pcPrev.h + wrapA(pc.h - oh));
     pc.ex += ox - pc.x; pc.ez += oz - pc.z; pc.eh = wrapA(pc.eh + wrapA(oh - pc.h));
     if (Math.hypot(pc.ex, pc.ez) > 6) pc.ex = pc.ez = pc.eh = 0;
-  } else pc.ex = pc.ez = pc.eh = 0;
+  } else { pc.ex = pc.ez = pc.eh = 0; savePrev(); }
   perf.corr = Math.max(perf.corr, Math.hypot(pc.ex, pc.ez));
   pc.valid = true;
 }
@@ -2091,7 +2106,7 @@ function netTick(dt) {
     wsSend(Object.assign({ t: 'in', sq: seq, rk: rocketCount, re: rearCount }, inp));
     pending.push({ sq: seq, inp });
     if (pending.length > 120) pending.shift();
-    if (pc.valid) { S.carPhysics(MAP, pc, ctlOf(inp), STEP, null); predictBumps(); }
+    if (pc.valid) { savePrev(); S.carPhysics(MAP, pc, ctlOf(inp), STEP, null); predictBumps(); }
   }
   const k = Math.exp(-10 * dt); pc.ex *= k; pc.ez *= k; pc.eh *= k;
 }
@@ -2114,7 +2129,8 @@ function predictBumps() {
   }
 }
 function pickSnaps(now) {
-  if (SOLO || snaps.length < 2 || clockOff === null) return [curSnap, curSnap, 1];
+  if (SOLO) return local.prev && local.cur === curSnap ? [local.prev, curSnap, clamp(local.acc * 60, 0, 1)] : [curSnap, curSnap, 1];
+  if (snaps.length < 2 || clockOff === null) return [curSnap, curSnap, 1];
   const rt = now + clockOff - INTERP_MS;
   for (let i = snaps.length - 1; i > 0; i--) {
     const A = snaps[i - 1], B = snaps[i];
@@ -2139,7 +2155,9 @@ function interp(now) {
     s.alive = !!(fl & FL.alive); s.finished = !!(fl & FL.finished); s.turbo = !!(fl & FL.turbo); s.drifting = !!(fl & FL.drifting);
     if (c === myCar && pc.valid) {
       const tr = wrapA(row[F.tur] - row[F.h]);
-      s.x = pc.x + pc.ex; s.z = pc.z + pc.ez; s.y = pc.y || 0; s.vy = pc.vy || 0; s.h = wrapA(pc.h + pc.eh); s.tur = s.h + tr; s.tp = row[F.tp] || 0;
+      const k = clamp(stepAcc / STEP, 0, 1);
+      s.x = pcPrev.x + (pc.x - pcPrev.x) * k + pc.ex; s.z = pcPrev.z + (pc.z - pcPrev.z) * k + pc.ez;
+      s.y = pcPrev.y + ((pc.y || 0) - pcPrev.y) * k; s.vy = pc.vy || 0; s.h = wrapA(pcPrev.h + wrapA(pc.h - pcPrev.h) * k + pc.eh); s.tur = s.h + tr; s.tp = row[F.tp] || 0;
       s.vF = pc.vF; s.vL = pc.vL; s.steer = pc.steerSm; s.nitro = pc.nitro; s.turbo = pc.turboOn; s.drifting = pc.drifting;
     }
   }
@@ -2344,7 +2362,7 @@ function updateHUD(dt) {
   H.nitro.style.width = (p.nitro * 100).toFixed(0) + '%'; H.nitroN.textContent = (p.nitro * 100).toFixed(0);
   H.speed.textContent = Math.round(Math.abs(p.vF) * C.KMH);
   const gr = p.vF < -0.5 ? 'R' : String(sfx.gear()); if (H.gear.textContent !== gr) H.gear.textContent = gr;
-  H.rockets.textContent = p.rockets;
+  H.rockets.textContent = ball ? '∞' : p.rockets;
   if (p.rear) { H.rearName.textContent = REAR_INFO[p.rear]; H.rear.textContent = '×' + p.rearN; H.slotRear.classList.remove('empty'); }
   else { H.rearName.textContent = 'ARME ARRIÈRE'; H.rear.textContent = '—'; H.slotRear.classList.add('empty'); }
   }
@@ -2393,7 +2411,8 @@ function drawArenaMap() {
 
 /* ================= Camera ================= */
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmpV = new THREE.Vector3();
-let specIdx = 0, specName = '', specYaw = 0, camY = 0, frameDt = 1 / 60;
+let specIdx = 0, specName = '', specYaw = 0, camY = 0, frameDt = 1 / 60, camTilt = 0;
+let ballCam = store.get('ironcircuit.ballcam') !== 'off';
 addEventListener('keydown', e => {
   if (mode !== 'race' || myCar || !cars.length) return;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') specIdx = (specIdx + 1) % cars.length;
@@ -2409,9 +2428,17 @@ function updateCamera(dt, time) {
   let focus = null;
   if (mode === 'race' && myCar && myCar.st) {
     const p = myCar.st;
-    if (lookYaw !== null) { if (p.alive) camBase = wrapA(camBase + wrapA(p.h - camBase) * Math.min(1, dt * settings.follow)); lookYaw = wrapA(camBase + lookOff); }
+    // ball mode: the "ball cam" keeps the ball in view (it turns towards the ball and tilts up when it flies)
+    let follow = p.h, rate = settings.follow, tilt = 0;
+    if (MODE === 'ball' && ballCam && ballS.have) {
+      const bx = ballS.vis.x - p.x, bz = ballS.vis.z - p.z, bd = Math.hypot(bx, bz), w = clamp((bd - 3) / 7, 0, 1);
+      follow = wrapA(p.h + wrapA(Math.atan2(bx, bz) - p.h) * w); rate = 5;
+      tilt = clamp(-Math.atan2(ballS.vis.y - (p.y || 0) - 2.5, Math.max(bd, 6)) * 0.8, -0.4, 0);
+    }
+    camTilt += (tilt - camTilt) * Math.min(1, dt * 4);
+    if (lookYaw !== null) { if (p.alive) camBase = wrapA(camBase + wrapA(follow - camBase) * Math.min(1, dt * rate)); lookYaw = wrapA(camBase + lookOff); }
     const yaw = lookYaw === null ? p.h : lookYaw;
-    const pitch = p.alive ? lookPitch : 0.35, cp = Math.cos(pitch);
+    const pitch = p.alive ? Math.max(-0.35, lookPitch + camTilt) : 0.35, cp = Math.cos(pitch);
     const dx = Math.sin(yaw) * cp, dy = -Math.sin(pitch), dz = Math.cos(yaw) * cp;
     const sp = clamp(Math.abs(p.vF) / 40, 0, 1.3);
     // the camera height follows the car smoothly (bumps and landings no longer jolt the view)
@@ -2494,7 +2521,7 @@ function renderBest() {
 function soloStart() {
   sfx.init();
   local.race = S.createRace(MAPS[soloMode], { humans: [{ id: 1, name: 'TOI', loadout }], diff: soloDiff, ai: soloAi ? C.MAX_CARS : 0, time: soloTime });
-  local.acc = 0; local.paused = false; local.ending = false; local.rk = rocketCount; local.re = rearCount;
+  local.acc = 0; local.prev = local.cur = null; local.paused = false; local.ending = false; local.rk = rocketCount; local.re = rearCount;
   myId = 1;
   onStart({ cars: local.race.info(), spectator: false, mode: soloMode });
   lockPointer();
@@ -2503,7 +2530,7 @@ function soloTick(dt) {
   const L = local;
   if (!L.race || L.paused || mode !== 'race') return;
   L.acc = Math.min(L.acc + dt, 0.1);
-  let n = 0;
+  let n = 0, evs = null;
   while (L.acc >= 1 / 60) {
     const inp = {};
     if (myCar) {
@@ -2511,9 +2538,14 @@ function soloTick(dt) {
       L.rk = rocketCount; L.re = rearCount;
     }
     L.race.step(1 / 60, inp);
+    // keep the state before and after the last step: frames are drawn between the two,
+    // so motion stays smooth whatever the screen's refresh rate
+    const sn = L.race.snapshot();
+    evs = evs ? evs.concat(sn.ev) : sn.ev;
+    L.prev = L.cur; L.cur = sn;
     L.acc -= 1 / 60; n++;
   }
-  if (n) onSnap(L.race.snapshot());
+  if (n) { L.cur.ev = evs; onSnap(L.cur); }
   const me = L.race.cars.find(c => c.pid === 1);
   if (me && (me.finished || L.race.over) && !L.ending) {
     L.ending = true;
