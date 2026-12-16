@@ -2,13 +2,22 @@
 
 Course de combat en 3D façon *Death Race*, jouable directement dans le navigateur :
 voitures blindées, tourelle à la souris, roquettes, pièges (huile, mines, fumée) et
-plaques au sol. Deux modes :
+plaques au sol. Quatre modes :
 
 - **Course** : 3 tours d'un circuit de pénitencier de nuit, le premier sous le drapeau gagne.
-- **Arène** : 3 minutes de match à mort chacun pour soi dans une grande cour à reliefs
+- **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi dans une grande cour à reliefs
   (deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline
   centrale avec un bouclier, dos-d'âne, tremplins, tonneaux explosifs). Le premier à 10 destructions gagne, sinon
   le meilleur score à la fin du temps.
+- **Arène ronde** : les mêmes règles dans un grand cercle de 180 m de diamètre, **sans
+  aucun obstacle** : tout se joue à l'esquive (bouclier au centre, roquettes, réparations
+  et armes arrière en couronne).
+- **Balle** : façon foot en voitures. Deux équipes (orange contre bleu, 3 contre 3 avec
+  les IA), un ballon géant et un but à chaque bout du stade. On pousse le ballon avec la
+  voiture, et **tes tirs et tes roquettes le poussent aussi** (ils ne font pas de dégâts
+  aux voitures, juste un recul). `Espace` = **sauter**. Les roquettes se rechargent
+  toutes seules (1 toutes les 5 s, 3 au maximum). Après chaque but, engagement au centre.
+  À égalité à la fin du temps : **prolongation**, le prochain but gagne.
 
 - **Solo** contre 5 pilotes IA, ou seul pour s'entraîner : ouvre `solo/iron-circuit.html` dans un navigateur
   (connexion Internet nécessaire pour charger le moteur 3D).
@@ -91,12 +100,14 @@ jouer et héberger en même temps peut le ralentir. Deux possibilités :
   les courses et suivre la partie en spectateur, en changeant de voiture avec ← →.
 
 Le **premier joueur arrivé est l'hôte**. Dans le salon, il règle :
-- le **mode de jeu** (Course ou Arène), et **qui le choisit** : lui seul, ou **un vote**
+- le **mode de jeu** (Course, Arène, Arène ronde ou Balle), et **qui le choisit** : lui seul, ou **un vote**
   de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
   l'hôte l'emporte) ;
 - les **pilotes IA** : compléter la grille jusqu'à 6 voitures, ou **aucun** (uniquement
   les joueurs humains) ;
-- le **niveau des IA**.
+- le **niveau des IA** ;
+- la **durée du match** pour les modes Arène, Arène ronde et Balle (2, 3, 5 ou 10 min).
+  En solo, le même réglage apparaît sous le choix du mode.
 
 Il lance ensuite la partie. À la fin, il ramène tout le monde au salon avec **Retour au salon**.
 Le décor du mode choisi s'affiche en fond du salon.
@@ -112,7 +123,7 @@ Le décor du mode choisi s'affiche en fond du salon.
 - Si un joueur quitte la partie, l'IA prend le volant de sa voiture.
 
 **En mode Arène**
-- Match de **3 minutes**, chacun pour soi. Le premier à **10 destructions** gagne ; sinon,
+- Match de **3 minutes** par défaut (réglable), chacun pour soi. Le premier à **10 destructions** gagne ; sinon,
   le meilleur score à la fin du temps (à égalité, celui qui a été le moins détruit).
 - Les armes sont actives **dès le départ** (en course, elles ne s'activent qu'après 5 s).
   Les voitures détruites réapparaissent au point de départ le plus éloigné des adversaires.
@@ -145,15 +156,22 @@ Le bouton **Garage** (menu solo et salon LAN) ouvre l'atelier. La voiture choisi
 en fond pendant que tu la configures, et le choix est mémorisé dans le navigateur.
 Les IA reçoivent des configurations au hasard.
 
-| Véhicule | Vitesse | Blindage | Maniabilité | Masse | En bref |
-|---|---|---|---|---|---|
-| **Furet** | 105 % | 80 | 112 % | 85 % | Le plus rapide en course, fragile en arène |
-| **Rôdeur** | 100 % | 100 | 100 % | 100 % | L'équilibre |
-| **Mastodonte** | 95 % | 125 | 90 % | 140 % | Lent mais solide, pousse les autres |
+| Véhicule | Vitesse max | Accélération | Blindage | Maniabilité | Adhérence | Masse | En bref |
+|---|---|---|---|---|---|---|---|
+| **Rôdeur** | 100 % | 100 % | 100 | 100 % | 100 % | 100 % | L'équilibre |
+| **Furet** | 100 % | 106 % | 75 | 108 % | 80 % | 85 % | Vif mais fragile, glisse en virage |
+| **Faucon** | 102 % | 78 % | 85 | 86 % | 95 % | 95 % | Meilleure pointe, lent à relancer |
+| **Anguille** | 99,5 % | 105 % | 85 | 120 % | 118 % | 90 % | Reine des virages |
+| **Bélier** | 98,5 % | 120 % | 115 | 95 % | 100 % | 125 % | Démarre fort, fait pour éperonner |
+| **Mastodonte** | 97 % | 90 % | 130 | 90 % | 105 % | 140 % | Le tank de l'arène |
+
+Aucune voiture n'écrase les autres en course : sur des courses simulées entre IA, les
+cinq premières finissent dans un écart d'environ 3 %, le Mastodonte un peu derrière
+(il est fait pour l'arène).
 
 | Tourelle | Dégâts/s | Portée | Rotation | En bref |
 |---|---|---|---|---|
-| **Mitrailleuse** | 26 | 74 m | rapide | Polyvalente, surchauffe en tir prolongé |
+| **Mitrailleuse** | 26 | 74 m | rapide | Polyvalente, environ 7 s de tir continu avant surchauffe |
 | **Canon** | 24 | 100 m | lente | Obus précis et lourds, longue portée |
 | **Fusil à pompe** | 29 | 30 m | très rapide | 7 plombs en cône, dévastateur au contact |
 
@@ -186,7 +204,7 @@ Les IA reçoivent des configurations au hasard.
 | Souris | Viser : la tourelle suit (±75° de côté, ±10° en hauteur) |
 | Clic gauche | Tourelle (surchauffe si tu tires trop longtemps) |
 | Clic droit | Roquette (avec une roquette guidée : maintenir pour verrouiller, relâcher pour tirer) |
-| `Espace` | Dérapage |
+| `Espace` | Dérapage (en mode Balle : saut) |
 | `Maj` | Turbo |
 | `E` | Arme arrière : huile, mines ou fumée |
 | `C` | Recentrer la caméra derrière la voiture |
@@ -194,7 +212,11 @@ Les IA reçoivent des configurations au hasard.
 | `Échap` | Menu : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre : rendu manga noir et blanc où seule la couleur de chaque voiture, de ses tirs et de ses roquettes reste vive) |
 | `F3` | Mesures de performance (images/s, ping, charge du serveur) avec un diagnostic |
 
-Plaques au sol : **rouge** +2 roquettes · **ambre** arme arrière · **verte** +35 de blindage.
+Surchauffe : la tourelle refroidit un peu même pendant le tir, et vite dès que tu
+relâches ; une surchauffe bloque le tir 1,5 s. Roquettes : 4 au départ, 8 au maximum,
+2 au minimum après une réapparition.
+
+Plaques au sol : **rouge** +3 roquettes · **ambre** arme arrière · **verte** +35 de blindage.
 
 ---
 

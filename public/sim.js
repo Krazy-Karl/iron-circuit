@@ -21,7 +21,9 @@ function mulberry(seed) {
 const C = {
   LAPS: 3, N: 1200, HALF_W: 11, CAR_R: 1.5, BASE_MAX: 36, KMH: 4.2,
   TURRET_ARC: 75 * PI / 180, PITCH_MIN: -10 * PI / 180, PITCH_MAX: 10 * PI / 180, GUN_Y: 2.04, ARM_DELAY: 5, RESPAWN_DELAY: 2.5, MAX_CARS: 6, FINISH_GRACE: 45,
-  ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_ARM: 0
+  ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_ARM: 0,
+  OVERHEAT: 1.5, ROCKETS_START: 4, ROCKETS_MAX: 8, ROCKETS_PAD: 3,
+  BALL_TIME: 180, BALL_R: 2
 };
 const DIFFS = {
   recrue:  { speed: 0.86, acc: 0.35, aggr: 0.55, dmg: 0.7 },
@@ -32,16 +34,21 @@ const CTRL = [[-60,0],[60,0],[150,0],[200,20],[220,70],[200,120],[150,135],[110,
 const COLORS = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8];
 // ---------- loadouts: car, turret, rockets, paint ----------
 const PALETTE = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8, 0xd9d6cf, 0x34373d];
+// spd: top speed · acc: acceleration · steer: turning · grip: sideways grip · mass: weight in crashes
+// Every car pays for its strength: no car is best on a lap, it depends on how you drive.
 const CARS = {
-  scout:   { name: 'Furet',      desc: 'Léger et vif, mais fragile.',          spd: 1.05, armor: 80,  steer: 1.12, acc: 1.1,  mass: 0.85 },
-  prowler: { name: 'Rôdeur',     desc: 'L’équilibre entre vitesse et blindage.', spd: 1,    armor: 100, steer: 1,    acc: 1,    mass: 1 },
-  heavy:   { name: 'Mastodonte', desc: 'Lent mais très blindé, il pousse fort.', spd: 0.95, armor: 125, steer: 0.9,  acc: 0.9,  mass: 1.4 }
+  prowler:     { name: 'Rôdeur',     desc: 'L’équilibre entre vitesse et blindage.',                          spd: 1,    armor: 100, steer: 1,    acc: 1,    grip: 1,    mass: 1 },
+  scout:       { name: 'Furet',      desc: 'Léger, vif au démarrage, mais fragile et il glisse dans les virages.', spd: 1.0,  armor: 75,  steer: 1.08, acc: 1.06, grip: 0.8, mass: 0.85 },
+  interceptor: { name: 'Faucon',     desc: 'La meilleure vitesse de pointe, mais lent à relancer et peu maniable.', spd: 1.02, armor: 85, steer: 0.86, acc: 0.78, grip: 0.95, mass: 0.95 },
+  drifter:     { name: 'Anguille',   desc: 'Colle à la route et tourne court : la reine des virages, moins rapide en ligne droite.', spd: 0.995, armor: 85, steer: 1.2, acc: 1.05, grip: 1.18, mass: 0.9 },
+  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.985, armor: 115, steer: 0.95, acc: 1.2, grip: 1, mass: 1.25 },
+  heavy:       { name: 'Mastodonte', desc: 'Lent mais très blindé, il pousse fort.',                          spd: 0.97, armor: 130, steer: 0.9,  acc: 0.9,  grip: 1.05, mass: 1.4 }
 };
 // rate: shots/s · dmg per bullet · heat per shot · pellets per shot · spread (rad) · bullet speed · life (s) · turret turn rate (rad/s)
 const GUNS = {
-  mg:      { name: 'Mitrailleuse',  desc: 'Polyvalente, tourelle rapide.',        rate: 13,  dmg: 2.0,  heat: 0.034, pellets: 1, spread: 0.025, speed: 165, life: 0.45, turn: 3.2 },
-  cannon:  { name: 'Canon',         desc: 'Précis et longue portée, tourelle lente.', rate: 2.2, dmg: 11, heat: 0.3,   pellets: 1, spread: 0.006, speed: 200, life: 0.5,  turn: 2.0 },
-  shotgun: { name: 'Fusil à pompe', desc: 'Dévastateur de près, inutile de loin.', rate: 1.6, dmg: 2.6, heat: 0.4,   pellets: 7, spread: 0.09,  speed: 150, life: 0.2,  turn: 3.6 }
+  mg:      { name: 'Mitrailleuse',  desc: 'Polyvalente, tourelle rapide.',        rate: 13,  dmg: 2.0,  heat: 0.02,  pellets: 1, spread: 0.025, speed: 165, life: 0.45, turn: 3.2 },
+  cannon:  { name: 'Canon',         desc: 'Précis et longue portée, tourelle lente.', rate: 2.2, dmg: 11, heat: 0.17,  pellets: 1, spread: 0.006, speed: 200, life: 0.5,  turn: 2.0 },
+  shotgun: { name: 'Fusil à pompe', desc: 'Dévastateur de près, inutile de loin.', rate: 1.6, dmg: 2.6, heat: 0.3,   pellets: 7, spread: 0.09,  speed: 150, life: 0.2,  turn: 3.6 }
 };
 const ROCKETS = {
   std:    { name: 'Roquette',          desc: 'Tir droit devant, gros dégâts de zone.', dmg: 36, radius: 7,   speed: 92 },
@@ -52,6 +59,9 @@ function cleanLoadout(l) {
   l = l || {};
   return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', color: PALETTE.includes(+l.color) ? +l.color : PALETTE[0] };
 }
+const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
+const MODES = ['race', 'arena', 'ring', 'ball'];
+const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
 const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
 const PAD_ORDER = [['rocket', 'rear', 'repair'], ['rear', 'repair', 'rocket'], ['repair', 'rocket', 'rear']];
@@ -180,9 +190,31 @@ function solidTop(s, x, z) {
   const t = clamp(((s.ax === 'z' ? z : x) - s.a0) / (s.a1 - s.a0), 0, 1);
   return s.h0 + (s.h1 - s.h0) * t;
 }
-function buildArena() {
-  const A = { kind: 'arena', W: ARENA.W, D: ARENA.D, WALL_H: ARENA.WALL_H, solids: ARENA.solids, barrels: ARENA.barrels, spawns: ARENA.spawns, vents: ARENA.vents, exits: ARENA.exits };
-  A.pads = ARENA.pads.map(p => Object.assign({ gi: 0, lat: 0 }, p));
+// round arena: nothing to hide behind, just a wide flat bowl to dodge in
+const RING_R = 90;
+const RING = {
+  mode: 'ring', W: 62, D: 62, R: RING_R, WALL_H: 3, solids: [], barrels: [], vents: [], exits: [], routes: [],
+  pads: [
+    { type: 'shield', x: 0, z: 0, y: 0 },
+    ...[0, 1, 2, 3].map(k => ({ type: 'rocket', x: Math.sin(k * PI / 2 + PI / 4) * 42, z: Math.cos(k * PI / 2 + PI / 4) * 42, y: 0 })),
+    ...[0, 1, 2, 3].map(k => ({ type: k % 2 ? 'rear' : 'repair', x: Math.sin(k * PI / 2) * 66, z: Math.cos(k * PI / 2) * 66, y: 0 }))
+  ],
+  spawns: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.sin(k * PI / 4 + PI / 8) * 74, Math.cos(k * PI / 4 + PI / 8) * 74])
+};
+// stadium for the ball mode: a walled pitch with a goal at each end (x = ±W)
+const STADIUM = {
+  mode: 'ball', W: 72, D: 46, WALL_H: 4, GW: 10, GH: 6, GD: 7, solids: [], barrels: [], vents: [], exits: [], routes: [], pads: [], spawns: [[-30, 0], [30, 0]],
+  kick: [[[-30, 0], [-44, -16], [-44, 16]], [[30, 0], [44, 16], [44, -16]]]
+};
+function buildRing() { return buildArena(RING); }
+function buildStadium() { return buildArena(STADIUM); }
+function buildArena(def) {
+  def = def || ARENA;
+  const A = { kind: 'arena', mode: def.mode || 'arena', W: def.W, D: def.D, R: def.R || 0, WALL_H: def.WALL_H, solids: def.solids, barrels: def.barrels, spawns: def.spawns, vents: def.vents, exits: def.exits };
+  if (def.mode === 'ball') Object.assign(A, { ball: true, jump: true, GW: def.GW, GH: def.GH, GD: def.GD, kick: def.kick });
+  A.pads = def.pads.map(p => Object.assign({ gi: 0, lat: 0 }, p));
+  // is (x, z) on the floor, at least m away from the outer wall?
+  A.inside = A.R ? (x, z, m) => x * x + z * z < (A.R - m) * (A.R - m) : (x, z, m) => Math.abs(x) < A.W - m && Math.abs(z) < A.D - m;
   const RW = 1.4, GRAV = 25;
   // highest drivable top under (x, z) not above maxY
   A.surface = (x, z, maxY) => {
@@ -224,7 +256,16 @@ function buildArena() {
         const vn = -(c.vx * nx + c.vz * nz); if (vn > 0) { c.vx += nx * vn; c.vz += nz * vn; }
       }
     }
-    const lx = A.W - 1.6, lz = A.D - 1.6;
+    if (A.R) {
+      const r = Math.hypot(c.x, c.z), lim = A.R - 1.6;
+      if (r > lim) {
+        const nx = c.x / r, nz = c.z / r; c.x = nx * lim; c.z = nz * lim;
+        const vn = c.vx * nx + c.vz * nz;
+        if (vn > 0) { c.vx -= nx * vn * 1.4; c.vz -= nz * vn * 1.4; }
+        if (onWall && vn > 0.5) onWall(c, vn, nx * A.R, nz * A.R);
+      }
+    }
+    const lx = A.R ? 1e9 : A.W - 1.6, lz = A.R ? 1e9 : A.D - 1.6;
     const bounce = (axis, lim, sign) => {
       c[axis] = lim * sign; const v = axis === 'x' ? 'vx' : 'vz';
       const vn = Math.abs(c[v]); if (c[v] * sign > 0) c[v] *= -0.4;
@@ -250,7 +291,7 @@ function buildArena() {
     }
   };
   A.blocked = (o, y) => {
-    if (y < A.WALL_H && (Math.abs(o.x) > A.W - 0.2 || Math.abs(o.z) > A.D - 0.2)) return true;
+    if (y < A.WALL_H && !A.inside(o.x, o.z, 0.2)) return true;
     for (const s of A.solids) {
       if (o.x < s.x0 || o.x > s.x1 || o.z < s.z0 || o.z > s.z1) continue;
       if (y > s.b && y < solidTop(s, o.x, o.z)) return true;
@@ -262,12 +303,12 @@ function buildArena() {
     const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.5);
     for (let k = 1; k <= n; k++) {
       const t = k / n, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
-      if (Math.abs(x) > A.W - 3 || Math.abs(z) > A.D - 3 || A.wallAt(x, z, y)) return false;
+      if (!A.inside(x, z, 3) || A.wallAt(x, z, y)) return false;
       y = A.surface(x, z, y + 0.9);
     }
     return true;
   };
-  A.routes = ARENA.routes;
+  A.routes = def.routes;
   return A;
 }
 
@@ -292,14 +333,14 @@ function carPhysics(T, c, ctl, dt, onWall) {
   let vL = c.vx * sx + c.vz * sz;
   const turbo = !air && ctl.turbo && c.nitro > 0.02 && vF > 2 && ctl.throttle;
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
-  else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022));
+  else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
   const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul;
   if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
   vF -= vF * 0.06 * dt;
   if (vF > maxF) vF -= (vF - maxF) * 2.2 * dt;
-  let grip = ctl.drift ? 2.2 : 9;
+  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1);
   if (ctl.drift) vF -= vF * 0.2 * dt;
   if (c.oil > 0) grip = 0.45;
   if (air) grip = 0.3;
@@ -307,6 +348,7 @@ function carPhysics(T, c, ctl, dt, onWall) {
   c.vx = fx * vF + sx * vL; c.vz = fz * vF + sz * vL;
   c.px = c.x; c.pz = c.z;
   c.x += c.vx * dt; c.z += c.vz * dt;
+  if (ctl.jump && !air && T.jump) { c.vy = 10; c.y = (c.y || 0) + 0.05; c.air = true; }
   c.vF = vF; c.vL = vL; c.turboOn = turbo;
   c.drifting = Math.abs(vL) > 3.5 && Math.abs(vF) > 9;
   T.collide(c, onWall, dt);
@@ -354,9 +396,11 @@ function updateProgress(T, c) {
 function createRace(T, opts) {
   const N = T.N, HALF_W = C.HALF_W, CAR_R = C.CAR_R;
   const D = DIFFS[opts.diff] || DIFFS.detenu;
-  const ARENA_MODE = T.kind === 'arena', ARM = ARENA_MODE ? C.ARENA_ARM : C.ARM_DELAY;
+  const ARENA_MODE = T.kind === 'arena', ARM = ARENA_MODE ? C.ARENA_ARM : C.ARM_DELAY, BALL = !!T.ball;
   const R = {
-    mode: ARENA_MODE ? 'arena' : 'race', over: false, warned: 0, vent: 0,
+    mode: ARENA_MODE ? T.mode : 'race', over: false, warned: 0, vent: 0,
+    timeLimit: TIMES.includes(+opts.time) ? +opts.time : BALL ? C.BALL_TIME : C.ARENA_TIME,
+    ball: BALL ? { x: 0, y: C.BALL_R, z: 0, vx: 0, vy: 0, vz: 0, last: null } : null, score: [0, 0], goalT: 0, ot: false,
     barrels: ARENA_MODE ? T.barrels.map(b => ({ x: b[0], z: b[1], y: b[2] || 0, hp: 20, alive: true, t: 0, by: null })) : [],
     cars: [], bullets: [], rockets: [], mines: [], slicks: [], puffs: [], events: [],
     tick: 0, time: 0, raceTime: 0, phase: 'countdown', cdT: 3.6, cdShown: 0, nextId: 1,
@@ -383,20 +427,22 @@ function createRace(T, opts) {
     const car = {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
-      gun: GUNS[L.gun], rkt: ROCKETS[L.rocket], maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, mass: cd.mass,
+      gun: GUNS[L.gun], rkt: ROCKETS[L.rocket], maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass,
+      team: BALL ? k % 2 : -1, tk: BALL ? Math.floor(k / 2) : 0, nitroK: BALL ? 3 : 1, rkT: 0,
       ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0 }
     };
     if (!h) aiN++;
+    if (BALL) car.color = TEAM_COLORS[car.team];
     placeCar(car);
     R.cars.push(car);
   }
 
   function placeCar(c) {
     if (ARENA_MODE) {
-      const sp = T.spawns[c.slot], h = Math.atan2(-sp[0], -sp[1]);
+      const sp = BALL ? T.kick[c.team][c.tk % 3] : T.spawns[c.slot], h = BALL ? (c.team ? -PI / 2 : PI / 2) : Math.atan2(-sp[0], -sp[1]);
       Object.assign(c, {
         idx: 0, prevIdx: 0, x: sp[0], z: sp[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
-        progress: 0, nitro: 1, turboOn: false, rockets: 3, rear: null, rearN: 0, heat: 0, overheat: 0, lastShot: 9,
+        progress: 0, nitro: 1, turboOn: false, rockets: C.ROCKETS_START, rear: null, rearN: 0, heat: 0, overheat: 0, lastShot: 9,
         fireCd: 0, rocketCd: 0, kills: 0, lastHitBy: null, turretYaw: h, aimYaw: h, turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
         smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0
       });
@@ -408,7 +454,7 @@ function createRace(T, opts) {
     Object.assign(c, {
       idx: i, prevIdx: i, x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i),
       vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
-      progress: i - N, nitro: 1, turboOn: false, rockets: 3, rear: null, rearN: 0, heat: 0, overheat: 0, lastShot: 9,
+      progress: i - N, nitro: 1, turboOn: false, rockets: C.ROCKETS_START, rear: null, rearN: 0, heat: 0, overheat: 0, lastShot: 9,
       fireCd: 0, rocketCd: 0, kills: 0, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
       smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0
     });
@@ -426,7 +472,7 @@ function createRace(T, opts) {
     if (c.overheat > 0 || c.fireCd > 0) return;
     c.fireCd = 1 / g.rate; c.lastShot = 0;
     c.heat += g.heat;
-    if (c.heat >= 1) { c.heat = 1; c.overheat = 2; ev({ e: 'heat', c: c.id }); }
+    if (c.heat >= 1) { c.heat = 1; c.overheat = C.OVERHEAT; ev({ e: 'heat', c: c.id }); }
     const mz = muzzle(c), sp = c.human ? g.spread : g.spread * 1.6 + 0.02;
     for (let k = 0; k < g.pellets; k++) {
       const yaw = c.turretYaw + rnd(-sp, sp), pitch = c.turretPitch + rnd(-sp, sp) * 0.5, cp = Math.cos(pitch);
@@ -470,7 +516,7 @@ function createRace(T, opts) {
     ev({ e: 'drop', c: c.id });
   }
   function pickup(c, p) {
-    if (p.type === 'rocket') { if (c.rockets >= 6) return false; c.rockets = Math.min(6, c.rockets + 2); }
+    if (p.type === 'rocket') { if (c.rockets >= C.ROCKETS_MAX) return false; c.rockets = Math.min(C.ROCKETS_MAX, c.rockets + C.ROCKETS_PAD); }
     else if (p.type === 'repair') { if (c.armor >= c.maxArmor) return false; c.armor = Math.min(c.maxArmor, c.armor + 35); }
     else if (p.type === 'shield') { if (c.shield >= 45) return false; c.shield = 50; c.shieldT = 15; }
     else { c.rear = REAR_KEYS[Math.floor(Math.random() * 3)]; c.rearN = REAR_N[c.rear]; }
@@ -478,6 +524,7 @@ function createRace(T, opts) {
     return true;
   }
   function damage(c, amt, src) {
+    if (BALL) return;
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
     if (c.shield > 0) { const a = Math.min(c.shield, amt); c.shield -= a; amt -= a; }
@@ -505,7 +552,7 @@ function createRace(T, opts) {
         if (near > bd) { bd = near; best = sp; }
       }
       const h = Math.atan2(-best[0], -best[1]);
-      Object.assign(c, { x: best[0], z: best[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, 1) });
+      Object.assign(c, { x: best[0], z: best[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, 2) });
       c.turretYaw = c.aimYaw = c.h; c.turretPitch = c.aimPitch = 0;
       ev({ e: 'respawn', c: c.id });
       return;
@@ -518,7 +565,7 @@ function createRace(T, opts) {
     }
     Object.assign(c, {
       x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i), idx: i, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0,
-      armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, 1)
+      armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, 2)
     });
     c.turretYaw = c.aimYaw = c.h; c.turretPitch = c.aimPitch = 0;
     ev({ e: 'respawn', c: c.id });
@@ -539,6 +586,13 @@ function createRace(T, opts) {
       c.vx += nx * push; c.vz += nz * push;
       if (c.alive) c.h += rnd(-0.5, 0.5) * k;
       damage(c, dmg * k * (c === owner ? 0.5 : 1), owner);
+    }
+    if (BALL) {
+      const B = R.ball, d = Math.hypot(B.x - x, B.z - z, B.y - y), rr = radius * 1.4;
+      if (d < rr) {
+        const k = 1 - d / rr * 0.6, push = 26 * k * (small ? 0.5 : 1);
+        B.vx += (B.x - x) / (d || 1) * push; B.vz += (B.z - z) / (d || 1) * push; B.vy += push * 0.45; B.last = owner;
+      }
     }
   }
 
@@ -763,6 +817,118 @@ function createRace(T, opts) {
     return ctl;
   }
 
+
+  // ---------- ball mode ----------
+  const BR = C.BALL_R;
+  function kickoff() {
+    for (const c of R.cars) { placeCar(c); c.kills = c.kills || 0; }
+    Object.assign(R.ball, { x: 0, y: BR, z: 0, vx: 0, vy: 0, vz: 0, last: null });
+    R.phase = 'countdown'; R.cdT = 3.6; R.cdShown = 0;
+    ev({ e: 'kick' });
+  }
+  function ballStep(dt) {
+    const B = R.ball;
+    // cars: a capsule around the body hits the ball (the ball is light, the car barely feels it)
+    for (const c of R.cars) {
+      if (!c.alive) continue;
+      const fx = Math.sin(c.h), fz = Math.cos(c.h), cy = c.y || 0;
+      const t = clamp((B.x - c.x) * fx + (B.z - c.z) * fz, -CAP_HALF, CAP_HALF);
+      const px = c.x + fx * t, pz = c.z + fz * t, py = clamp(B.y, cy + 0.7, cy + 1.0);
+      let nx = B.x - px, ny = B.y - py, nz = B.z - pz;
+      const d = Math.hypot(nx, ny, nz), rr = BR + 1.1;
+      if (d >= rr || d < 1e-4) continue;
+      nx /= d; ny /= d; nz /= d;
+      B.x += nx * (rr - d); B.y += ny * (rr - d); B.z += nz * (rr - d);
+      const vn = (B.vx - c.vx) * nx + (B.vy - (c.vy || 0)) * ny + (B.vz - c.vz) * nz;
+      if (vn < 0) {
+        const j = -vn;
+        B.vx += nx * j * 1.6; B.vy += ny * j * 1.6 + j * 0.22; B.vz += nz * j * 1.6;
+        c.vx -= nx * j * 0.12 / (c.mass || 1); c.vz -= nz * j * 0.12 / (c.mass || 1);
+        if (j > 4) ev({ e: 'thud', x: r2(B.x), z: r2(B.z), k: r2(Math.min(0.8, j / 40)), c: c.id });
+      }
+      B.last = c;
+    }
+    // flight, bounces, rolling
+    B.vy -= 22 * dt;
+    const f = Math.exp(-0.12 * dt); B.vx *= f; B.vz *= f;
+    const sp = Math.hypot(B.vx, B.vy, B.vz); if (sp > 65) { B.vx *= 65 / sp; B.vy *= 65 / sp; B.vz *= 65 / sp; }
+    B.x += B.vx * dt; B.y += B.vy * dt; B.z += B.vz * dt;
+    if (B.y < BR) { B.y = BR; if (B.vy < -2.5) B.vy *= -0.6; else { B.vy = 0; const g = Math.exp(-0.35 * dt); B.vx *= g; B.vz *= g; } }
+    const W = T.W, D = T.D, GW = T.GW, GH = T.GH;
+    if (B.z > D - BR) { B.z = D - BR; if (B.vz > 0) B.vz *= -0.8; }
+    if (B.z < -D + BR) { B.z = -D + BR; if (B.vz < 0) B.vz *= -0.8; }
+    const ax = Math.abs(B.x), sx = Math.sign(B.x) || 1;
+    const mouth = Math.abs(B.z) < GW - BR * 0.3 && B.y < GH - BR * 0.3;
+    if (ax > W - BR && !(mouth || ax > W)) { B.x = sx * (W - BR); if (B.vx * sx > 0) B.vx *= -0.8; }
+    if (ax > W) {
+      // inside the goal: net at the back, posts on the sides, crossbar on top
+      if (ax > W + T.GD - BR) { B.x = sx * (W + T.GD - BR); if (B.vx * sx > 0) B.vx *= -0.3; }
+      if (Math.abs(B.z) > GW - BR) { B.z = Math.sign(B.z) * (GW - BR); B.vz *= -0.3; }
+      if (B.y > GH - BR) { B.y = GH - BR; if (B.vy > 0) B.vy *= -0.3; }
+    }
+    if (B.y > 40) { B.y = 40; if (B.vy > 0) B.vy = 0; }
+    // goal: the whole ball is over the line
+    if (R.goalT <= 0 && R.phase === 'race' && Math.abs(B.x) > W + BR) {
+      const team = B.x > 0 ? 0 : 1;   // team 0 attacks +x
+      R.score[team]++;
+      const sc = B.last && B.last.team === team ? B.last : null;
+      if (sc) sc.kills++;
+      R.goalT = 3;
+      ev({ e: 'goal', t: team, c: sc ? sc.id : -1, o: B.last && !sc ? B.last.id : -1, s: R.score.slice() });
+      ev({ e: 'boom', x: r2(B.x), y: r2(B.y), z: r2(B.z), b: 1.4 });
+      if (R.ot) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
+    }
+  }
+  function aiBall(c, dt, armed) {
+    const a = c.ai, B = R.ball, spd = c.vF, BRr = BR;
+    const ctl = { throttle: true, brake: false, steer: 0, drift: false, turbo: false, jump: false };
+    const dir = c.team ? -1 : 1, gx = dir * T.W, own = -dir * T.W;
+    const dB = Math.hypot(B.x - c.x, B.z - c.z), tl = clamp(dB / 35, 0, 1);
+    const bx = B.x + B.vx * tl, bz = B.z + B.vz * tl;
+    let rank = 0;
+    for (const o of R.cars) if (o !== c && o.team === c.team && o.alive && Math.hypot(B.x - o.x, B.z - o.z) < dB) rank++;
+    let ux = gx - bx, uz = -bz * 0.8; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+    let tx, tz, attack = false;
+    if (rank === 0) {
+      const ahead = (c.x - bx) * ux + (c.z - bz) * uz;   // > 0: we are on the goal side of the ball
+      if (ahead < -1.5) { tx = bx - ux * BRr * 0.7; tz = bz - uz * BRr * 0.7; attack = true; }
+      else {
+        const side = (c.x - bx) * -uz + (c.z - bz) * ux >= 0 ? 1 : -1;
+        tx = bx - ux * 11 - uz * side * 9; tz = bz - uz * 11 + ux * side * 9;
+      }
+    } else if (rank === 1) { tx = (bx + own) / 2; tz = bz * 0.5; }
+    else { tx = own + dir * 7; tz = clamp(bz, -T.GW + 2, T.GW - 2); }
+    tx = clamp(tx, -T.W + 3, T.W - 3); tz = clamp(tz, -T.D + 3, T.D - 3);
+    const dist = Math.hypot(tx - c.x, tz - c.z);
+    let diff = wrapA(Math.atan2(tx - c.x, tz - c.z) - c.h);
+    // keeper/support waiting on its spot: face the ball
+    if (!attack && dist < 4) { diff = wrapA(Math.atan2(B.x - c.x, B.z - c.z) - c.h); ctl.throttle = false; ctl.brake = spd > 3; }
+    else {
+      const targetSpd = C.BASE_MAX * (c.spd || 1) * D.speed * (attack ? 1 : clamp(dist / 25, 0.3, 1)) * (Math.abs(diff) > 1.3 ? 0.55 : 1);
+      ctl.throttle = spd < targetSpd; ctl.brake = spd > targetSpd + 6;
+      ctl.turbo = Math.abs(diff) < 0.15 && c.nitro > 0.3 && (attack || dist > 30);
+    }
+    ctl.steer = clamp(diff * 3, -1, 1);
+    ctl.drift = Math.abs(diff) > 1.2 && spd > 16;
+    if (attack && B.y > 3 && dB < 8 && Math.abs(diff) < 0.4) ctl.jump = true;
+    if (a.reverse > 0) {
+      a.reverse -= dt; ctl.throttle = false; ctl.brake = true; ctl.turbo = false; ctl.drift = false; ctl.jump = false; ctl.steer = -Math.sign(diff || 1);
+    } else if (Math.abs(spd) < 3 && R.phase === 'race' && ctl.throttle) {
+      a.stuck += dt; if (a.stuck > 1.1) { a.reverse = 0.9; a.stuck = 0; }
+    } else a.stuck = 0;
+    // shots push the ball: fire when that sends it towards the enemy goal
+    c.aimYaw = Math.atan2(B.x - c.x, B.z - c.z);
+    c.aimPitch = Math.atan2(B.y - ((c.y || 0) + C.GUN_Y), Math.max(dB, 1));
+    if (armed) {
+      const vx = (B.x - c.x) / (dB || 1), vz = (B.z - c.z) / (dB || 1), good = vx * ux + vz * uz > 0.55;
+      a.trigger -= dt;
+      if (a.trigger <= 0) a.trigger = c.heat > 0.7 ? rnd(0.8, 1.6) : rnd(-1.2, -0.4);
+      if (good && a.trigger < 0 && c.heat < 0.82 && dB < c.gun.speed * c.gun.life && Math.abs(wrapA(c.turretYaw - c.aimYaw)) < 0.15) fireGun(c, 1);
+      if (good && c.rockets > 0 && c.rocketCd <= 0 && dB < 40 && Math.abs(wrapA(c.aimYaw - c.h)) < 0.08 && Math.random() < dt * 0.8 * D.aggr) fireRocket(c);
+    }
+    return ctl;
+  }
+
   // ---------- main step ----------
   function step(dt, inputs) {
     R.tick++;
@@ -774,19 +940,20 @@ function createRace(T, opts) {
       if (R.cdT <= 0.6) { R.phase = 'race'; ev({ e: 'cd', n: 0 }); }
     } else if (R.phase === 'race') {
       const was = R.raceTime < ARM;
-      R.raceTime += dt;
+      if (!(R.goalT > 0)) R.raceTime += dt;
       if (was && R.raceTime >= ARM) ev({ e: 'armed' });
     }
     const armed = R.phase === 'race';
     for (const c of R.cars) {
       c.fireCd -= dt; c.rocketCd -= dt; c.lastShot += dt;
-      if (c.overheat > 0) { c.overheat -= dt; c.heat = Math.max(0, c.overheat / 2); if (c.overheat <= 0) c.heat = 0.2; }
-      else if (c.lastShot > 0.14) c.heat = Math.max(0, c.heat - dt * 0.6);
+      // the gun always sheds a little heat, even while firing, and cools fast once you let go
+      if (c.overheat > 0) { c.overheat -= dt; c.heat = Math.max(0, c.overheat / C.OVERHEAT); if (c.overheat <= 0) c.heat = 0.15; }
+      else c.heat = Math.max(0, c.heat - dt * (0.12 + (c.lastShot > 0.35 ? 0.7 : 0)));
       let ctl;
       if (R.phase === 'countdown') ctl = NOCTL;
       else if (c.human && !c.finished) {
         const inp = (inputs && inputs[c.id]) || {};
-        ctl = { throttle: !!inp.th, brake: !!inp.br, steer: clamp(+inp.st || 0, -1, 1), drift: !!inp.dr, turbo: !!inp.tu };
+        ctl = { throttle: !!inp.th, brake: !!inp.br, steer: clamp(+inp.st || 0, -1, 1), drift: !!inp.dr, turbo: !!inp.tu, jump: !!inp.ju };
         if (typeof inp.ay === 'number' && isFinite(inp.ay)) c.aimYaw = inp.ay;
         if (typeof inp.ap === 'number' && isFinite(inp.ap)) c.aimPitch = inp.ap;
         if (c.alive && R.raceTime >= ARM) {
@@ -794,7 +961,8 @@ function createRace(T, opts) {
           if (inp.rk) fireRocket(c, inp.lk);
           if (inp.re) useRear(c);
         }
-      } else ctl = (ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive);
+      } else ctl = (BALL ? aiBall : ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive);
+      if (BALL && c.rockets < 3 && (c.rkT += dt) > 5) { c.rockets++; c.rkT = 0; }
       const rate = c.gun.turn * (c.human ? 1 : 1.25);
       const relT = clamp(wrapA(c.aimYaw - c.h), -C.TURRET_ARC, C.TURRET_ARC);
       const relC = clamp(wrapA(c.turretYaw - c.h), -C.TURRET_ARC, C.TURRET_ARC);
@@ -803,6 +971,8 @@ function createRace(T, opts) {
       stepCar(c, c.alive ? ctl : NOCTL, dt);
     }
     carCollisions();
+    if (BALL && R.phase !== 'countdown') ballStep(dt);
+    if (BALL && R.goalT > 0 && (R.goalT -= dt) <= 0 && !R.over) kickoff();
     for (const b of R.barrels) {
       if (!b.alive) { if ((b.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - b.x, c.z - b.z) > 4)) { b.alive = true; b.hp = 20; b.by = null; } continue; }
       for (const c of R.cars) {
@@ -827,7 +997,19 @@ function createRace(T, opts) {
           const t = clamp(((c.x - ox) * sx + (c.z - oz) * sz) / (sl || 1), 0, 1);
           const qx = ox + sx * t - c.x, qz = oz + sz * t - c.z, qy = oy + sy * t;
           const ry = qy - (c.y || 0);
-          if (qx * qx + qz * qz < 2.7 && ry > 0.1 && ry < 2.5) { damage(c, b.dmg, b.owner); hit = spark = true; b.x = c.x + qx; b.y = qy; b.z = c.z + qz; break; }
+          if (qx * qx + qz * qz < 2.7 && ry > 0.1 && ry < 2.5) {
+            if (BALL) { const k = b.dmg * 0.2 / (c.mass || 1) / (Math.hypot(b.vx, b.vz) || 1); c.vx += b.vx * k; c.vz += b.vz * k; }
+            damage(c, b.dmg, b.owner); hit = spark = true; b.x = c.x + qx; b.y = qy; b.z = c.z + qz; break; }
+        }
+      }
+      if (!hit && BALL) {
+        // shots push the ball
+        const B = R.ball, sx = b.x - ox, sy = b.y - oy, sz = b.z - oz, sl = sx * sx + sy * sy + sz * sz || 1;
+        const t = clamp(((B.x - ox) * sx + (B.y - oy) * sy + (B.z - oz) * sz) / sl, 0, 1);
+        if ((ox + sx * t - B.x) ** 2 + (oy + sy * t - B.y) ** 2 + (oz + sz * t - B.z) ** 2 < C.BALL_R * C.BALL_R) {
+          const k = b.dmg * 0.9 / (Math.hypot(b.vx, b.vy, b.vz) || 1);
+          B.vx += b.vx * k; B.vz += b.vz * k; B.vy += b.dmg * 0.12; B.last = b.owner;
+          hit = spark = true; b.x = ox + sx * t; b.y = oy + sy * t; b.z = oz + sz * t;
         }
       }
       if (!hit && b.y < 0.05) { hit = spark = true; b.y = 0.05; }
@@ -857,6 +1039,7 @@ function createRace(T, opts) {
       let boom = r.life <= 0, direct = null;
       for (const c of R.cars) { if (c === r.owner) continue; if ((c.x - r.x) ** 2 + (c.z - r.z) ** 2 < 4.4 && Math.abs((c.y || 0) + 1 - r.y) < 1.8) { boom = true; direct = c; break; } }
       if (!boom) for (const br of R.barrels) if (br.alive && Math.abs(br.y + 0.7 - r.y) < 1.2 && (r.x - br.x) ** 2 + (r.z - br.z) ** 2 < 1.5) { boom = true; break; }
+      if (!boom && BALL && (R.ball.x - r.x) ** 2 + (R.ball.z - r.z) ** 2 + (R.ball.y - r.y) ** 2 < (C.BALL_R + 0.8) ** 2) boom = true;
       if (!boom && T.blocked(r, r.y)) boom = true;
       if (boom) { R.rockets.splice(i, 1); explode(r.x, r.z, r.owner, r.dmg, r.radius, direct, r.y - 1, r.mini); }
     }
@@ -902,7 +1085,7 @@ function createRace(T, opts) {
       }
     }
     // arena vents: warning at 15 s of each 20 s cycle, fire from 17 s
-    if (ARENA_MODE && R.phase === 'race') {
+    if (ARENA_MODE && T.vents.length && R.phase === 'race') {
       const t = R.raceTime % 20, v = t < 15 ? 0 : t < 17 ? 1 : 2;
       if (v !== R.vent) { R.vent = v; ev({ e: 'vent', p: v }); }
       if (v === 2) for (const c of R.cars) {
@@ -919,12 +1102,17 @@ function createRace(T, opts) {
       if (c.wreckT > 0) c.wreckT -= dt;
     }
     // arena: time limit or kill target
-    if (ARENA_MODE && R.phase === 'race' && !R.over) {
-      const left = C.ARENA_TIME - R.raceTime;
+    if (ARENA_MODE && R.phase === 'race' && !R.over && !(R.goalT > 0)) {
+      const left = R.timeLimit - R.raceTime;
       if (left <= 30 && R.warned < 1) { R.warned = 1; ev({ e: 'left', s: 30 }); }
       if (left <= 10 && R.warned < 2) { R.warned = 2; ev({ e: 'left', s: 10 }); }
-      const top = R.cars.reduce((m, c) => Math.max(m, c.kills), 0);
-      if (left <= 0 || top >= C.ARENA_KILLS) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
+      if (BALL) {
+        if (left <= 0 && R.score[0] !== R.score[1]) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
+        else if (left <= 0 && !R.ot) { R.ot = true; ev({ e: 'ot' }); }
+      } else {
+        const top = R.cars.reduce((m, c) => Math.max(m, c.kills), 0);
+        if (left <= 0 || top >= C.ARENA_KILLS) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
+      }
     }
     // laps & finish
     if (!ARENA_MODE && R.phase === 'race') {
@@ -943,6 +1131,7 @@ function createRace(T, opts) {
   }
 
   function ranking() {
+    if (BALL) { const win = R.score[0] === R.score[1] ? -1 : R.score[0] > R.score[1] ? 0 : 1; return R.cars.slice().sort((a, b) => (b.team === win) - (a.team === win) || b.kills - a.kills || a.id - b.id); }
     if (ARENA_MODE) return R.cars.slice().sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id);
     return R.cars.slice().sort((a, b) => {
       if (a.finished !== b.finished) return a.finished ? -1 : 1;
@@ -953,7 +1142,7 @@ function createRace(T, opts) {
 
   function snapshot() {
     const out = {
-      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent,
+      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit,
       c: R.cars.map(c => [
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),
@@ -967,20 +1156,21 @@ function createRace(T, opts) {
       b: R.barrels.map(b => b.alive ? 1 : 0).join(''),
       ev: R.events
     };
+    if (BALL) { const B = R.ball; out.bl = [r2(B.x), r2(B.y), r2(B.z), r2(B.vx), r2(B.vy), r2(B.vz)]; out.sc = R.score.slice(); out.ot = R.ot ? 1 : 0; out.gt = R.goalT > 0 ? 1 : 0; }
     R.events = [];
     return out;
   }
-  function info() { return R.cars.map(c => ({ id: c.id, name: c.name, color: c.color, human: c.human, pid: c.pid, loadout: c.loadout, maxArmor: c.maxArmor })); }
+  function info() { return R.cars.map(c => ({ id: c.id, name: c.name, color: c.color, human: c.human, pid: c.pid, loadout: c.loadout, maxArmor: c.maxArmor, team: c.team })); }
   function results() {
-    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths }));
+    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, team: c.team }));
   }
   function releaseHuman(pid) { for (const c of R.cars) if (c.pid === pid) { c.human = false; c.speedMul = D.speed; } }
 
-  return { step, snapshot, info, results, ranking, releaseHuman, cars: R.cars, mode: R.mode, get over() { return R.over; }, get phase() { return R.phase; }, get raceTime() { return R.raceTime; } };
+  return { step, snapshot, info, results, ranking, releaseHuman, cars: R.cars, mode: R.mode, get score() { return R.score.slice(); }, get over() { return R.over; }, get phase() { return R.phase; }, get raceTime() { return R.raceTime; } };
 }
 
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { C, DIFFS, COLORS, PALETTE, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, buildTrack, buildArena, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { C, DIFFS, COLORS, PALETTE, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, buildTrack, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
