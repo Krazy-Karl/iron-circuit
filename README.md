@@ -125,6 +125,11 @@ Le décor du mode choisi s'affiche en fond du salon.
 - La course se termine quand tous les joueurs ont passé la ligne. Quand le premier
   joueur arrive, les autres ont **45 secondes** pour finir, sinon ils sont « non classés ».
 - Si un joueur quitte la partie, l'IA prend le volant de sa voiture.
+- **L'hôte peut mettre en pause ou arrêter la partie** : `Échap` (ou `P`) ouvre son menu,
+  avec « Mettre la partie en pause pour tous » (tout se fige chez tout le monde, un bandeau
+  l'indique, le chrono s'arrête) et « Arrêter la partie » (deux clics pour confirmer) :
+  on passe directement aux résultats, avec le classement du moment. Ça marche aussi
+  quand l'hôte regarde en spectateur.
 
 **En mode Arène**
 - Match de **3 minutes** par défaut (réglable), chacun pour soi. Le premier à **10 destructions** gagne ; sinon,

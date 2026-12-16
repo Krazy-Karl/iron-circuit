@@ -93,7 +93,7 @@ function drop(cl) {
 
 /* ---------------- Salon & course ---------------- */
 // mode: decided by the host, or by a vote of everyone in the lobby (ties go to the host's vote)
-let decide = 'host', hostMode = 'race', aiFill = true, matchTime = 180;
+let decide = 'host', hostMode = 'race', aiFill = true, matchTime = 180, paused = false;
 let phase = 'lobby', diff = 'detenu', race = null, results = null, finishDeadline = null, tick = 0, ending = false;
 const players = () => [...clients].filter(c => c.joined).sort((a, b) => a.id - b.id);
 const host = () => players()[0] || null;
@@ -130,7 +130,7 @@ function onMessage(cl, txt) {
     console.log('  + ' + name + ' a rejoint la partie');
     send(cl, { t: 'welcome', id: cl.id, name });
     broadcastLobby();
-    if (phase === 'race' && race) send(cl, { t: 'start', cars: race.info(), diff, mode: race.mode, spectator: true });
+    if (phase === 'race' && race) { send(cl, { t: 'start', cars: race.info(), diff, mode: race.mode, spectator: true }); if (paused) send(cl, { t: 'paused', on: true }); }
     return;
   }
   if (!cl.joined) return;
@@ -164,6 +164,12 @@ function onMessage(cl, txt) {
     send(cl, { t: 'pong', c: m.c, tps: load.tps, busy: load.busy, q: cl.socket.writableLength });
   } else if (m.t === 'spec' && phase !== 'race') {
     cl.spec = !!m.on; broadcastLobby();
+  } else if (m.t === 'hpause' && isHost && phase === 'race') {
+    paused = !!m.on; broadcast({ t: 'paused', on: paused });
+    console.log(paused ? '  = Partie en pause (hôte)' : '  = Reprise de la partie');
+  } else if (m.t === 'stop' && isHost && phase === 'race' && race) {
+    console.log('  x Partie arrêtée par l’hôte');
+    endRace(true);
   } else if (m.t === 'lobby' && isHost && phase === 'results') {
     phase = 'lobby'; results = null; broadcastLobby();
   }
@@ -175,16 +181,17 @@ function startRace() {
   const mode = currentMode();
   race = Sim.createRace(MAPS[mode], { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime });
   for (const p of players()) { p.input = {}; p.queue = []; p.ack = 0; p.wantRocket = p.wantRear = false; }
-  phase = 'race'; finishDeadline = null; results = null; ending = false;
+  phase = 'race'; finishDeadline = null; results = null; ending = false; paused = false;
   broadcastLobby();
   for (const p of players()) send(p, { t: 'start', cars: race.info(), diff, mode, spectator: !racers.includes(p) });
   console.log('  > Départ (' + MODE_FR[mode] + ') ! ' + racers.length + ' joueur(s) + ' + (race.cars.length - racers.length) + ' IA, difficulté ' + diff);
 }
-function endRace() {
+function endRace(stopped) {
+  paused = false;
   results = race.results();
   const md = race.mode, race0score = race.score;
   phase = 'results'; race = null;
-  broadcast({ t: 'results', rows: results, mode: md, score: race0score });
+  broadcast({ t: 'results', rows: results, mode: md, score: race0score, stopped: !!stopped });
   broadcastLobby();
   console.log('  < ' + (md !== 'race' ? 'Match' : 'Course') + ' terminé' + (md !== 'race' ? '' : 'e') + '. ' + (md === 'ball' ? 'Score : ' + race0score.join(' – ') : 'Vainqueur : ' + results[0].name));
 }
@@ -207,7 +214,7 @@ setInterval(() => {
 function serverTick(now) {
   acc = Math.min(acc + Number(now - last) / 1e9, 0.25);
   last = now;
-  if (phase !== 'race' || !race) { acc = 0; return; }
+  if (phase !== 'race' || !race || paused) { acc = 0; return; }
   if (acc < STEP) return;
   const list = players();
   while (acc >= STEP && race) {

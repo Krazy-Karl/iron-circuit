@@ -75,6 +75,8 @@ body.racing #game{cursor:none}
 #feed .heal{color:var(--mend)}
 @keyframes feedIn{from{transform:translateY(-6px);opacity:0}to{transform:none;opacity:1}}
 #hit{inset:0;box-shadow:inset 0 0 160px 30px rgba(224,64,47,.85);opacity:0;transition:opacity .25s ease-out}
+#pausedBanner{top:34%;left:50%;transform:translateX(-50%);background:rgba(8,9,12,.85);border:2px solid var(--sodium);color:var(--sodium);font-size:28px;font-weight:700;letter-spacing:.12em;padding:12px 26px;white-space:nowrap}
+body.ink #pausedBanner{background:#f4f1ea;color:#0a0a0b;border-color:#0a0a0b}
 #grabHint{bottom:calc(120px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:rgba(8,9,12,.78);border:1px solid var(--sodium);color:var(--sodium);font-size:16px;font-weight:700;letter-spacing:.1em;padding:8px 16px;white-space:nowrap}
 #spect{bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:rgba(8,9,12,.78);border:1px solid var(--line);font-size:16px;font-weight:600;letter-spacing:.06em;padding:8px 16px;text-align:center}
 
@@ -231,6 +233,7 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
     <div id="grabHint" class="hud" hidden>CLIQUE SUR LE JEU POUR VISER À LA SOURIS</div>
   </div>
   <div id="spect" class="hud" hidden>Spectateur</div>
+  <div id="pausedBanner" class="hud" hidden>PARTIE EN PAUSE PAR L’HÔTE</div>
   <div id="feed" class="hud"></div>
   <div id="hit" class="hud"></div>
 </div>
@@ -407,6 +410,10 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
     <div class="row">
       <button type="button" class="btn" id="resumeBtn">Reprendre</button>
       <button type="button" class="btn ghost" id="quitBtn">Abandonner</button>
+    </div>
+    <div class="row" id="hostRow" hidden>
+      <button type="button" class="btn" id="hostPauseBtn">Mettre la partie en pause pour tous</button>
+      <button type="button" class="btn ghost" id="stopBtn">Arrêter la partie</button>
     </div>
   </div>
 </div>
@@ -2467,6 +2474,7 @@ function onMsg(m) {
   else if (m.t === 'start') onStart(m);
   else if (m.t === 's') onSnap(m);
   else if (m.t === 'results') onResults(m);
+  else if (m.t === 'paused') setServerPaused(m.on);
   else if (m.t === 'deadline') feed('Fin de course dans ' + m.s + ' s', 'bad');
   else if (m.t === 'pong') { perf.ping = performance.now() - m.c; perf.sv = { tps: m.tps, busy: m.busy, q: m.q }; }
   else if (m.t === 'notice') { $('slotsNote').textContent = m.txt; }
@@ -2626,6 +2634,7 @@ function onLobby(m) {
 const standRows = [];
 function onStart(m) {
   if (garageOpen) closeGarage();
+  setServerPaused(false);
   setMap(m.mode);
   clearWorld();
   for (const c of cars) scene.remove(c.g);
@@ -2816,6 +2825,7 @@ function onResults(m) {
     body.appendChild(tr);
   }
   const title = $('resTitle'); title.className = '';
+  setServerPaused(false); $('pausedBanner').hidden = true;
   if (ball) {
     const line = 'Orange ' + fsc[0] + ' – ' + fsc[1] + ' Bleu';
     if (!me) { title.textContent = 'MATCH TERMINÉ'; $('resEyebrow').textContent = line; }
@@ -2832,12 +2842,14 @@ function onResults(m) {
     const key = 'ironcircuit.best.' + soloDiff, best = parseFloat(store.get(key)) || 0;
     if (!best || me.time < best) { store.set(key, String(me.time)); $('resEyebrow').textContent = 'Nouveau record : ' + fmtTime(me.time); }
   }
+  if (m.stopped) $('resEyebrow').textContent = 'Partie arrêtée par l’hôte · ' + $('resEyebrow').textContent;
   showOnly('results');
 }
 function endRaceView() {
   $('pause').hidden = true;
   $('hudRoot').hidden = true; $('cross').hidden = true; gunMark.hidden = true; $('countdown').hidden = true;
   document.body.classList.remove('racing');
+  $('pausedBanner').hidden = true;
   mouseDown = false; unlockPointer();
   sfx.engine(0, false, false);
 }
@@ -2856,7 +2868,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyC' && driving() && curSnap) { lookOff = 0; lookPitch = 0.14; }
   if (e.code === 'KeyB' && driving() && MODE === 'ball') { ballCam = !ballCam; store.set('ironcircuit.ballcam', ballCam ? 'on' : 'off'); lookOff = 0; feed(ballCam ? 'Caméra balle' : 'Caméra voiture', ''); }
   if (e.key && e.key.toLowerCase() === 'm') { sfx.init(); feed(sfx.toggleMute() ? 'Son coupé' : 'Son activé', ''); }
-  if ((e.key === 'Escape' && !document.pointerLockElement) || e.code === 'KeyP') { if (driving() && $('pause').hidden) openPause(); }
+  if ((e.key === 'Escape' && !document.pointerLockElement) || e.code === 'KeyP') { if ((driving() || isHostRacing()) && $('pause').hidden) openPause(); }
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); mouseDown = false; });
@@ -2928,8 +2940,25 @@ function readInput() {
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && driving() && $('pause').hidden) openPause();
 });
+// LAN host: freeze the match for everyone, or stop it (the results show the standings so far)
+const isHostRacing = () => !SOLO && mode === 'race' && myId !== null && myId === hostId;
+let serverPaused = false, stopArmed = false;
+function setServerPaused(on) {
+  serverPaused = !!on;
+  $('pausedBanner').hidden = !serverPaused || mode !== 'race';
+  $('hostPauseBtn').textContent = serverPaused ? 'Reprendre la partie pour tous' : 'Mettre la partie en pause pour tous';
+  $('pauseEyebrow').textContent = SOLO ? 'Course suspendue' : serverPaused ? 'Partie en pause pour tout le monde' : 'La course continue pendant que ce menu est ouvert';
+  if (serverPaused) { pending.length = 0; pc.valid = false; sfx.engine(0, false, false); }
+}
+$('hostPauseBtn').addEventListener('click', () => wsSend({ t: 'hpause', on: !serverPaused }));
+$('stopBtn').addEventListener('click', () => {
+  if (!stopArmed) { stopArmed = true; $('stopBtn').textContent = 'Confirmer : arrêter pour tous'; return; }
+  stopArmed = false; $('stopBtn').textContent = 'Arrêter la partie'; wsSend({ t: 'stop' });
+});
 function openPause() {
   $('pause').hidden = false;
+  $('hostRow').hidden = !isHostRacing();
+  stopArmed = false; $('stopBtn').textContent = 'Arrêter la partie';
   if (local) local.paused = true;
   keys.clear(); mouseDown = false;
   document.body.classList.remove('racing');
@@ -3277,7 +3306,7 @@ function reconcile(m) {
   pc.valid = true;
 }
 function netTick(dt) {
-  if (SOLO || !driving()) return;
+  if (SOLO || !driving() || serverPaused) return;
   stepAcc = Math.min(stepAcc + dt, 0.1);
   while (stepAcc >= STEP) {
     stepAcc -= STEP;
