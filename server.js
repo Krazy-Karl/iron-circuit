@@ -9,8 +9,8 @@ const os = require('os');
 const PUB = path.join(__dirname, 'public');
 const THREE = require(path.join(PUB, 'three.min.js'));
 const Sim = require(path.join(PUB, 'sim.js'));
-const T = Sim.buildTrack(THREE);
-const MAPS = { race: T, arena: Sim.buildArena(), ring: Sim.buildRing(), ball: Sim.buildStadium() };
+const MAP_CACHE = {};
+function mapFor(mode, id) { id = Sim.cleanMap(mode, id); const k = mode + ':' + id; return MAP_CACHE[k] || (MAP_CACHE[k] = Sim.buildMap(THREE, mode, id)); }
 const MODES = Sim.MODES;
 const MODE_FR = { race: 'course', arena: 'arène', ring: 'arène ronde', ball: 'balle' };
 const PORT = parseInt(process.argv[2] || process.env.PORT || '3000', 10);
@@ -93,7 +93,10 @@ function drop(cl) {
 
 /* ---------------- Salon & course ---------------- */
 // mode: decided by the host, or by a vote of everyone in the lobby (ties go to the host's vote)
+let raceMap = 'ardoise';
 let decide = 'host', hostMode = 'race', aiFill = true, matchTime = 180, paused = false;
+const hostMaps = {};
+function currentMap(m) { return Sim.cleanMap(m, hostMaps[m]); }
 let phase = 'lobby', diff = 'detenu', race = null, results = null, finishDeadline = null, tick = 0, ending = false;
 const players = () => [...clients].filter(c => c.joined).sort((a, b) => a.id - b.id);
 const host = () => players()[0] || null;
@@ -109,7 +112,7 @@ function currentMode() {
 function lobbyState() {
   const h = host();
   return { t: 'lobby', phase, diff, addrs: lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, vote: p.vote })), results,
-    mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime };
+    mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime, map: currentMap(currentMode()) };
 }
 function broadcastLobby() { broadcast(lobbyState()); }
 
@@ -130,7 +133,7 @@ function onMessage(cl, txt) {
     console.log('  + ' + name + ' a rejoint la partie');
     send(cl, { t: 'welcome', id: cl.id, name });
     broadcastLobby();
-    if (phase === 'race' && race) { send(cl, { t: 'start', cars: race.info(), diff, mode: race.mode, spectator: true }); if (paused) send(cl, { t: 'paused', on: true }); }
+    if (phase === 'race' && race) { send(cl, { t: 'start', cars: race.info(), diff, mode: race.mode, map: raceMap, spectator: true }); if (paused) send(cl, { t: 'paused', on: true }); }
     return;
   }
   if (!cl.joined) return;
@@ -150,6 +153,8 @@ function onMessage(cl, txt) {
     cl.vote = m.m;
     if (isHost) hostMode = m.m;
     broadcastLobby();
+  } else if (m.t === 'map' && isHost && phase !== 'race') {
+    const md = currentMode(); hostMaps[md] = Sim.cleanMap(md, String(m.m || '')); broadcastLobby();
   } else if (m.t === 'time' && isHost && phase !== 'race' && Sim.TIMES.includes(+m.s)) {
     matchTime = +m.s; broadcastLobby();
   } else if (m.t === 'decide' && isHost && phase !== 'race' && (m.d === 'host' || m.d === 'vote')) {
@@ -179,11 +184,12 @@ function startRace() {
   const racers = players().filter(p => !p.spec).slice(0, Sim.C.MAX_CARS);
   if (!racers.length) { send(host(), { t: 'notice', txt: 'Il faut au moins un pilote pour lancer la course.' }); return; }
   const mode = currentMode();
-  race = Sim.createRace(MAPS[mode], { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime });
+  raceMap = currentMap(mode);
+  race = Sim.createRace(mapFor(mode, raceMap), { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime });
   for (const p of players()) { p.input = {}; p.queue = []; p.ack = 0; p.wantRocket = p.wantRear = false; }
   phase = 'race'; finishDeadline = null; results = null; ending = false; paused = false;
   broadcastLobby();
-  for (const p of players()) send(p, { t: 'start', cars: race.info(), diff, mode, spectator: !racers.includes(p) });
+  for (const p of players()) send(p, { t: 'start', cars: race.info(), diff, mode, map: raceMap, spectator: !racers.includes(p) });
   console.log('  > Départ (' + MODE_FR[mode] + ') ! ' + racers.length + ' joueur(s) + ' + (race.cars.length - racers.length) + ' IA, difficulté ' + diff);
 }
 function endRace(stopped) {

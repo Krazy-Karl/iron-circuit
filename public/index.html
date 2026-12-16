@@ -259,7 +259,7 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
   <div class="panel">
     <p class="eyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
     <h1>IRON CIRCUIT</h1>
-    <p class="lede">Six voitures blindées, aucune règle. <b>Course</b> : trois tours, le premier sous le drapeau à damier gagne. <b>Arène</b> : match à mort sur un terrain à reliefs (plateformes aux grilles brûlantes, colline et bouclier au centre), le premier à 10 destructions gagne. <b>Arène ronde</b> : la même chose dans un grand cercle sans obstacle, pour esquiver. <b>Balle</b> : deux équipes, un ballon géant, des buts ; tes tirs et tes roquettes poussent le ballon, <kbd>Espace</kbd> pour sauter.</p>
+    <p class="lede">Six voitures blindées, aucune règle. <b>Course</b> : trois tours sur l’un des trois circuits, le premier sous le drapeau à damier gagne. <b>Arène</b> : match à mort dans la Cour ou le Dépôt, le premier à 10 destructions gagne. <b>Arène ronde</b> : la même chose dans un grand cercle sans obstacle, pour esquiver. <b>Balle</b> : deux équipes, un ballon géant, des buts ; tes tirs et tes roquettes poussent le ballon, <kbd>Espace</kbd> pour sauter.</p>
     <div class="row" id="soloRow" hidden>
       <div class="diff">
         <span class="lbl">MODE</span>
@@ -269,6 +269,11 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
           <button type="button" data-m="ring">Arène ronde</button>
           <button type="button" data-m="ball">Balle</button>
         </div>
+      </div>
+      <div class="diff" id="soloMapBox">
+        <span class="lbl">CARTE</span>
+        <div class="seg" id="soloMapSeg" role="group" aria-label="Carte"></div>
+        <span class="note mapDesc"></span>
       </div>
       <div class="diff" id="soloTimeBox">
         <span class="lbl">DURÉE DU MATCH</span>
@@ -343,6 +348,11 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
         <button type="button" data-m="ring">Arène ronde<span class="vc"></span></button>
         <button type="button" data-m="ball">Balle<span class="vc"></span></button>
       </div>
+    </div>
+    <div class="diff" id="mapBox">
+      <span class="lbl">CARTE</span>
+      <div class="seg" id="mapSeg" role="group" aria-label="Carte"></div>
+      <span class="note mapDesc"></span>
     </div>
     <div class="diff" id="timeBox">
       <span class="lbl">DURÉE DU MATCH</span>
@@ -466,15 +476,25 @@ const store = {
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const LAPS = C.LAPS, N = C.N, HALF_W = C.HALF_W;
-const T = S.buildTrack(THREE);
-const AR = S.buildArena(), RG = S.buildRing(), STD = S.buildStadium();
+// every map of every mode is built once; setMap() shows one and points the globals at it
+const TRK = {}; for (const id of S.MAP_LIST.race) TRK[id] = S.buildTrack(THREE, id);
+const ARS = {}; for (const id of S.MAP_LIST.arena) ARS[id] = S.buildMap(THREE, 'arena', id);
+const T = TRK.ardoise, AR = ARS.cour, RG = S.buildRing(), STD = S.buildStadium();
 const MAPS = { race: T, arena: AR, ring: RG, ball: STD };
+const getMap = (mode, id) => mode === 'race' ? TRK[S.cleanMap('race', id)] : mode === 'arena' ? ARS[S.cleanMap('arena', id)] : MAPS[mode] || T;
 const MODE_NAME = { race: 'Course', arena: 'Arène', ring: 'Arène ronde', ball: 'Balle' };
-let MAP = T, MODE = 'race';
+let MAP = T, MODE = 'race', MAPID = 'ardoise';
 const isArena = () => MODE !== 'race';
 const armDelay = () => isArena() ? C.ARENA_ARM : C.ARM_DELAY;
-const { PX, PZ, TX, TZ, NX, NZ, SEG } = T;
-const tangAng = T.tangAng;
+let PX, PZ, TX, TZ, NX, NZ, SEG, tangAng, MM;
+function useTrack(Tk) {
+  ({ PX, PZ, TX, TZ, NX, NZ, SEG } = Tk); tangAng = Tk.tangAng;
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (let i = 0; i < N; i++) { x0 = Math.min(x0, PX[i]); x1 = Math.max(x1, PX[i]); z0 = Math.min(z0, PZ[i]); z1 = Math.max(z1, PZ[i]); }
+  const sc = 300 / Math.max(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  MM = { X: x => 180 - (x - cx) * sc, Y: z => 180 - (z - cz) * sc };
+}
+useTrack(T);
 const srand = S.mulberry(1847), srnd = (a, b) => a + srand() * (b - a);
 const SOLO = !!window.IRON_SOLO;
 const r3 = v => Math.round(v * 1000) / 1000;
@@ -584,8 +604,10 @@ function ribbon(offA, offB, yA, yB, vScale) {
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), stdMat({ map: groundTex, roughness: 1, metalness: 0 }));
 ground.rotation.x = -PI / 2; ground.position.set(20, -0.03, 170); scene.add(ground);
 // each map's scenery lives in its own group; only the current map is shown
-const trackRoot = new THREE.Group(), arenaRoot = new THREE.Group();
-scene.add(trackRoot, arenaRoot); arenaRoot.visible = false;
+let trackRoot = null, arenaRoot = null;
+const allRoots = [];
+function buildTrackScenery(Tk, trackRoot) {
+useTrack(Tk);
 trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), stdMat({ map: roadTex, roughness: 0.88, metalness: 0.05, side: THREE.DoubleSide })));
 {
   const wallMat = stdMat({ map: wallTex, roughness: 0.9, side: THREE.DoubleSide });
@@ -606,7 +628,7 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
   const beam = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 5, 1.6, 0.9), steel); beam.position.y = 8.6; gan.add(beam);
   const [c, g] = cv(1024, 96);
   const signTex = new THREE.CanvasTexture(c);
-  const drawSign = () => { g.fillStyle = '#121418'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#ffb22e'; g.font = '64px "Saira Stencil One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('IRON CIRCUIT  ·  FORT-ARDOISE', 512, 52); signTex.needsUpdate = true; };
+  const drawSign = () => { g.fillStyle = '#121418'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#ffb22e'; g.font = '64px "Saira Stencil One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('IRON CIRCUIT  ·  ' + Tk.name.toUpperCase(), 512, 52); signTex.needsUpdate = true; };
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2 + 4, 1.4), new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide }));
   sign.position.set(0, 8.6, -0.47); sign.rotation.y = PI; gan.add(sign);
   drawSign();
@@ -623,7 +645,7 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
     let side = k % 2 ? 1 : -1;
     const off = HALF_W + 5;
     let x = PX[i] + NX[i] * side * off, z = PZ[i] + NZ[i] * side * off;
-    if (!T.isClear(x, z, HALF_W + 3)) { side = -side; x = PX[i] + NX[i] * side * off; z = PZ[i] + NZ[i] * side * off; }
+    if (!Tk.isClear(x, z, HALF_W + 3)) { side = -side; x = PX[i] + NX[i] * side * off; z = PZ[i] + NZ[i] * side * off; }
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 15, 8), poleMat); pole.position.set(x, 7.5, z); trackRoot.add(pole);
     const hx = PX[i] + NX[i] * side * (HALF_W + 2), hz = PZ[i] + NZ[i] * side * (HALF_W + 2);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 3.4), poleMat); arm.position.set((x + hx) / 2, 15, (z + hz) / 2); arm.lookAt(hx, 15, hz); trackRoot.add(arm);
@@ -640,7 +662,7 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
   while (n < 70 && tries < 2000) {
     tries++;
     const x = srnd(-280, 320), z = srnd(-90, 430);
-    if (!T.isClear(x, z, HALF_W + 9)) continue;
+    if (!Tk.isClear(x, z, HALF_W + 9)) continue;
     const stack = srand() < 0.3 && n < 69 ? 2 : 1;
     const ry = srand() < 0.5 ? srnd(-0.2, 0.2) : PI / 2 + srnd(-0.2, 0.2);
     for (let s = 0; s < stack; s++) {
@@ -659,7 +681,7 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
     const cl = Math.floor(srnd(1, 5));
     for (let k = 0; k < cl && n < 160; k++) {
       const x = cx + srnd(-1.6, 1.6), z = cz + srnd(-1.6, 1.6);
-      if (!T.isClear(x, z, HALF_W + 2.3)) continue;
+      if (!Tk.isClear(x, z, HALF_W + 2.3)) continue;
       dummy.position.set(x, 0.65, z); dummy.rotation.set(0, srand() * TAU, 0); dummy.updateMatrix();
       bar.setMatrixAt(n, dummy.matrix); bar.setColorAt(n, new THREE.Color(barCols[Math.floor(srand() * barCols.length)])); n++;
     }
@@ -668,6 +690,7 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
 }
 // static scenery of each map is merged into a handful of draw calls
 mergeScenery(trackRoot.children.filter(o => o.isMesh || (o.isGroup && o.children.length)), trackRoot);
+}
 
 /* pads: per map, 3 instanced meshes (one per type) + 1 instanced glow */
 const padOn = new THREE.Color(1, 1, 1), padOff = new THREE.Color(0.25, 0.25, 0.25), zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -696,13 +719,22 @@ function setPadActive(p, on) {
   p.im.setColorAt(p.k, on ? padOn : padOff); p.im.instanceColor.needsUpdate = true;
   p.glow.setMatrixAt(p.i, on ? p.gm : zeroM); p.glow.instanceMatrix.needsUpdate = true;
 }
-const trackPads = buildPads(T.pads, trackRoot, p => tangAng(p.gi) + PI);
+const trackSet = {};
+for (const id in TRK) {
+  const root = new THREE.Group(); root.visible = id === 'ardoise'; scene.add(root); allRoots.push(root);
+  buildTrackScenery(TRK[id], root);
+  trackSet[id] = { root, pads: buildPads(TRK[id].pads, root, p => TRK[id].tangAng(p.gi) + PI) };
+}
+useTrack(T); trackRoot = trackSet.ardoise.root;
+const trackPads = trackSet.ardoise.pads;
 
 /* ================= Arena scenery ================= */
-const arenaSolidMeshes = [];
+let arenaSolidMeshes = [];
 const ventGlowMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
 let barrelIM = null;
-{
+function buildArenaScenery(AR, arenaRoot) {
+  const arenaSolidMeshes = [];
+  let barrelIM = null;
   const AW = AR.W, AD = AR.D;
   const yardTex = (() => {
     const [c, g] = cv(256, 256);
@@ -813,13 +845,22 @@ let barrelIM = null;
   AR.barrels.forEach((b, i) => { dummy.position.set(b[0], (b[2] || 0) + 0.65, b[1]); dummy.rotation.set(0, i, 0); dummy.updateMatrix(); barrelIM.setMatrixAt(i, dummy.matrix); barrelIM.setColorAt(i, new THREE.Color(0xc0302a)); });
   barrelIM.userData.m = AR.barrels.map((b, i) => { const m = new THREE.Matrix4(); barrelIM.getMatrixAt(i, m); return m; });
   barrelIM.userData.on = AR.barrels.map(() => true);
+  barrelIM.userData.inkKeep = true;
   arenaRoot.add(barrelIM);
+  return { barrelIM, solids: arenaSolidMeshes, pads: buildPads(AR.pads, arenaRoot, () => 0) };
 }
-const arenaPads = buildPads(AR.pads, arenaRoot, () => 0);
+const arenaSet = {};
+for (const id in ARS) {
+  const root = new THREE.Group(); root.visible = false; scene.add(root); allRoots.push(root);
+  arenaSet[id] = Object.assign({ root }, buildArenaScenery(ARS[id], root));
+}
+arenaRoot = arenaSet.cour.root; barrelIM = arenaSet.cour.barrelIM; arenaSolidMeshes = arenaSet.cour.solids;
+const arenaPads = arenaSet.cour.pads;
 const ballPads = [];
 
 /* ================= Round arena & stadium scenery ================= */
 const ringRoot = new THREE.Group(), ballRoot = new THREE.Group();
+allRoots.push(ringRoot, ballRoot);
 scene.add(ringRoot, ballRoot); ringRoot.visible = ballRoot.visible = false;
 const yardTexFor = (w, d) => {
   const [c, g] = cv(256, 256);
@@ -948,13 +989,18 @@ function setBarrel(i, on) {
   const u = barrelIM.userData; if (u.on[i] === on) return;
   u.on[i] = on; barrelIM.setMatrixAt(i, on ? u.m[i] : zeroM); barrelIM.instanceMatrix.needsUpdate = true;
 }
-function setMap(m) {
+function setMap(m, id) {
   MODE = MAPS[m] ? m : 'race';
-  MAP = MAPS[MODE];
-  pads = { race: trackPads, arena: arenaPads, ring: ringPads, ball: ballPads }[MODE];
-  trackRoot.visible = MODE === 'race'; arenaRoot.visible = MODE === 'arena'; ringRoot.visible = MODE === 'ring'; ballRoot.visible = MODE === 'ball';
+  MAPID = S.cleanMap(MODE, id);
+  MAP = getMap(MODE, MAPID);
+  if (MODE === 'race') { useTrack(MAP); trackRoot = trackSet[MAPID].root; }
+  if (MODE === 'arena') { const a = arenaSet[MAPID]; arenaRoot = a.root; barrelIM = a.barrelIM; arenaSolidMeshes = a.solids; }
+  pads = MODE === 'race' ? trackSet[MAPID].pads : MODE === 'arena' ? arenaSet[MAPID].pads : MODE === 'ring' ? ringPads : ballPads;
+  for (const k in trackSet) trackSet[k].root.visible = MODE === 'race' && k === MAPID;
+  for (const k in arenaSet) arenaSet[k].root.visible = MODE === 'arena' && k === MAPID;
+  ringRoot.visible = MODE === 'ring'; ballRoot.visible = MODE === 'ball';
   $('scoreBox').hidden = true;
-  for (let i = 0; i < AR.barrels.length; i++) setBarrel(i, true);
+  if (MODE === 'arena') for (let i = 0; i < MAP.barrels.length; i++) setBarrel(i, true);
 }
 
 /* ================= Particles ================= */
@@ -1267,7 +1313,7 @@ function clearWorld() {
   for (const o of mineObjs.values()) scene.remove(o.m); mineObjs.clear();
   for (const o of slickObjs.values()) { scene.remove(o.m); o.m.material.dispose(); } slickObjs.clear();
   fx.clear(); smoke.clear();
-  for (const p of trackPads.concat(arenaPads, ringPads)) setPadActive(p, true);
+  for (const p of pads) setPadActive(p, true);
   ballS.have = false;
 }
 
@@ -1441,11 +1487,13 @@ function onLobby(m) {
     : isHost ? 'Tu choisis le mode. Passe en « Vote » pour laisser tout le monde décider.' : 'L’hôte choisit le mode : ' + MODE_NAME[m.mode] + '.';
   $('startBtn').textContent = m.mode !== 'race' ? 'Lancer le match' : 'Lancer la course';
   $('timeBox').hidden = m.mode === 'race';
+  fillMapSeg($('mapSeg'), m.mode, m.map, !isHost, id => wsSend({ t: 'map', m: id }));
+  $('mapBox').hidden = S.MAP_LIST[m.mode].length < 2;
   document.querySelectorAll('#timeSeg button').forEach(b => { b.setAttribute('aria-pressed', String(+b.dataset.t === m.time)); b.disabled = !isHost; });
   $('startBtn').hidden = !isHost; $('waitNote').hidden = isHost;
   $('backBtn').hidden = !isHost; $('resWait').hidden = isHost;
   if (myId === null) return;
-  if (m.phase === 'lobby') { setMap(m.mode); endRaceView(); mode = 'lobby'; if (!garageOpen) showOnly('lobby'); else garageBack = 'lobby'; }
+  if (m.phase === 'lobby') { setMap(m.mode, m.map); endRaceView(); mode = 'lobby'; if (!garageOpen) showOnly('lobby'); else garageBack = 'lobby'; }
   else if (m.phase === 'race' && mode === 'join') { showOnly(null); }
   else if (m.phase === 'results' && mode === 'join') { mode = 'lobby'; showOnly('lobby'); }
 }
@@ -1455,7 +1503,7 @@ const standRows = [];
 function onStart(m) {
   if (garageOpen) closeGarage();
   setServerPaused(false);
-  setMap(m.mode);
+  setMap(m.mode, m.map);
   clearWorld();
   for (const c of cars) scene.remove(c.g);
   spectator = !!m.spectator;
@@ -1659,7 +1707,7 @@ function onResults(m) {
   else if (!me.finished) { title.textContent = 'NON CLASSÉ'; title.className = 'bad'; $('resEyebrow').textContent = 'Le temps imparti est écoulé'; }
   else { title.textContent = me.rank === 1 ? 'VICTOIRE' : 'ARRIVÉ ' + ordinal(me.rank).toUpperCase(); $('resEyebrow').textContent = me.rank === 1 ? 'Premier sous le drapeau à damier' : 'Ligne d’arrivée franchie'; }
   if (SOLO && !arena && soloAi && me && me.finished && me.rank === 1) {
-    const key = 'ironcircuit.best.' + soloDiff, best = parseFloat(store.get(key)) || 0;
+    const key = bestKey(), best = parseFloat(store.get(key)) || 0;
     if (!best || me.time < best) { store.set(key, String(me.time)); $('resEyebrow').textContent = 'Nouveau record : ' + fmtTime(me.time); }
   }
   if (m.stopped) $('resEyebrow').textContent = 'Partie arrêtée par l’hôte · ' + $('resEyebrow').textContent;
@@ -1978,10 +2026,10 @@ const ink = (() => {
   }
   const greyCol = col => { const l = col.r * 0.299 + col.g * 0.587 + col.b * 0.114; return new THREE.Color().setScalar(l > 0.02 ? 1 : 0); };
   const saved = new Map(), hidden = [];
-  const keep = o => o.userData.inkKeep || o.material.userData.inkKeep || o === barrelIM || padGlows.includes(o) || o.material === ventGlowMat || Object.values(padTexs).includes(o.material.map);
+  const keep = o => o.userData.inkKeep || o.material.userData.inkKeep || padGlows.includes(o) || o.material === ventGlowMat || Object.values(padTexs).includes(o.material.map);
   function collect() {
     const list = [];
-    for (const root of [trackRoot, arenaRoot, ringRoot, ballRoot, ground]) root.traverse(o => { if (o.isMesh && !keep(o)) list.push(o); });
+    for (const root of allRoots.concat(ground)) root.traverse(o => { if (o.isMesh && !keep(o)) list.push(o); });
     return list;
   }
   const light0 = { hemiC: hemi.color.clone(), hemiG: hemi.groundColor.clone(), hemiI: hemi.intensity, moonC: moon.color.clone(), moonI: moon.intensity, lampC: sodiumLamp.color.clone(), lampI: sodiumLamp.intensity, bg: scene.background.clone(), fog: scene.fog.color.clone() };
@@ -2252,7 +2300,7 @@ function updateVisuals(dt, time) {
   for (const g of padGlows) g.material.opacity = 0.25 + 0.15 * Math.sin(time * 5);
   const vt = MODE === 'arena' && curSnap && mode === 'race' ? curSnap.vt || 0 : 0;
   ventGlowMat.opacity = vt === 1 ? ((time * 4) % 1 < 0.5 ? 0.35 : 0.05) : vt === 2 ? 0.4 + 0.15 * Math.sin(time * 30) : 0;
-  if (vt === 2) for (const v of AR.vents) for (let k = 0; k < 3; k++) {
+  if (vt === 2) for (const v of MAP.vents) for (let k = 0; k < 3; k++) {
     fx.spawn(rnd(v.x0 + 1, v.x1 - 1), v.y + 0.2, rnd(v.z0 + 1, v.z1 - 1), rnd(-0.5, 0.5), rnd(3, 6), rnd(-0.5, 0.5), rnd(0.3, 0.6), 1.2, 0.3, Math.random() < 0.5 ? 0xff6a1a : 0xffb43a, 0.9);
   }
   fx.update(dt); smoke.update(dt);
@@ -2326,12 +2374,6 @@ function ranking() {
   });
 }
 const mm = $('minimap'), mg = mm.getContext('2d');
-const MM = (() => {
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (let i = 0; i < N; i++) { x0 = Math.min(x0, PX[i]); x1 = Math.max(x1, PX[i]); z0 = Math.min(z0, PZ[i]); z1 = Math.max(z1, PZ[i]); }
-  const s = 300 / Math.max(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  return { X: x => 180 - (x - cx) * s, Y: z => 180 - (z - cz) * s };
-})();
 const MMA = { s: 1, X: x => 180 - x * MMA.s, Y: z => 180 - z * MMA.s };
 function drawMinimap() {
   mg.clearRect(0, 0, 360, 360); mg.lineJoin = 'round';
@@ -2425,7 +2467,7 @@ function drawArenaMap() {
     mg.fillStyle = sd.b > 0 ? 'rgba(120,126,136,.35)' : sd.ax ? (top < 2 ? '#8a6a28' : '#59606b') : sd.k === 'bunker' ? '#5d5a54' : sd.k === 'deck' || (sd.x1 - sd.x0) * (sd.z1 - sd.z0) > 100 ? '#4b515b' : '#3a3f48';
     mg.fillRect(M.X(sd.x1), M.Y(sd.z1), (sd.x1 - sd.x0) * M.s, (sd.z1 - sd.z0) * M.s);
   }
-  if (curSnap && curSnap.vt && MODE === 'arena') { mg.fillStyle = curSnap.vt === 2 ? 'rgba(255,90,26,.55)' : 'rgba(255,90,26,.25)'; for (const v of AR.vents) mg.fillRect(M.X(v.x1), M.Y(v.z1), (v.x1 - v.x0) * M.s, (v.z1 - v.z0) * M.s); }
+  if (curSnap && curSnap.vt && MODE === 'arena') { mg.fillStyle = curSnap.vt === 2 ? 'rgba(255,90,26,.55)' : 'rgba(255,90,26,.25)'; for (const v of MAP.vents) mg.fillRect(M.X(v.x1), M.Y(v.z1), (v.x1 - v.x0) * M.s, (v.z1 - v.z0) * M.s); }
   for (const p of pads) { if (!p.active) continue; mg.fillStyle = PAD_COL[p.type]; mg.fillRect(M.X(p.x) - 3, M.Y(p.z) - 3, 6, 6); }
   for (const c of cars) {
     if (c.mine || !c.st) continue;
@@ -2532,6 +2574,22 @@ function updateCamera(dt, time) {
   listener.x = fxp; listener.z = fzp;
 }
 
+/* map picker (solo and lobby share it) */
+function fillMapSeg(seg, md, cur, locked, pick) {
+  const ids = S.MAP_LIST[md] || [];
+  if (seg.dataset.md !== md) {
+    seg.dataset.md = md; seg.textContent = '';
+    for (const id of ids) {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.textContent = S.MAP_NAMES[id] || id;
+      b.addEventListener('click', () => seg._pick && seg._pick(id)); seg.appendChild(b);
+    }
+  }
+  seg._pick = pick;
+  seg.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.id === cur)); b.disabled = locked; });
+  const info = (md === 'race' ? S.TRACKS : md === 'arena' ? S.ARENAS : {})[cur], d = seg.parentNode.querySelector('.mapDesc');
+  if (d) d.textContent = info ? info.desc : '';
+}
+
 /* ================= Solo: the race runs inside the page ================= */
 const local = SOLO ? { race: null, acc: 0, paused: false, ending: false, rk: 0, re: 0 } : null;
 let soloDiff = store.get('ironcircuit.diff') || 'detenu';
@@ -2539,6 +2597,9 @@ if (!S.DIFFS[soloDiff]) soloDiff = 'detenu';
 const soloSeg = document.querySelectorAll('#soloSeg button');
 const DIFF_NAME = { recrue: 'Recrues', detenu: 'Détenus', legende: 'Légendes' };
 let soloMode = MAPS[store.get('ironcircuit.mode')] ? store.get('ironcircuit.mode') : 'race', soloAi = store.get('ironcircuit.ai') !== 'none';
+const soloMaps = {};
+for (const md of S.MODES) soloMaps[md] = S.cleanMap(md, store.get('ironcircuit.map.' + md));
+const bestKey = () => 'ironcircuit.best.' + soloDiff + (soloMaps.race === 'ardoise' ? '' : '.' + soloMaps.race);
 let soloTime = S.TIMES.includes(+store.get('ironcircuit.time')) ? +store.get('ironcircuit.time') : 180;
 function renderBest() {
   soloSeg.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === soloDiff)));
@@ -2547,16 +2608,18 @@ function renderBest() {
   if ($('soloStart')) $('soloStart').textContent = soloMode !== 'race' ? 'Démarrer le match' : 'Démarrer la course';
   $('soloTimeBox').hidden = soloMode === 'race';
   document.querySelectorAll('#soloTimeSeg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.t === soloTime)));
-  if (mode === 'join') setMap(soloMode);
-  const b = parseFloat(store.get('ironcircuit.best.' + soloDiff)) || 0;
+  fillMapSeg($('soloMapSeg'), soloMode, soloMaps[soloMode], false, id => { soloMaps[soloMode] = id; store.set('ironcircuit.map.' + soloMode, id); renderBest(); });
+  $('soloMapBox').hidden = S.MAP_LIST[soloMode].length < 2;
+  if (mode === 'join') setMap(soloMode, soloMaps[soloMode]);
+  const b = parseFloat(store.get(bestKey())) || 0;
   $('bestNote').textContent = b && soloMode === 'race' && soloAi ? 'Record (' + DIFF_NAME[soloDiff].toLowerCase() + ') : ' + fmtTime(b) : '';
 }
 function soloStart() {
   sfx.init();
-  local.race = S.createRace(MAPS[soloMode], { humans: [{ id: 1, name: 'TOI', loadout }], diff: soloDiff, ai: soloAi ? C.MAX_CARS : 0, time: soloTime });
+  local.race = S.createRace(getMap(soloMode, soloMaps[soloMode]), { humans: [{ id: 1, name: 'TOI', loadout }], diff: soloDiff, ai: soloAi ? C.MAX_CARS : 0, time: soloTime });
   local.acc = 0; local.prev = local.cur = null; local.paused = false; local.ending = false; local.rk = rocketCount; local.re = rearCount;
   myId = 1;
-  onStart({ cars: local.race.info(), spectator: false, mode: soloMode });
+  onStart({ cars: local.race.info(), spectator: false, mode: soloMode, map: soloMaps[soloMode] });
   lockPointer();
 }
 function soloTick(dt) {

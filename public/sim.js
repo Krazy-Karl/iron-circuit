@@ -30,6 +30,14 @@ const DIFFS = {
   detenu:  { speed: 0.95, acc: 0.6,  aggr: 0.8,  dmg: 0.9 },
   legende: { speed: 1.02, acc: 0.85, aggr: 1.0,  dmg: 1.1 }
 };
+// race tracks: closed Catmull-Rom loops (control points in metres)
+const TRACKS = {
+  ardoise: { name: 'Fort-Ardoise', desc: 'Le circuit d’origine, équilibré.', ctrl: null },
+  docks:   { name: 'Les Docks',    desc: 'Longues lignes droites et épingles serrées : la vitesse de pointe compte.',
+    ctrl: [[-80,0],[80,0],[200,0],[260,30],[270,90],[230,130],[150,130],[100,160],[100,215],[150,245],[230,250],[270,300],[240,360],[140,370],[30,360],[-60,330],[-110,280],[-180,270],[-240,230],[-250,150],[-210,100],[-222,45],[-180,5]] },
+  canyon:  { name: 'Le Canyon',    desc: 'Sinueux et technique : l’adhérence et la maniabilité paient.',
+    ctrl: [[-90,0],[30,0],[110,-15],[165,20],[170,85],[120,115],[70,110],[30,150],[50,200],[115,205],[175,230],[200,290],[160,345],[85,335],[45,280],[-15,275],[-60,320],[-130,315],[-170,255],[-140,190],[-180,140],[-200,75],[-160,20]] }
+};
 const CTRL = [[-60,0],[60,0],[150,0],[200,20],[220,70],[200,120],[150,135],[110,170],[120,220],[170,250],[190,300],[150,345],[80,350],[20,320],[-10,260],[-60,230],[-120,250],[-170,220],[-190,160],[-160,100],[-180,50],[-150,5]];
 const COLORS = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8];
 // ---------- loadouts: car, turret, rockets, paint ----------
@@ -70,9 +78,10 @@ const REAR_KEYS = ['oil', 'mines', 'smoke'], REAR_N = { oil: 2, mines: 3, smoke:
 const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28 };
 const FL = { alive: 1, finished: 2, turbo: 4, drifting: 8, oil: 16, air: 32 };
 
-function buildTrack(THREE) {
-  const N = C.N;
-  const curve = new THREE.CatmullRomCurve3(CTRL.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
+TRACKS.ardoise.ctrl = CTRL;
+function buildTrack(THREE, id) {
+  const N = C.N, tid = TRACKS[id] ? id : 'ardoise';
+  const curve = new THREE.CatmullRomCurve3(TRACKS[tid].ctrl.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal');
   const PX = new Float32Array(N), PZ = new Float32Array(N), TX = new Float32Array(N), TZ = new Float32Array(N), NX = new Float32Array(N), NZ = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     const p = curve.getPointAt(i / N), t = curve.getTangentAt(i / N);
@@ -96,7 +105,7 @@ function buildTrack(THREE) {
     for (let i = 0; i < N; i += 3) { const dx = x - PX[i], dz = z - PZ[i]; if (dx * dx + dz * dz < m2) return false; }
     return true;
   };
-  T.kind = 'track';
+  T.kind = 'track'; T.id = tid; T.name = TRACKS[tid].name;
   T.collide = (c, onWall) => { collideWalls(T, c, onWall); updateProgress(T, c); };
   // projectile vs walls; o carries a nearest-sample hint in o.idx
   T.blocked = (o, y) => { o.idx = T.nearest(o.x, o.z, o.idx); return y < 1.4 && Math.abs(T.lateral(o.x, o.z, o.idx)) > C.HALF_W + 0.4; };
@@ -185,6 +194,53 @@ const ARENA = {
   ],
   exits: [[[6, 32], [42, 2]], [[-6, -32], [-42, -2]]]
 };
+// "Le Dépôt": a square yard cut into lanes by container walls laid out as a pinwheel,
+// low walls you can shoot over, a bridge in the middle with the shield, two jump ramps
+const DEPOT = {
+  mode: 'arena', id: 'depot', W: 80, D: 80, WALL_H: 3,
+  solids: [
+    { x0: -36, x1: -10, z0: 16, z1: 19, b: 0, h0: 2.7, h1: 2.7, k: 'cont' }, { x0: 10, x1: 36, z0: -19, z1: -16, b: 0, h0: 2.7, h1: 2.7, k: 'cont' },
+    { x0: 16, x1: 19, z0: 10, z1: 36, b: 0, h0: 2.7, h1: 2.7, k: 'cont' }, { x0: -19, x1: -16, z0: -36, z1: -10, b: 0, h0: 2.7, h1: 2.7, k: 'cont' },
+    { x0: -48, x1: -45, z0: 30, z1: 52, b: 0, h0: 2.7, h1: 2.7, k: 'cont' }, { x0: 45, x1: 48, z0: -52, z1: -30, b: 0, h0: 2.7, h1: 2.7, k: 'cont' },
+    { x0: 30, x1: 52, z0: 45, z1: 48, b: 0, h0: 2.7, h1: 2.7, k: 'cont' }, { x0: -52, x1: -30, z0: -48, z1: -45, b: 0, h0: 2.7, h1: 2.7, k: 'cont' },
+    { x0: -62, x1: -56, z0: -6, z1: 6, b: 0, h0: 2.7, h1: 2.7, k: 'cont' }, { x0: 56, x1: 62, z0: -6, z1: 6, b: 0, h0: 2.7, h1: 2.7, k: 'cont' },
+    { x0: -6, x1: 6, z0: 56, z1: 62, b: 0, h0: 2.7, h1: 2.7, k: 'cont' }, { x0: -6, x1: 6, z0: -62, z1: -56, b: 0, h0: 2.7, h1: 2.7, k: 'cont' },
+    // low walls: they stop cars, shots fly over them
+    { x0: 24, x1: 34, z0: 24, z1: 25.5, b: 0, h0: 1.2, h1: 1.2 }, { x0: -34, x1: -24, z0: -25.5, z1: -24, b: 0, h0: 1.2, h1: 1.2 },
+    { x0: -34, x1: -24, z0: 26, z1: 27.5, b: 0, h0: 1.2, h1: 1.2 }, { x0: 24, x1: 34, z0: -27.5, z1: -26, b: 0, h0: 1.2, h1: 1.2 },
+    { x0: 64, x1: 65.5, z0: 40, z1: 56, b: 0, h0: 1.2, h1: 1.2 }, { x0: -65.5, x1: -64, z0: -56, z1: -40, b: 0, h0: 1.2, h1: 1.2 },
+    // central bridge (shield on top), ramps east and west
+    { x0: -5, x1: 5, z0: -5, z1: 5, b: 0, h0: 2.2, h1: 2.2, k: 'deck' },
+    { x0: 5, x1: 16, z0: -5, z1: 5, b: 0, ax: 'x', a0: 5, a1: 16, h0: 2.2, h1: 0 }, { x0: -16, x1: -5, z0: -5, z1: 5, b: 0, ax: 'x', a0: -5, a1: -16, h0: 2.2, h1: 0 },
+    // jump ramps
+    { x0: 64, x1: 72, z0: 14, z1: 24, b: 0, ax: 'z', a0: 14, a1: 24, h0: 0, h1: 1.8 }, { x0: -72, x1: -64, z0: -24, z1: -14, b: 0, ax: 'z', a0: -14, a1: -24, h0: 0, h1: 1.8 }
+  ],
+  vents: [], exits: [],
+  barrels: [[24, 8, 0], [-24, -8, 0], [44, 20, 0], [-44, -20, 0], [20, -44, 0], [-20, 44, 0], [70, 60, 0], [-70, -60, 0], [8, 40, 0], [-8, -40, 0]],
+  pads: [
+    { type: 'shield', x: 0, z: 0, y: 2.2 },
+    { type: 'rocket', x: 30, z: 32, y: 0 }, { type: 'rocket', x: -30, z: -32, y: 0 }, { type: 'rocket', x: -68, z: 68, y: 0 }, { type: 'rocket', x: 68, z: -68, y: 0 },
+    { type: 'repair', x: -30, z: 34, y: 0 }, { type: 'repair', x: 30, z: -34, y: 0 },
+    { type: 'rear', x: 0, z: 70, y: 0 }, { type: 'rear', x: 0, z: -70, y: 0 }, { type: 'rear', x: 72, z: 0, y: 0 }, { type: 'rear', x: -72, z: 0, y: 0 }
+  ],
+  spawns: [[-70, -70], [70, 70], [-70, 70], [70, -70], [-20, -72], [20, 72], [-72, 30], [72, -30]],
+  routes: [{ pts: [[-26, 0], [-10, 0], [0, 0], [10, 0], [26, 0]] }, { pts: [[26, 0], [10, 0], [0, 0], [-10, 0], [-26, 0]] }]
+};
+const ARENAS = { cour: { name: 'La Cour', desc: 'Plateformes aux grilles brûlantes, bunkers à tunnels, colline centrale.' }, depot: { name: 'Le Dépôt', desc: 'Murs de conteneurs en moulinet, passerelle centrale, murets où l’on tire par-dessus.' } };
+// which maps each mode offers (the first is the default)
+const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ring: ['ring'], ball: ['stadium'] };
+const MAP_NAMES = { ring: 'Arène ronde', stadium: 'Stade' };
+for (const k in TRACKS) MAP_NAMES[k] = TRACKS[k].name;
+for (const k in ARENAS) MAP_NAMES[k] = ARENAS[k].name;
+const cleanMap = (mode, id) => (MAP_LIST[mode] || MAP_LIST.race).includes(id) ? id : (MAP_LIST[mode] || MAP_LIST.race)[0];
+// one builder for every map of every mode
+function buildMap(THREE, mode, id) {
+  id = cleanMap(mode, id);
+  if (mode === 'race') return buildTrack(THREE, id);
+  if (mode === 'ring') return buildRing();
+  if (mode === 'ball') return buildStadium();
+  return id === 'depot' ? buildArena(DEPOT) : buildArena();
+}
 function solidTop(s, x, z) {
   if (!s.ax) return s.h1;
   const t = clamp(((s.ax === 'z' ? z : x) - s.a0) / (s.a1 - s.a0), 0, 1);
@@ -210,7 +266,7 @@ function buildRing() { return buildArena(RING); }
 function buildStadium() { return buildArena(STADIUM); }
 function buildArena(def) {
   def = def || ARENA;
-  const A = { kind: 'arena', mode: def.mode || 'arena', W: def.W, D: def.D, R: def.R || 0, WALL_H: def.WALL_H, solids: def.solids, barrels: def.barrels, spawns: def.spawns, vents: def.vents, exits: def.exits };
+  const A = { kind: 'arena', id: def.id || (def.mode === 'arena' || !def.mode ? 'cour' : def.mode === 'ring' ? 'ring' : 'stadium'), mode: def.mode || 'arena', W: def.W, D: def.D, R: def.R || 0, WALL_H: def.WALL_H, solids: def.solids, barrels: def.barrels, spawns: def.spawns, vents: def.vents, exits: def.exits };
   if (def.mode === 'ball') Object.assign(A, { ball: true, jump: true, GW: def.GW, GH: def.GH, GD: def.GD, kick: def.kick });
   A.pads = def.pads.map(p => Object.assign({ gi: 0, lat: 0 }, p));
   // is (x, z) on the floor, at least m away from the outer wall?
@@ -1174,5 +1230,5 @@ function createRace(T, opts) {
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { C, DIFFS, COLORS, PALETTE, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, buildTrack, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { C, DIFFS, COLORS, PALETTE, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

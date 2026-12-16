@@ -5,10 +5,16 @@ voitures blindées, tourelle à la souris, roquettes, pièges (huile, mines, fum
 plaques au sol. Quatre modes :
 
 - **Course** : 3 tours d'un circuit de pénitencier de nuit, le premier sous le drapeau gagne.
-- **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi dans une grande cour à reliefs
-  (deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline
+  Trois circuits :
+  - **Fort-Ardoise** : le circuit d'origine, équilibré (≈ 1,4 km) ;
+  - **Les Docks** : longues lignes droites et épingles serrées, la vitesse de pointe compte (≈ 1,8 km) ;
+  - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km).
+- **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi, sur deux cartes.
+  **La Cour** : grande cour à reliefs (deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline
   centrale avec un bouclier, dos-d'âne, tremplins, tonneaux explosifs). Le premier à 10 destructions gagne, sinon
   le meilleur score à la fin du temps.
+  **Le Dépôt** : murs de conteneurs disposés en moulinet, passerelle centrale avec rampes,
+  murets bas par-dessus lesquels on tire, tremplins et tonneaux.
 - **Arène ronde** : les mêmes règles dans un grand cercle de 180 m de diamètre, **sans
   aucun obstacle** : tout se joue à l'esquive (bouclier au centre, roquettes, réparations
   et armes arrière en couronne).
@@ -104,6 +110,7 @@ jouer et héberger en même temps peut le ralentir. Deux possibilités :
   les courses et suivre la partie en spectateur, en changeant de voiture avec ← →.
 
 Le **premier joueur arrivé est l'hôte**. Dans le salon, il règle :
+- la **carte** du mode choisi (circuit pour la Course, Cour ou Dépôt pour l'Arène) ;
 - le **mode de jeu** (Course, Arène, Arène ronde ou Balle), et **qui le choisit** : lui seul, ou **un vote**
   de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
   l'hôte l'emporte) ;
