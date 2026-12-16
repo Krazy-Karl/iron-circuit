@@ -599,7 +599,7 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
 {
   const a = tangAng(0);
   const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, 3), new THREE.MeshBasicMaterial({ map: checkerTex }));
-  line.rotation.set(-PI / 2, 0, a + PI / 2); line.position.set(PX[0], 0.03, PZ[0]); trackRoot.add(line);
+  line.rotation.set(-PI / 2, 0, a); line.position.set(PX[0], 0.03, PZ[0]); trackRoot.add(line);
   const gan = new THREE.Group(); gan.position.set(PX[0], 0, PZ[0]); gan.rotation.y = a; trackRoot.add(gan);
   const steel = stdMat({ color: 0x3a3e45, roughness: 0.5, metalness: 0.7 });
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 9, 0.8), steel); p.position.set(s * (HALF_W + 2), 4.5, 0); gan.add(p); }
