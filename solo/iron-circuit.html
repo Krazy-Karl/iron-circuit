@@ -3108,12 +3108,12 @@ const INK_FS = [
   '  if (uSpeed > 0.01) {',
   '    vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);',
   '    float r = length(q), a = atan(q.y, q.x) / 6.2831853 + 0.5, bins = 150.0;',
-  '    float id = floor(a * bins), h = hash(id * 1.37 + floor(uTime * 10.0));',
-  '    float on = step(1.0 - uSpeed * 0.38, h);',
-  '    float start = 0.3 + hash(id + 7.1) * 0.3;',
+  '    float id = floor(a * bins), cyc = uTime * (1.6 + hash(id + 3.3) * 1.4) + hash(id * 5.7);',
+  '    float k = fract(cyc), on = step(1.0 - uSpeed * 0.38, hash(id * 1.37 + floor(cyc) * 7.13));',
+  '    float start = 0.3 + hash(id + 7.1) * 0.25 + k * 0.12;',
   '    float taper = smoothstep(start, start + 0.35, r);',
   '    float thin = 1.0 - smoothstep(0.0, 0.5 * taper, abs(fract(a * bins) - 0.5));',
-  '    float line = on * thin * taper;',
+  '    float line = on * thin * taper * smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.7, 1.0, k));',
   '    col = mix(col, lum(col) > 0.5 ? uInk : uPaper, line);',
   '  }',
   '  gl_FragColor = vec4(col, 1.0);',
@@ -3121,6 +3121,7 @@ const INK_FS = [
 ].join('\n');
 const ink = (() => {
   const size = new THREE.Vector2(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), moon0 = moon.position.clone();
+  let lightYaw = null;
   // the scene is drawn at reduced resolution; the paper/ink threshold runs at full resolution on the
   // smoothly upscaled colours, so the edges of the flat areas stay clean
   const rt = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
@@ -3207,7 +3208,10 @@ const ink = (() => {
     uni.uPx.value = Math.max(1, size.y / 720);
     uni.uTime.value = time; uni.uSpeed.value = reduceMotion ? 0 : speed;
     // the key light follows the camera (above, behind, from the left) so the faces we see are mostly paper
-    camera.getWorldDirection(fwd); right.crossVectors(fwd, camera.up).normalize();
+    camera.getWorldDirection(fwd);
+    const ty = Math.atan2(fwd.x, fwd.z);
+    lightYaw = lightYaw === null ? ty : wrapA(lightYaw + wrapA(ty - lightYaw) * Math.min(1, frameDt * 3));
+    fwd.set(Math.sin(lightYaw), 0, Math.cos(lightYaw)); right.crossVectors(fwd, camera.up).normalize();
     moon.position.copy(camera.up).multiplyScalar(0.75).addScaledVector(fwd, -0.45).addScaledVector(right, -0.5).multiplyScalar(100);
     // count both passes in the F3 panel (three.js resets its counters on every render call)
     renderer.info.autoReset = false; renderer.info.reset();
@@ -3222,10 +3226,10 @@ const ink = (() => {
       'void main(){',
       '  vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);',
       '  float r = length(q), a = atan(q.y, q.x) / 6.2831853 + 0.5, bins = 150.0;',
-      '  float id = floor(a * bins), h = hash(id * 1.37 + floor(uTime * 10.0));',
-      '  if (h < 1.0 - uSpeed * 0.45) discard;',
-      '  float start = 0.34 + hash(id + 7.1) * 0.3, taper = smoothstep(start, start + 0.35, r);',
-      '  float line = (1.0 - smoothstep(0.0, 0.5 * taper, abs(fract(a * bins) - 0.5))) * taper;',
+      '  float id = floor(a * bins), cyc = uTime * (1.6 + hash(id + 3.3) * 1.4) + hash(id * 5.7), k = fract(cyc);',
+      '  if (hash(id * 1.37 + floor(cyc) * 7.13) < 1.0 - uSpeed * 0.45) discard;',
+      '  float start = 0.34 + hash(id + 7.1) * 0.25 + k * 0.12, taper = smoothstep(start, start + 0.35, r);',
+      '  float line = (1.0 - smoothstep(0.0, 0.5 * taper, abs(fract(a * bins) - 0.5))) * taper * smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.7, 1.0, k));',
       '  if (line < 0.02) discard;',
       '  gl_FragColor = vec4(1.0, 1.0, 1.0, line * 0.35);',
       '}'
