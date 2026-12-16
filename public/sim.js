@@ -41,7 +41,12 @@ const TRACKS = {
 const CTRL = [[-60,0],[60,0],[150,0],[200,20],[220,70],[200,120],[150,135],[110,170],[120,220],[170,250],[190,300],[150,345],[80,350],[20,320],[-10,260],[-60,230],[-120,250],[-170,220],[-190,160],[-160,100],[-180,50],[-150,5]];
 const COLORS = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8];
 // ---------- loadouts: car, turret, rockets, paint ----------
-const PALETTE = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8, 0xd9d6cf, 0x34373d];
+const PALETTE = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8, 0xd9d6cf, 0x34373d,
+  0xe0559a, 0x23b5c4, 0x8fc23a, 0x7a1f2e, 0xa8743a, 0x24305e, 0x5e6b3a, 0xf2e14c, 0x6fd3a8, 0x9aa3ad];
+const COLOR_NAMES = ['Orange', 'Bleu', 'Or', 'Vert', 'Rouge', 'Violet', 'Os', 'Graphite',
+  'Rose', 'Cyan', 'Citron vert', 'Bordeaux', 'Bronze', 'Marine', 'Kaki', 'Jaune', 'Menthe', 'Acier'];
+// any 24-bit colour is allowed (custom paint), the palette is only the shortcuts
+const okColor = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
 // spd: top speed · acc: acceleration · steer: turning · grip: sideways grip · mass: weight in crashes
 // Every car pays for its strength: no car is best on a lap, it depends on how you drive.
 const CARS = {
@@ -65,7 +70,7 @@ const ROCKETS = {
 };
 function cleanLoadout(l) {
   l = l || {};
-  return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', color: PALETTE.includes(+l.color) ? +l.color : PALETTE[0] };
+  return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', color: okColor(+l.color) ? +l.color : PALETTE[0] };
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const MODES = ['race', 'arena', 'ring', 'ball'];
@@ -1230,5 +1235,5 @@ function createRace(T, opts) {
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { C, DIFFS, COLORS, PALETTE, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

@@ -173,7 +173,11 @@ td em{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
 .gstat b{font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .swatches button{width:34px;height:34px;border:2px solid var(--line);cursor:pointer;padding:0}
-.swatches button[aria-pressed="true"]{border-color:var(--bone);box-shadow:0 0 0 2px var(--sodium)}
+.swatches button[aria-pressed="true"],.swatches .customSw[aria-pressed="true"]{border-color:var(--bone);box-shadow:0 0 0 2px var(--sodium)}
+.swatches .customSw{width:34px;height:34px;border:2px dashed var(--line);cursor:pointer;position:relative;display:grid;place-items:center;
+  background:conic-gradient(#e33,#ec3,#3c5,#3ce,#36e,#c3e,#e33)}
+.swatches .customSw::after{content:"+";font:700 18px/1 sans-serif;color:#fff;text-shadow:0 0 3px #000}
+.swatches .customSw input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
 #lockMark{position:fixed;left:0;top:0;width:54px;height:54px;margin:-27px 0 0 -27px;pointer-events:none;z-index:5;border:2px dashed var(--sodium);transform-origin:center}
 #lockMark.locked{border:3px solid var(--blood)}
 #lockMark span{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;letter-spacing:.14em;white-space:nowrap;color:var(--sodium);text-shadow:0 1px 2px #000}
@@ -1401,12 +1405,22 @@ function renderGarage() {
     ['Vitesse', span(rks.map(k => k.speed), rk.speed), Math.round(rk.speed * C.KMH) + ' km/h']
   ]);
   const sw = $('gColor'); sw.textContent = '';
-  for (const col of S.PALETTE) {
-    const b = document.createElement('button'); b.type = 'button'; b.style.background = hex(col); b.setAttribute('aria-label', 'Couleur ' + hex(col));
+  S.PALETTE.forEach((col, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.style.background = hex(col);
+    b.title = S.COLOR_NAMES[i]; b.setAttribute('aria-label', 'Couleur ' + S.COLOR_NAMES[i]);
     b.setAttribute('aria-pressed', String(loadout.color === col));
     b.addEventListener('click', () => { loadout.color = col; saveLoadout(); renderGarage(); });
     sw.appendChild(b);
-  }
+  });
+  // custom paint: the browser's colour picker
+  const custom = !S.PALETTE.includes(loadout.color);
+  const lb = document.createElement('label'); lb.className = 'customSw'; lb.title = 'Couleur personnalisée';
+  lb.setAttribute('aria-pressed', String(custom));
+  if (custom) lb.style.background = hex(loadout.color);
+  const inp = document.createElement('input'); inp.type = 'color'; inp.value = hex(loadout.color); inp.setAttribute('aria-label', 'Couleur personnalisée');
+  inp.addEventListener('input', () => { loadout.color = parseInt(inp.value.slice(1), 16); lb.style.background = inp.value; sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); lb.setAttribute('aria-pressed', 'true'); if (garageOpen) buildPreview(); });
+  inp.addEventListener('change', () => { saveLoadout(); renderGarage(); });
+  lb.appendChild(inp); sw.appendChild(lb);
   if (garageOpen) buildPreview();
 }
 function buildPreview() {

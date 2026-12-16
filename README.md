@@ -197,7 +197,7 @@ cinq premières finissent dans un écart d'environ 3 %, le Mastodonte un peu der
 | **Roquette guidée** | 26 | 5 m | Maintiens le clic droit sur une voiture proche du viseur (≤ 100 m) : elle se verrouille en 0,6 s. Relâche pour tirer. La roquette est plus lente et vire peu : on peut l'esquiver en braquant fort. La cible est prévenue. Relâcher avant le verrouillage tire droit |
 | **Salve** | 4 × 13 | 3,5 m | Quatre mini-roquettes en éventail |
 
-**Peinture** : 8 couleurs. Deux joueurs peuvent choisir la même couleur.
+**Peinture** : 18 couleurs prêtes à l'emploi (survole une case pour voir son nom), plus une case **« + »** qui ouvre le sélecteur de couleur du navigateur pour une teinte sur mesure. Deux joueurs peuvent choisir la même couleur.
 
 ### Sensation de vitesse
 

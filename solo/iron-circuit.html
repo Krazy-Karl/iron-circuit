@@ -173,7 +173,11 @@ td em{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
 .gstat b{font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .swatches button{width:34px;height:34px;border:2px solid var(--line);cursor:pointer;padding:0}
-.swatches button[aria-pressed="true"]{border-color:var(--bone);box-shadow:0 0 0 2px var(--sodium)}
+.swatches button[aria-pressed="true"],.swatches .customSw[aria-pressed="true"]{border-color:var(--bone);box-shadow:0 0 0 2px var(--sodium)}
+.swatches .customSw{width:34px;height:34px;border:2px dashed var(--line);cursor:pointer;position:relative;display:grid;place-items:center;
+  background:conic-gradient(#e33,#ec3,#3c5,#3ce,#36e,#c3e,#e33)}
+.swatches .customSw::after{content:"+";font:700 18px/1 sans-serif;color:#fff;text-shadow:0 0 3px #000}
+.swatches .customSw input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;border:0;padding:0}
 #lockMark{position:fixed;left:0;top:0;width:54px;height:54px;margin:-27px 0 0 -27px;pointer-events:none;z-index:5;border:2px dashed var(--sodium);transform-origin:center}
 #lockMark.locked{border:3px solid var(--blood)}
 #lockMark span{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;letter-spacing:.14em;white-space:nowrap;color:var(--sodium);text-shadow:0 1px 2px #000}
@@ -495,7 +499,12 @@ const TRACKS = {
 const CTRL = [[-60,0],[60,0],[150,0],[200,20],[220,70],[200,120],[150,135],[110,170],[120,220],[170,250],[190,300],[150,345],[80,350],[20,320],[-10,260],[-60,230],[-120,250],[-170,220],[-190,160],[-160,100],[-180,50],[-150,5]];
 const COLORS = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8];
 // ---------- loadouts: car, turret, rockets, paint ----------
-const PALETTE = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8, 0xd9d6cf, 0x34373d];
+const PALETTE = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8, 0xd9d6cf, 0x34373d,
+  0xe0559a, 0x23b5c4, 0x8fc23a, 0x7a1f2e, 0xa8743a, 0x24305e, 0x5e6b3a, 0xf2e14c, 0x6fd3a8, 0x9aa3ad];
+const COLOR_NAMES = ['Orange', 'Bleu', 'Or', 'Vert', 'Rouge', 'Violet', 'Os', 'Graphite',
+  'Rose', 'Cyan', 'Citron vert', 'Bordeaux', 'Bronze', 'Marine', 'Kaki', 'Jaune', 'Menthe', 'Acier'];
+// any 24-bit colour is allowed (custom paint), the palette is only the shortcuts
+const okColor = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
 // spd: top speed · acc: acceleration · steer: turning · grip: sideways grip · mass: weight in crashes
 // Every car pays for its strength: no car is best on a lap, it depends on how you drive.
 const CARS = {
@@ -519,7 +528,7 @@ const ROCKETS = {
 };
 function cleanLoadout(l) {
   l = l || {};
-  return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', color: PALETTE.includes(+l.color) ? +l.color : PALETTE[0] };
+  return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', color: okColor(+l.color) ? +l.color : PALETTE[0] };
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const MODES = ['race', 'arena', 'ring', 'ball'];
@@ -1684,7 +1693,7 @@ function createRace(T, opts) {
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { C, DIFFS, COLORS, PALETTE, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
 </script>
 <script>
@@ -2637,12 +2646,22 @@ function renderGarage() {
     ['Vitesse', span(rks.map(k => k.speed), rk.speed), Math.round(rk.speed * C.KMH) + ' km/h']
   ]);
   const sw = $('gColor'); sw.textContent = '';
-  for (const col of S.PALETTE) {
-    const b = document.createElement('button'); b.type = 'button'; b.style.background = hex(col); b.setAttribute('aria-label', 'Couleur ' + hex(col));
+  S.PALETTE.forEach((col, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.style.background = hex(col);
+    b.title = S.COLOR_NAMES[i]; b.setAttribute('aria-label', 'Couleur ' + S.COLOR_NAMES[i]);
     b.setAttribute('aria-pressed', String(loadout.color === col));
     b.addEventListener('click', () => { loadout.color = col; saveLoadout(); renderGarage(); });
     sw.appendChild(b);
-  }
+  });
+  // custom paint: the browser's colour picker
+  const custom = !S.PALETTE.includes(loadout.color);
+  const lb = document.createElement('label'); lb.className = 'customSw'; lb.title = 'Couleur personnalisée';
+  lb.setAttribute('aria-pressed', String(custom));
+  if (custom) lb.style.background = hex(loadout.color);
+  const inp = document.createElement('input'); inp.type = 'color'; inp.value = hex(loadout.color); inp.setAttribute('aria-label', 'Couleur personnalisée');
+  inp.addEventListener('input', () => { loadout.color = parseInt(inp.value.slice(1), 16); lb.style.background = inp.value; sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); lb.setAttribute('aria-pressed', 'true'); if (garageOpen) buildPreview(); });
+  inp.addEventListener('change', () => { saveLoadout(); renderGarage(); });
+  lb.appendChild(inp); sw.appendChild(lb);
   if (garageOpen) buildPreview();
 }
 function buildPreview() {
