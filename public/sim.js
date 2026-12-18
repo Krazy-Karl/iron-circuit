@@ -89,7 +89,7 @@ TRACKS.ardoise.ctrl = CTRL;
 // where it bends away and joins it further on: shorter and just as fast, but tight, with concrete
 // pillars to slalom between (a clean line pays, a sloppy one costs more than it saves) and no pads.
 TRACKS.ardoise.cuts = [[320, 490, 1.2], [820, 990, 1.2]];
-TRACKS.docks.cuts = [[190, 350, 1.2], [900, 1130, 1.2]];
+TRACKS.docks.cuts = [[190, 350, 1.2], [915, 1060, 0.8]];
 TRACKS.canyon.cuts = [[170, 330, 1.2], [805, 970, 1.2]];
 const CUT_HALF = 4.5, CUT_STEP = 1.5, POST_R = 0.9, POST_LAT = 2.4;   // a pillar leaves a clear 3 m corridor on its other side
 function buildCut(T, a, b, k) {
