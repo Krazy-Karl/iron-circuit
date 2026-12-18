@@ -10,9 +10,11 @@ plaques au sol. Quatre modes :
   - **Les Docks** : longues lignes droites et épingles serrées, la vitesse de pointe compte (≈ 1,8 km) ;
   - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km).
 
-  Chaque circuit a **deux raccourcis** signalés par un portique « RACCOURCI » : une piste
-  de terre plus étroite qui coupe un enchaînement de virages. C'est plus court, mais la
-  terre bride la vitesse (60 %) et fait glisser, et on y saute des plaques. Les IA les
+  Chaque circuit a **deux raccourcis** signalés par un portique « RACCOURCI » : une voie
+  bitumée étroite (9 m) qui coupe un enchaînement de virages, sans perte de vitesse ni
+  d'adhérence. La difficulté, c'est le slalom entre des piliers en béton : une trajectoire
+  propre fait gagner environ 1,5 s par passage, un pilier touché en coûte plus. Pas de plaques
+  dedans. Les IA les
   prennent aussi, une fois sur deux environ. Le choix de la carte affiche un **aperçu du
   tracé**, raccourcis compris.
 - **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi, sur deux cartes.

@@ -643,9 +643,14 @@ function ribbonOn(L, n, closed, seg, offA, offB, yA, yB, vScale, skip) {
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 function ribbon(offA, offB, yA, yB, vScale, skip) { return ribbonOn({ PX, PZ, NX, NZ }, N, true, SEG, offA, offB, yA, yB, vScale, skip); }
-const dirtTex = (() => { const [c, g] = cv(128, 128); g.fillStyle = '#4a3a28'; g.fillRect(0, 0, 128, 128); speckle(g, 128, 128, 1400, ['#3a2d1f', '#5b4832', '#66553f', '#2e241a']);
-  g.fillStyle = 'rgba(0,0,0,.22)'; for (const x of [34, 94]) g.fillRect(x, 0, 10, 128);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+// shortcut lane: fresher, darker asphalt with amber edge lines and chevrons, so it reads as "fast way"
+const dirtTex = (() => { const [c, g] = cv(128, 256); g.fillStyle = '#1d1f23'; g.fillRect(0, 0, 128, 256); speckle(g, 128, 256, 1800, ['#25282d', '#17181b', '#2c2f35', '#141517']);
+  g.fillStyle = '#ffb22e'; g.fillRect(5, 0, 5, 256); g.fillRect(118, 0, 5, 256);
+  g.fillStyle = 'rgba(255,178,46,.55)'; for (const y of [40, 168]) { g.beginPath(); g.moveTo(44, y + 26); g.lineTo(64, y); g.lineTo(84, y + 26); g.lineTo(84, y + 38); g.lineTo(64, y + 12); g.lineTo(44, y + 38); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; })();
+const hazardTex = (() => { const [c, g] = cv(128, 32); g.fillStyle = '#16171a'; g.fillRect(0, 0, 128, 32); g.fillStyle = '#ffb22e';
+  for (let x = -32; x < 160; x += 32) { g.beginPath(); g.moveTo(x, 32); g.lineTo(x + 16, 32); g.lineTo(x + 32, 0); g.lineTo(x + 16, 0); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); return t; })();
 const cutSignTex = (() => {
   const [c, g] = cv(512, 96); g.fillStyle = '#121418'; g.fillRect(0, 0, 512, 96);
   g.save(); g.beginPath(); g.rect(0, 0, 512, 14); g.rect(0, 82, 512, 14); g.clip(); g.fillStyle = '#ffb22e';
@@ -673,8 +678,12 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
     trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 1.1), s * (HALF_W + 1.1), 0, 1.3, 5, skip), wallMat));
     trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 0.4), s * (HALF_W + 1.1), 1.3, 1.3, 5, skip), capMat));
   }
-  // shortcuts: a dirt lane with its own walls (cut where it overlaps the main road) and a sign over the way in
-  const dirtMat = stdMat({ map: dirtTex, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  // shortcuts: a narrow paved lane with its own walls, concrete pillars to slalom round, (cut where it overlaps the main road) and a sign over the way in
+  const dirtMat = stdMat({ map: dirtTex, roughness: 0.8, metalness: 0.05, side: THREE.DoubleSide });
+  const pillarMat = stdMat({ map: concreteTex, roughness: 0.92 }), bandMat = stdMat({ map: hazardTex, roughness: 0.7 });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xff6a20 }); lampMat.userData.hqGlow = true;
+  const POST_VIS = (Tk.cuts[0] && Tk.cuts[0].posts && Tk.cuts[0].posts[0] || { r: 0.9 }).r;
+  const pillarGeo = new THREE.CylinderGeometry(POST_VIS * 0.92, POST_VIS, 2.8, 14), bandGeo = new THREE.CylinderGeometry(POST_VIS + 0.03, POST_VIS + 0.03, 0.7, 14, 1, true), capGeo = new THREE.SphereGeometry(0.22, 10, 6);
   const steel = stdMat({ color: 0x3a3e45, roughness: 0.5, metalness: 0.7 });
   for (const sc of Tk.cuts) {
     trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, -(sc.half + 0.6), sc.half + 0.6, 0.006, 0.006, 8), dirtMat));
@@ -685,6 +694,11 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
       trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 0.4), s * (sc.half + 0.4), 0, 1.3, 5, skip), wallMat));
       trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 1.1), s * (sc.half + 1.1), 0, 1.3, 5, skip), wallMat));
       trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 0.4), s * (sc.half + 1.1), 1.3, 1.3, 5, skip), capMat));
+    }
+    for (const p of sc.posts || []) {
+      const pil = new THREE.Mesh(pillarGeo, pillarMat); pil.position.set(p.x, 1.4, p.z); pil.castShadow = pil.receiveShadow = true; trackRoot.add(pil);
+      for (const y of [0.45, 1.6]) { const b = new THREE.Mesh(bandGeo, bandMat); b.position.set(p.x, y, p.z); trackRoot.add(b); }
+      const l = new THREE.Mesh(capGeo, lampMat); l.position.set(p.x, 2.9, p.z); trackRoot.add(l);
     }
     // sign just past the point where the lane leaves the main road
     let j0 = 0; while (j0 < sc.M - 1 && Math.abs(Tk.lateral(sc.PX[j0], sc.PZ[j0], Tk.nearest(sc.PX[j0], sc.PZ[j0], sc.mapIdx(j0)))) < HALF_W + sc.half + 2) j0++;
@@ -2405,7 +2419,7 @@ const hq = (() => {
     if (floorMaps.has(o.material.map) || o.material.map.inkKind === 'yard') wet(o.material);
   });
   // lamps brighter than white so they glow; sparks, flashes and tracers too
-  scene.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial && o.material.color.getHex() === 0xffd38a && !o.material.userData.hqBoost) { o.material.userData.hqBoost = true; o.material.color.multiplyScalar(3.2); } });
+  scene.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial && (o.material.color.getHex() === 0xffd38a || o.material.userData.hqGlow) && !o.material.userData.hqBoost) { o.material.userData.hqBoost = true; o.material.color.multiplyScalar(3.2); } });
   partBoost.value = 1.8;
   trLines.material.color.setScalar(2.6);
 
@@ -2989,7 +3003,7 @@ function drawMapPreview(cvs, M) {
   g.lineCap = g.lineJoin = 'round';
   if (M.kind === 'track') {
     const path = (list) => { g.beginPath(); for (let i = 0; i <= list.N; i += 4) { const k = i % list.N; g[i ? 'lineTo' : 'moveTo'](X(list.PX[k]), Y(list.PZ[k])); } g.closePath(); };
-    for (const sc of M.cuts || []) { g.beginPath(); for (let i = 0; i < sc.M; i++) g[i ? 'lineTo' : 'moveTo'](X(sc.PX[i]), Y(sc.PZ[i])); g.strokeStyle = '#6b5a3a'; g.lineWidth = sc.half * 2 * s; g.setLineDash([]); g.stroke(); g.strokeStyle = '#ffb22e'; g.lineWidth = 2; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]); }
+    for (const sc of M.cuts || []) { g.beginPath(); for (let i = 0; i < sc.M; i++) g[i ? 'lineTo' : 'moveTo'](X(sc.PX[i]), Y(sc.PZ[i])); g.strokeStyle = '#3a3d44'; g.lineWidth = sc.half * 2 * s; g.setLineDash([]); g.stroke(); g.strokeStyle = '#ffb22e'; g.lineWidth = 2; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]); }
     path(M); g.strokeStyle = '#3a3f47'; g.lineWidth = (C.HALF_W * 2 + 2) * s; g.stroke();
     g.strokeStyle = '#8a8f96'; g.lineWidth = 2; g.stroke();
     // start line and direction

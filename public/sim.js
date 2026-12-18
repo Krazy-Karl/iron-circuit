@@ -85,12 +85,13 @@ const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8
 const FL = { alive: 1, finished: 2, turbo: 4, drifting: 8, oil: 16, air: 32 };
 
 TRACKS.ardoise.ctrl = CTRL;
-// shortcuts: [entry sample, exit sample, tangent scale]. A narrower dirt lane that leaves the track
-// where it bends away and joins it further on: shorter, but slower ground and fewer pads.
-TRACKS.ardoise.cuts = [[280, 540, 1.2], [780, 1050, 1.2]];
-TRACKS.docks.cuts = [[190, 340, 1.2], [880, 1180, 0.9]];
-TRACKS.canyon.cuts = [[170, 330, 1.2], [770, 1000, 1.2]];
-const CUT_HALF = 6, CUT_STEP = 1.5;
+// shortcuts: [entry sample, exit sample, tangent scale]. A narrow paved lane that leaves the track
+// where it bends away and joins it further on: shorter and just as fast, but tight, with concrete
+// pillars to slalom between (a clean line pays, a sloppy one costs more than it saves) and no pads.
+TRACKS.ardoise.cuts = [[320, 490, 1.2], [820, 990, 1.2]];
+TRACKS.docks.cuts = [[190, 350, 1.2], [900, 1130, 1.2]];
+TRACKS.canyon.cuts = [[170, 330, 1.2], [805, 970, 1.2]];
+const CUT_HALF = 4.5, CUT_STEP = 1.5, POST_R = 0.9, POST_LAT = 2.4;   // a pillar leaves a clear 3 m corridor on its other side
 function buildCut(T, a, b, k) {
   const ax = T.PX[a], az = T.PZ[a], bx = T.PX[b], bz = T.PZ[b], m = Math.hypot(bx - ax, bz - az) * k;
   const dense = [];
@@ -123,6 +124,17 @@ function buildCut(T, a, b, k) {
   sc.lateral = (x, z, j) => (x - sc.PX[j]) * sc.NX[j] + (z - sc.PZ[j]) * sc.NZ[j];
   // main-track sample that stands for a point of the shortcut (keeps lap progress counting)
   sc.mapIdx = j => (a + Math.round((b - a) * j / (M - 1))) % T.N;
+  // pillars, alternating sides, spread over the middle of the lane; aiLat: the line that misses them
+  const nP = Math.max(2, Math.round(sc.len / 55));
+  sc.posts = [];
+  for (let p = 0; p < nP; p++) {
+    const j = Math.round(M * (0.25 + 0.5 * (nP === 1 ? 0.5 : p / (nP - 1)))), side = p % 2 ? -1 : 1;
+    sc.posts.push({ j, x: sc.PX[j] + sc.NX[j] * side * POST_LAT, z: sc.PZ[j] + sc.NZ[j] * side * POST_LAT, side, r: POST_R });
+  }
+  // the line: the far side of the next pillar, smoothed so the car weaves rather than jerks
+  const raw = new Float32Array(M), aiLat = sc.aiLat = new Float32Array(M);
+  for (let j = 0; j < M; j++) { const p = sc.posts.find(p => p.j + 3 >= j); raw[j] = p ? -p.side * 1.5 : 0; }
+  for (let j = 0; j < M; j++) { let v = 0, n = 0; for (let q = Math.max(0, j - 8); q <= Math.min(M - 1, j + 8); q++) { v += raw[q]; n++; } aiLat[j] = v / n; }
   return sc;
 }
 function buildTrack(THREE, id) {
@@ -174,10 +186,14 @@ function buildTrack(THREE, id) {
   // projectile vs walls; o carries a nearest-sample hint in o.idx
   T.blocked = (o, y) => {
     o.idx = T.nearest(o.x, o.z, o.idx);
-    if (y >= 1.4 || Math.abs(T.lateral(o.x, o.z, o.idx)) <= C.HALF_W + 0.4) return false;
+    if (Math.abs(T.lateral(o.x, o.z, o.idx)) <= C.HALF_W + 0.4) return false;
     const h = T.cuts.length ? T.inCut(o.x, o.z, -0.4) : null;
-    if (h && h.o <= 0) { o.idx = h.sc.mapIdx(h.j); return false; }
-    return true;
+    if (h && h.o <= 0) {   // on a shortcut: only its pillars (2.6 m tall) stop shots
+      o.idx = h.sc.mapIdx(h.j);
+      if (y < 2.6) for (const p of h.sc.posts) if (Math.abs(h.j - p.j) < 4 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < p.r * p.r) return true;
+      return false;
+    }
+    return y < 1.4;   // walls are 1.3 m tall
   };
   T.pads = [];
   PAD_GROUPS.forEach((gi, g) => PAD_LAT.forEach((lat, k) => {
@@ -461,14 +477,13 @@ function carPhysics(T, c, ctl, dt, onWall) {
   const turbo = !air && ctl.turbo && c.nitro > 0.02 && vF > 2 && ctl.throttle;
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
   else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
-  const dirt = c.dirt && !air;
-  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul * (dirt ? 0.6 : 1);
+  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul;
   if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
   vF -= vF * 0.06 * dt;
   if (vF > maxF) vF -= (vF - maxF) * 2.2 * dt;
-  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1) * (dirt ? 0.7 : 1);
+  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1);
   if (ctl.drift) vF -= vF * 0.2 * dt;
   if (c.oil > 0) grip = 0.45;
   if (air) grip = 0.3;
@@ -490,7 +505,8 @@ function collideWalls(T, c, onWall) {
   // off the main road: maybe on a shortcut (then its own walls hold the car)
   const h = T.cuts && T.cuts.length ? T.inCut(c.x, c.z, C.CAR_R) : null;
   if (h && h.o < pen) {
-    c.idx = h.sc.mapIdx(h.j); c.dirt = true;
+    c.idx = h.sc.mapIdx(h.j); c.dirt = true;   // (dirt: on a shortcut)
+    hitPosts(h.sc, h.j, c, onWall);
     if (h.o <= 0) return;
     s = Math.sign(h.l); pen = h.o; NX = h.sc.NX[h.j]; NZ = h.sc.NZ[h.j];
   }
@@ -500,6 +516,21 @@ function collideWalls(T, c, onWall) {
     c.vx -= NX * s * vn * 1.4; c.vz -= NZ * s * vn * 1.4;
     c.vx *= 0.985; c.vz *= 0.985;
     if (onWall) onWall(c, vn, c.x + NX * s * C.CAR_R, c.z + NZ * s * C.CAR_R);
+  }
+}
+// concrete pillars on a shortcut: round obstacles, a hit is like hitting a wall
+function hitPosts(sc, j, c, onWall) {
+  for (const p of sc.posts) {
+    if (Math.abs(j - p.j) > 8) continue;
+    const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz), lim = p.r + C.CAR_R;
+    if (d >= lim || d < 1e-6) continue;
+    const nx = dx / d, nz = dz / d;
+    c.x += nx * (lim - d); c.z += nz * (lim - d);
+    const vn = -(c.vx * nx + c.vz * nz);
+    if (vn > 0) {
+      c.vx += nx * vn * 1.4; c.vz += nz * vn * 1.4; c.vx *= 0.9; c.vz *= 0.9;
+      if (onWall) onWall(c, vn, p.x + nx * p.r, p.z + nz * p.r);
+    }
   }
 }
 // Cars collide as capsules: a segment along the car's length with a rounded edge,
@@ -837,7 +868,7 @@ function createRace(T, opts) {
       if (dx * dx + dz * dz < 900 && s.owner !== c && dx * Math.sin(c.h) + dz * Math.cos(c.h) > 0) a.laneTarget = clamp(a.lane + (T.lateral(s.x, s.z, c.idx) > a.lane ? -5 : 5), -7, 7);
     }
     const look = Math.floor(12 + Math.abs(spd) * 0.55);
-    // shortcuts: decide once per lap on the way in, then follow the dirt lane to its end
+    // shortcuts: decide once per lap on the way in, then follow the lane to its end
     if (T.cuts.length && !c.finished) {
       const lap = Math.floor(c.progress / N);
       if (a.cut == null) T.cuts.forEach((sc, k) => {
@@ -859,7 +890,9 @@ function createRace(T, opts) {
       if (!c.dirt && into > 12 && Math.abs(sc.lateral(c.x, c.z, j)) > sc.half + 2) a.cut = null;
       // short aim until on the dirt, so the line in never cuts through the wall
       const lj = Math.round(look * T.SEG / 1.5 * (c.dirt || j > 20 ? 1 : 0.4)), jt = Math.min(sc.M - 1, j + lj), jf = Math.min(sc.M - 1, j + lj * 2 + 12);
-      tx = sc.PX[jt] + sc.NX[jt] * a.lane * 0.35; tz = sc.PZ[jt] + sc.NZ[jt] * a.lane * 0.35;
+      // the slalom line between the pillars, read a little ahead (not as far as the steering target)
+      const ja = Math.min(sc.M - 1, j + Math.min(lj, 14)), lat = sc.aiLat[ja];
+      tx = sc.PX[ja] + sc.NX[ja] * lat; tz = sc.PZ[ja] + sc.NZ[ja] * lat;
       bend = Math.abs(wrapA(Math.atan2(sc.TX[jf], sc.TZ[jf]) - Math.atan2(sc.TX[j], sc.TZ[j]))) + 0.15;
     } else {
       const ti = (c.idx + look) % N;
@@ -1398,5 +1431,5 @@ function createRace(T, opts) {
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
