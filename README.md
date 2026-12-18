@@ -316,6 +316,8 @@ Si F3 affiche environ 30 images/s très régulières, c'est le navigateur ou Win
   l'affichage, du réseau ou du PC hôte, et quoi faire.
 - La **Qualité graphique** est sur **Auto** par défaut : la résolution baisse toute seule si
   les images/s chutent. Si ça ne suffit pas, passe-la sur **Basse** (menu Échap) et recharge la page.
+- **Ultra** (prototype) : sol mouillé qui reflète la scène, halos autour des lumières,
+  étalonnage façon film. Il dessine la scène deux fois : réservé aux bonnes cartes graphiques.
 - Sur le PC qui héberge, coche « Je regarde seulement » ou n'ouvre pas le jeu.
 - Utilise Chrome ou Edge, ferme les autres onglets et vérifie que l'accélération
   matérielle du navigateur est activée.

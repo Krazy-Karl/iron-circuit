@@ -1907,13 +1907,15 @@ const settings = {
   quality: store.get('ironcircuit.quality') || 'auto',
   style: store.get('ironcircuit.style') === 'ink' ? 'ink' : 'classic'
 };
-if (!['auto', 'low', 'med', 'high'].includes(settings.quality)) settings.quality = 'auto';
+if (!['auto', 'low', 'med', 'high', 'ultra'].includes(settings.quality)) settings.quality = 'auto';
 // graphics presets; materials and antialiasing are chosen when the page loads
 const QUALITY = {
   auto: { ratio: 1,    aa: false, pbr: false, particles: 0.75, cones: false, boom: false, pools: true, auto: true },
   low:  { ratio: 0.75, aa: false, pbr: false, particles: 0.45, cones: false, boom: false, pools: false },
   med:  { ratio: 1,    aa: false, pbr: false, particles: 0.75, cones: false, boom: false, pools: true },
-  high: { ratio: 2,    aa: true,  pbr: true,  particles: 1,    cones: true,  boom: true,  pools: true }
+  high: { ratio: 2,    aa: true,  pbr: true,  particles: 1,    cones: true,  boom: true,  pools: true },
+  // prototype: HDR, bloom, wet reflective floors (see hq below); antialiasing comes from the render target
+  ultra: { ratio: 1.5, aa: false, pbr: true,  particles: 1,    cones: true,  boom: true,  pools: true, hq: true }
 };
 const Q = QUALITY[settings.quality], QUALITY_LOADED = settings.quality;
 function stdMat(o) {
@@ -2506,8 +2508,9 @@ function setMap(m, id) {
 // Particles live in one THREE.Points per pool (a single draw call) instead of one sprite each.
 const PART_VS = 'attribute float aSize; attribute float aAlpha; attribute vec3 aColor; uniform float uScale; varying vec3 vColor; varying float vAlpha;' +
   'void main(){ vColor = aColor; vAlpha = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }';
-const PART_FS = 'uniform sampler2D uMap; varying vec3 vColor; varying float vAlpha;' +
-  'void main(){ float a = texture2D(uMap, gl_PointCoord).a * vAlpha; if (a < 0.01) discard; gl_FragColor = vec4(vColor, a); }';
+const PART_FS = 'uniform sampler2D uMap; uniform float uBoost; varying vec3 vColor; varying float vAlpha;' +
+  'void main(){ float a = texture2D(uMap, gl_PointCoord).a * vAlpha; if (a < 0.01) discard; gl_FragColor = vec4(vColor * uBoost, a); }';
+const partBoost = { value: 1 };   // >1 in Ultra quality so sparks and flashes glow
 const partScale = { value: 1 };
 const tmpCol = new THREE.Color();
 class Pool {
@@ -2522,7 +2525,7 @@ class Pool {
     g.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('aAlpha', new THREE.BufferAttribute(this.alpha, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo = g;
-    const m = new THREE.ShaderMaterial({ uniforms: { uScale: partScale, uMap: { value: radialTex } }, vertexShader: PART_VS, fragmentShader: PART_FS, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    const m = new THREE.ShaderMaterial({ uniforms: { uScale: partScale, uMap: { value: radialTex }, uBoost: partBoost }, vertexShader: PART_VS, fragmentShader: PART_FS, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
     this.points = new THREE.Points(g, m); this.points.frustumCulled = false; scene.add(this.points);
   }
   spawn(x, y, z, vx, vy, vz, life, s0, s1, color, a, grav = 0, drag = 0) {
@@ -2762,8 +2765,10 @@ function mergeColored(group, mat) {
     if (!ch.isMesh) continue;
     ch.updateMatrix();
     const c = ch.material.color.clone();
-    if (ch.material.emissive) c.add(ch.material.emissive.clone().multiplyScalar(ch.material.emissiveIntensity || 1));
-    geos.push(bake(ch, ch.matrix)); colors.push({ r: Math.min(1, c.r), g: Math.min(1, c.g), b: Math.min(1, c.b) });
+    if (ch.material.emissive) c.add(ch.material.emissive.clone().multiplyScalar((ch.material.emissiveIntensity || 1) * (Q.hq ? 2 : 1)));
+    // Ultra quality: lights may be brighter than white, so they glow
+    const top = Q.hq ? 4 : 1;
+    geos.push(bake(ch, ch.matrix)); colors.push({ r: Math.min(top, c.r), g: Math.min(top, c.g), b: Math.min(top, c.b) });
     group.remove(ch);
   }
   if (geos.length) group.add(new THREE.Mesh(concatGeos(geos, colors), mat));
@@ -3517,7 +3522,7 @@ const ink = (() => {
   // the scene is drawn at reduced resolution; the paper/ink threshold runs at full resolution on the
   // smoothly upscaled colours, so the edges of the flat areas stay clean
   const rt = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
-  const SCALE = { auto: 0.7, low: 0.6, med: 0.7, high: 0.85 }[QUALITY_LOADED];
+  const SCALE = { auto: 0.7, low: 0.6, med: 0.7, high: 0.85, ultra: 0.85 }[QUALITY_LOADED];
   rt.depthTexture = new THREE.DepthTexture(2, 2); rt.depthTexture.type = THREE.UnsignedIntType;
   const uni = {
     tCol: { value: rt.texture }, tDep: { value: rt.depthTexture }, uRes: { value: new THREE.Vector2(2, 2) }, uSrc: { value: new THREE.Vector2(2, 2) },
@@ -3637,6 +3642,155 @@ const ink = (() => {
 })();
 ink.apply(settings.style === 'ink');
 
+/* ================= Ultra quality: HDR, bloom, wet track with reflections ================= */
+// Only with the "Ultra" preset (opt-in, heavier). The scene is drawn into a floating-point target so
+// lights can be brighter than white; a bloom pass makes them glow; the floors are wet and reflect the
+// scene (a mirrored camera renders it a second time at half resolution); then a light film grade.
+const WET_HEAD = [
+  'uniform sampler2D tRefl; uniform mat4 uTexMat; uniform float uWet, uWetTime; varying vec3 vWPos;',
+  'float wHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+  'float wNoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
+  '  return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y); }',
+  ''].join('\n');
+const WET_BODY = [
+  'if (uWet > 0.0) {',
+  // puddles: large patches where the floor is a mirror; elsewhere a damp, blurry sheen
+  '  float n = wNoise(vWPos.xz * 0.05) * 0.7 + wNoise(vWPos.xz * 0.23 + 7.3) * 0.3;',
+  '  float puddle = smoothstep(0.5, 0.62, n);',
+  '  float wet = uWet * mix(0.5, 1.0, puddle);',
+  // fine rain ripples wobble the reflection a little
+  '  vec2 rip = vec2(wNoise(vWPos.xz * 2.5 + uWetTime * 1.7), wNoise(vWPos.zx * 2.5 - uWetTime * 1.3)) - 0.5;',
+  '  vec4 rp = uTexMat * vec4(vWPos, 1.0); vec2 ruv = rp.xy / rp.w + rip * mix(0.007, 0.0025, puddle);',
+  '  float bl = mix(0.03, 0.004, puddle);',
+  '  vec3 refl = (texture2D(tRefl, ruv).rgb * 2.0 + texture2D(tRefl, ruv + vec2(0.0, bl)).rgb + texture2D(tRefl, ruv - vec2(0.0, bl)).rgb',
+  '    + texture2D(tRefl, ruv + vec2(0.0, bl * 2.5)).rgb + texture2D(tRefl, ruv - vec2(0.0, bl * 2.5)).rgb) / 6.0;',
+  '  vec3 V = normalize(cameraPosition - vWPos);',
+  '  float fres = 0.05 + 0.95 * pow(1.0 - clamp(V.y, 0.0, 1.0), 5.0);',
+  '  gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - 0.5 * wet) + refl * 1.3 * clamp(mix(0.4, 1.0, fres) * wet, 0.0, 1.0);',
+  '}', ''].join('\n');
+const POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const hq = (() => {
+  const st = { on: false, wetMats: [] };
+  if (!Q.hq) { st.render = () => {}; return st; }
+  const gl2 = renderer.capabilities.isWebGL2;
+  const FT = gl2 ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const rtOpts = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: FT, depthBuffer: false };
+  const sceneRT = gl2 && THREE.WebGLMultisampleRenderTarget
+    ? new THREE.WebGLMultisampleRenderTarget(2, 2, { type: FT }) : new THREE.WebGLRenderTarget(2, 2, { type: FT });
+  if (sceneRT.isWebGLMultisampleRenderTarget) sceneRT.samples = 4;
+  const reflRT = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: FT });
+  const levels = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(2, 2, rtOpts));   // 1/2, 1/4, 1/8, 1/16
+  const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
+  const W = { tRefl: { value: reflRT.texture }, uTexMat: { value: new THREE.Matrix4() }, uWet: { value: 1 }, uWetTime: { value: 0 } };
+  st.W = W;
+
+  // wet floors: everything flat at ground level that has a floor texture
+  const floorMaps = new Set([roadTex, groundTex, dirtTex]);
+  const patched = new Set();
+  function wet(mat) {
+    if (patched.has(mat)) return; patched.add(mat); st.wetMats.push(mat);
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, W);
+      sh.vertexShader = 'varying vec3 vWPos;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = WET_HEAD + sh.fragmentShader.replace('#include <fog_fragment>', WET_BODY + '#include <fog_fragment>');
+    };
+    mat.customProgramCacheKey = () => 'wet';
+    if (mat.roughness !== undefined) mat.roughness = Math.min(mat.roughness, 0.35);
+    mat.needsUpdate = true;
+  }
+  for (const root of allRoots.concat(ground)) root.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.material.map) return;
+    if (floorMaps.has(o.material.map) || o.material.map.inkKind === 'yard') wet(o.material);
+  });
+  // lamps brighter than white so they glow; sparks, flashes and tracers too
+  scene.traverse(o => { if (o.isMesh && o.material.isMeshBasicMaterial && o.material.color.getHex() === 0xffd38a && !o.material.userData.hqBoost) { o.material.userData.hqBoost = true; o.material.color.multiplyScalar(3.2); } });
+  partBoost.value = 1.8;
+  trLines.material.color.setScalar(2.6);
+
+  // mirrored camera for the reflections (y = 0 plane)
+  const vcam = new THREE.PerspectiveCamera(), cp = new THREE.Vector3(), dir = new THREE.Vector3(), tgt = new THREE.Vector3();
+  const clip = [new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.07)];
+  const bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
+
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
+  const postScene = new THREE.Scene(); postScene.add(quad);
+  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const mk = (uniforms, fs) => new THREE.ShaderMaterial({ uniforms, vertexShader: POST_VS, fragmentShader: fs, depthTest: false, depthWrite: false });
+  // bright pass with a soft knee, then a 5-tap "dual filter" downsample per level
+  const brightMat = mk({ tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } }, [
+    'uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;',
+    'vec3 b(vec2 o){ vec3 c = texture2D(tSrc, vUv + o * uTexel).rgb; float l = max(c.r, max(c.g, c.b)); return c * smoothstep(1.5, 2.8, l); }',
+    'void main(){ gl_FragColor = vec4((b(vec2(-1.0)) + b(vec2(1.0)) + b(vec2(-1.0, 1.0)) + b(vec2(1.0, -1.0))) * 0.25, 1.0); }'].join('\n'));
+  const downMat = mk({ tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } }, [
+    'uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;',
+    'void main(){ vec2 h = uTexel;',
+    '  vec3 s = texture2D(tSrc, vUv).rgb * 4.0 + texture2D(tSrc, vUv - h).rgb + texture2D(tSrc, vUv + h).rgb + texture2D(tSrc, vUv + vec2(h.x, -h.y)).rgb + texture2D(tSrc, vUv - vec2(h.x, -h.y)).rgb;',
+    '  gl_FragColor = vec4(s / 8.0, 1.0); }'].join('\n'));
+  const compU = { tScene: { value: sceneRT.texture }, tB0: { value: levels[0].texture }, tB1: { value: levels[1].texture }, tB2: { value: levels[2].texture }, tB3: { value: levels[3].texture },
+    uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 } };
+  const compMat = mk(compU, [
+    'uniform sampler2D tScene, tB0, tB1, tB2, tB3; uniform vec2 uRes; uniform float uTime; varying vec2 vUv;',
+    'float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+    'vec3 shoulder(vec3 x){ vec3 k = max(x - 0.82, 0.0); return min(x, 0.82) + 0.18 * (1.0 - exp(-k / 0.18)); }',
+    'void main(){',
+    '  vec2 d = vUv - 0.5; float r2 = dot(d, d);',
+    // a touch of lens fringing toward the corners
+    '  vec2 ca = d * r2 * 0.012;',
+    '  vec3 c = vec3(texture2D(tScene, vUv + ca).r, texture2D(tScene, vUv).g, texture2D(tScene, vUv - ca).b);',
+    '  vec3 b = texture2D(tB0, vUv).rgb * 0.25 + texture2D(tB1, vUv).rgb * 0.35 + texture2D(tB2, vUv).rgb * 0.45 + texture2D(tB3, vUv).rgb * 0.6;',
+    // halation: the wide glow leans warm, like light bleeding through film
+    '  c += b * vec3(1.0, 0.82, 0.68) * 0.9;',
+    '  float l = dot(c, vec3(0.299, 0.587, 0.114));',
+    // grade: cool shadows, warm highlights, a little more contrast in the mids
+    '  c = mix(c * vec3(0.95, 1.0, 1.1), c * vec3(1.08, 1.02, 0.94), smoothstep(0.05, 0.6, l));',
+    '  c = shoulder(c);',
+    '  c = mix(vec3(l), c, 1.08);',
+    '  c *= 1.0 - 0.35 * r2;',
+    '  c += (h(vUv * uRes + fract(uTime) * 91.7) - 0.5) * 0.035;',
+    '  gl_FragColor = vec4(c, 1.0);',
+    '}'].join('\n'));
+  const size = new THREE.Vector2(), hiddenSprites = [];
+  function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(postScene, postCam); }
+  st.render = () => {
+    renderer.getDrawingBufferSize(size);
+    const w = Math.max(2, size.x), hgt = Math.max(2, size.y);
+    if (compU.uRes.value.x !== w || compU.uRes.value.y !== hgt) {
+      compU.uRes.value.set(w, hgt); sceneRT.setSize(w, hgt); reflRT.setSize(Math.max(2, w >> 1), Math.max(2, hgt >> 1));
+      levels.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, hgt >> (i + 1))));
+    }
+    compU.uTime.value = time; W.uWetTime.value = time;
+    renderer.info.autoReset = false; renderer.info.reset();
+    // reflections: the scene seen from under the floor, without what is at floor level
+    camera.updateMatrixWorld(); camera.getWorldPosition(cp); camera.getWorldDirection(dir);
+    tgt.copy(cp).add(dir);
+    vcam.copy(camera, false);
+    vcam.position.set(cp.x, -cp.y, cp.z);
+    vcam.up.set(0, 1, 0).applyQuaternion(camera.quaternion); vcam.up.y = -vcam.up.y;
+    vcam.lookAt(tgt.x, -tgt.y, tgt.z);
+    vcam.projectionMatrix.copy(camera.projectionMatrix);
+    vcam.updateMatrixWorld(); vcam.matrixWorldInverse.copy(vcam.matrixWorld).invert();
+    W.uTexMat.value.copy(bias).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+    // (the floors must not read the reflection texture while it is being drawn)
+    W.uWet.value = 0; W.tRefl.value = blank; renderer.clippingPlanes = clip;
+    // name labels are left out (mirrored text looks wrong)
+    hiddenSprites.length = 0; scene.traverseVisible(o => { if (o.isSprite) hiddenSprites.push(o); });
+    for (const o of hiddenSprites) o.visible = false;
+    renderer.setRenderTarget(reflRT); renderer.render(scene, vcam);
+    for (const o of hiddenSprites) o.visible = true;
+    renderer.clippingPlanes = []; W.uWet.value = 1; W.tRefl.value = reflRT.texture;
+    // the scene, then bloom and the final grade
+    renderer.setRenderTarget(sceneRT); renderer.render(scene, camera);
+    brightMat.uniforms.tSrc.value = sceneRT.texture; brightMat.uniforms.uTexel.value.set(1 / w, 1 / hgt); pass(brightMat, levels[0]);
+    for (let i = 1; i < levels.length; i++) {
+      downMat.uniforms.tSrc.value = levels[i - 1].texture; downMat.uniforms.uTexel.value.set(1 / levels[i - 1].width, 1 / levels[i - 1].height); pass(downMat, levels[i]);
+    }
+    pass(compMat, null);
+    renderer.info.autoReset = true;
+  };
+  st.on = true;
+  return st;
+})();
+
 /* ================= Settings ================= */
 const FOLLOW_WORDS = v => v < 1.8 ? 'Très souple' : v < 3 ? 'Souple' : v < 5 ? 'Moyen' : 'Rigide';
 const settingInputs = [];
@@ -3647,7 +3801,7 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<div class="set"><label for="follow' + n + '">Suivi de la caméra en virage</label><output id="followOut' + n + '"></output>' +
     '<input type="range" id="follow' + n + '" min="1" max="8" step="0.1"></div>' +
     '<div class="set"><span class="lbl">QUALITÉ GRAPHIQUE</span><span></span><div class="seg" data-quality>' +
-    '<button type="button" data-q="auto">Auto</button><button type="button" data-q="low">Basse</button><button type="button" data-q="med">Moyenne</button><button type="button" data-q="high">Haute</button></div>' +
+    '<button type="button" data-q="auto">Auto</button><button type="button" data-q="low">Basse</button><button type="button" data-q="med">Moyenne</button><button type="button" data-q="high">Haute</button><button type="button" data-q="ultra">Ultra</button></div>' +
     '<span class="note" style="grid-column:1/-1" data-qnote></span></div>' +
     '<div class="set"><span class="lbl">STYLE GRAPHIQUE</span><span></span><div class="seg" data-style>' +
     '<button type="button" data-s="classic">Classique</button><button type="button" data-s="ink">Encre</button></div></div>';
@@ -3656,7 +3810,7 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
 function renderSettings() {
   document.querySelectorAll('[data-quality] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === settings.quality)));
   document.querySelectorAll('[data-style] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === settings.style)));
-  document.querySelectorAll('[data-qnote]').forEach(n => { n.textContent = settings.quality !== QUALITY_LOADED ? 'Recharge la page pour appliquer complètement ce réglage.' : settings.quality === 'auto' ? 'Auto ajuste la résolution pour garder 60 images/s.' : 'Baisse la qualité si le jeu saccade.'; });
+  document.querySelectorAll('[data-qnote]').forEach(n => { n.textContent = settings.quality !== QUALITY_LOADED ? 'Recharge la page pour appliquer complètement ce réglage.' : settings.quality === 'auto' ? 'Auto ajuste la résolution pour garder 60 images/s.' : settings.quality === 'ultra' ? 'Prototype : piste mouillée avec reflets, halos lumineux. Demande une bonne carte graphique.' : 'Baisse la qualité si le jeu saccade.'; });
   for (const s of settingInputs) {
     s.sens.value = settings.sens; s.sensOut.textContent = '×' + settings.sens.toFixed(2);
     s.follow.value = settings.follow; s.followOut.textContent = FOLLOW_WORDS(settings.follow);
@@ -4326,7 +4480,7 @@ function drawPerf(span) {
   row('Objets dessinés', info.calls, cls(info.calls, 250, 450));
   row('Temps GPU réel', gpuQ.ms === null ? 'non mesurable ici' : gpuQ.ms.toFixed(1) + ' ms', gpuQ.ms === null ? '' : cls(gpuQ.ms, 10, 14));
   row('Résolution', renderer.domElement.width + '×' + renderer.domElement.height + (Q.auto ? ' · ' + Math.round(autoRes.ratio * 100) + ' %' : ''));
-  row('Qualité', { auto: 'Auto', low: 'Basse', med: 'Moyenne', high: 'Haute' }[QUALITY_LOADED]);
+  row('Qualité', { auto: 'Auto', low: 'Basse', med: 'Moyenne', high: 'Haute', ultra: 'Ultra (prototype)' }[QUALITY_LOADED]);
   let netBad = false, gpuBad = fps < 45 && perf.gpu / n + perf.upd / n < 8;
   if (!SOLO) {
     const rate = perf.snaps / span, gN = Math.max(1, perf.gapN), gAvg = perf.gapSum / gN;
@@ -4500,7 +4654,8 @@ function frame(now) {
   const gq = gpuBegin();
   const p = mode === 'race' && myCar && myCar.st;
   const speedFx = p && p.alive ? clamp((Math.abs(p.vF) - 16) / 24, 0, 1) * (p.turbo ? 1 : 0.75) : 0;
-  if (ink.on) ink.render(speedFx);
+  if (ink.on) { if (hq.W) hq.W.uWet.value = 0; ink.render(speedFx); }   // (ink style: the floors stay dry)
+  else if (hq.on) { hq.render(); ink.lines(speedFx); }
   else { renderer.render(scene, camera); ink.lines(speedFx); }
   gpuEnd(gq);
   perfFrame(rawMs, tB - tA, tC - tB, performance.now() - tC);
