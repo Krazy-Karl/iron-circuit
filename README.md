@@ -187,6 +187,13 @@ Les IA reçoivent des configurations au hasard.
 | **Bélier** | 98,5 % | 120 % | 115 | 95 % | 100 % | 125 % | Démarre fort, fait pour éperonner |
 | **Mastodonte** | 97 % | 90 % | 130 | 90 % | 105 % | 140 % | Le tank de l'arène |
 
+**Collisions** : les dégâts viennent de l'énergie du choc, ½·μ·v² (v : vitesse à laquelle
+les deux voitures se rapprochent, μ = m₁m₂/(m₁+m₂) : la masse réduite). La voiture la plus
+légère encaisse la plus grosse part. Les petits accrochages (moins de 7 m/s, environ 25 km/h)
+ne font rien ; un gros choc frontal peut coûter jusqu'à 40 points. Frapper avec le nez
+protège : on ne prend que 40 % des dégâts (20 % pour le Bélier, dont le chasse-neige frappe
+aussi 15 % plus fort).
+
 Aucune voiture n'écrase les autres en course : sur des courses simulées entre IA, les
 cinq premières finissent dans un écart d'environ 3 %, le Mastodonte un peu derrière
 (il est fait pour l'arène).

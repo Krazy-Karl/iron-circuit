@@ -23,7 +23,8 @@ const C = {
   TURRET_ARC: 75 * PI / 180, PITCH_MIN: -10 * PI / 180, PITCH_MAX: 10 * PI / 180, GUN_Y: 2.04, ARM_DELAY: 5, RESPAWN_DELAY: 2.5, MAX_CARS: 6, FINISH_GRACE: 45,
   ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_ARM: 0,
   OVERHEAT: 1.5, ROCKETS_START: 4, ROCKETS_MAX: 8, ROCKETS_PAD: 3,
-  BALL_TIME: 180, BALL_R: 2
+  BALL_TIME: 180, BALL_R: 2,
+  CRASH_K: 0.0625, CRASH_MAX: 40   // crash damage per unit of impact energy, and its cap per car per crash
 };
 const DIFFS = {
   recrue:  { speed: 0.86, acc: 0.35, aggr: 0.55, dmg: 0.7 },
@@ -54,7 +55,7 @@ const CARS = {
   scout:       { name: 'Furet',      desc: 'Léger, vif au démarrage, mais fragile et il glisse dans les virages.', spd: 1.0,  armor: 75,  steer: 1.08, acc: 1.06, grip: 0.8, mass: 0.85 },
   interceptor: { name: 'Faucon',     desc: 'La meilleure vitesse de pointe, mais lent à relancer et peu maniable.', spd: 1.02, armor: 85, steer: 0.86, acc: 0.78, grip: 0.95, mass: 0.95 },
   drifter:     { name: 'Anguille',   desc: 'Colle à la route et tourne court : la reine des virages, moins rapide en ligne droite.', spd: 0.995, armor: 85, steer: 1.2, acc: 1.05, grip: 1.18, mass: 0.9 },
-  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.985, armor: 115, steer: 0.95, acc: 1.2, grip: 1, mass: 1.25 },
+  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.985, armor: 115, steer: 0.95, acc: 1.2, grip: 1, mass: 1.25, ramK: 0.2, ramHit: 1.15 },
   heavy:       { name: 'Mastodonte', desc: 'Lent mais très blindé, il pousse fort.',                          spd: 0.97, armor: 130, steer: 0.9,  acc: 0.9,  grip: 1.05, mass: 1.4 }
 };
 // rate: shots/s · dmg per bullet · heat per shot · pellets per shot · spread (rad) · bullet speed · life (s) · turret turn rate (rad/s)
@@ -562,7 +563,7 @@ function createRace(T, opts) {
     const car = {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
-      gun: GUNS[L.gun], rkt: ROCKETS[L.rocket], maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass,
+      gun: GUNS[L.gun], rkt: ROCKETS[L.rocket], maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass, ramK: cd.ramK, ramHit: cd.ramHit,
       team: BALL ? k % 2 : -1, tk: BALL ? Math.floor(k / 2) : 0, nitroK: BALL ? 3 : 1, rkT: 0,
       ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0 }
     };
@@ -771,6 +772,7 @@ function createRace(T, opts) {
     } else if (vn > 2 && Math.random() < 0.3) ev({ e: 'sp', x: r2(wx), y: r2((c.y || 0) + 0.8), z: r2(wz), n: 2, s: 5 });
   }
   const stepCar = (c, ctl, dt) => carPhysics(T, c, ctl, dt, onWall);
+  const crash = (c, amt, src, imp) => { if (opts.crashLog) opts.crashLog.push({ car: c.loadout.car, by: src.loadout.car, amt, imp }); damage(c, amt, src); };
   function carCollisions() {
     const cars = R.cars;
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
@@ -791,12 +793,23 @@ function createRace(T, opts) {
         ev({ e: 'sp', x: r2(mx), y: r2((a.y || 0) + 1), z: r2(mz), n: Math.min(14, imp | 0), s: 7 });
         ev({ e: 'thud', x: r2(mx), z: r2(mz), k: r2(imp / 35), c: a.id, c2: b.id });
       }
-      if (imp > 7) {
-        const dmg = (imp - 7) * 0.5;
-        const aRam = Math.sin(a.h) * nx + Math.cos(a.h) * nz > 0.6;
-        const bRam = -(Math.sin(b.h) * nx + Math.cos(b.h) * nz) > 0.6;
-        damage(a, dmg * (aRam ? 0.4 : 1), b);
-        damage(b, dmg * (bRam ? 0.4 : 1), a);
+      const aRam = Math.sin(a.h) * nx + Math.cos(a.h) * nz > 0.6;
+      const bRam = -(Math.sin(b.h) * nx + Math.cos(b.h) * nz) > 0.6;
+      if (opts.crashOld) {   // (previous model, kept only to compare in tests)
+        if (imp > 7) { const dmg = (imp - 7) * 0.5; crash(a, dmg * (aRam ? 0.4 : 1), b, imp); crash(b, dmg * (bRam ? 0.4 : 1), a, imp); }
+        continue;
+      }
+      // Crash damage from the energy of the impact: E = 1/2 * mu * v^2, with v the closing speed and
+      // mu = ma*mb/(ma+mb) the reduced mass. The lighter car takes the bigger share (its change of
+      // speed is bigger): mb/(ma+mb) for a. Small bumps (closing speed under 7 m/s) do nothing.
+      // Hitting nose-first spares the rammer; the Bélier's plow spares it more and hits harder.
+      const Ma = a.mass || 1, Mb = b.mass || 1, mu = Ma * Mb / (Ma + Mb);
+      const E = 0.5 * mu * imp * imp, E0 = 0.5 * mu * 49;
+      if (E > E0) {
+        const dmg = Math.min(C.CRASH_MAX, (E - E0) * C.CRASH_K);
+        const ramA = aRam ? (a.ramK || 0.4) : 1, ramB = bRam ? (b.ramK || 0.4) : 1;
+        crash(a, dmg * 2 * Mb / (Ma + Mb) * ramA * (bRam ? b.ramHit || 1 : 1), b, imp);
+        crash(b, dmg * 2 * Ma / (Ma + Mb) * ramB * (aRam ? a.ramHit || 1 : 1), a, imp);
       }
     }
   }
