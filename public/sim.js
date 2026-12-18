@@ -50,38 +50,85 @@ const COLOR_NAMES = ['Orange', 'Bleu', 'Or', 'Vert', 'Rouge', 'Violet', 'Os', 'G
 const okColor = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
 // spd: top speed · acc: acceleration · steer: turning · grip: sideways grip · mass: weight in crashes
 // Every car pays for its strength: no car is best on a lap, it depends on how you drive.
+// wmod: what the car does to its weapons. One strength, one weakness each, so no car shoots best overall:
+// dmg/rate/heat/turn/range multiply the primary's damage, fire rate, heat per shot, turret speed and bullet
+// speed (= range); ammo adds to the secondary's ammo (start and cap); sdmg multiplies the secondary's blast.
 const CARS = {
-  prowler:     { name: 'Rôdeur',     desc: 'L’équilibre entre vitesse et blindage.',                          spd: 1,    armor: 100, steer: 1,    acc: 1,    grip: 1,    mass: 1 },
-  scout:       { name: 'Furet',      desc: 'Léger, vif au démarrage, mais fragile et il glisse dans les virages.', spd: 1.0,  armor: 75,  steer: 1.08, acc: 1.06, grip: 0.8, mass: 0.85 },
-  interceptor: { name: 'Faucon',     desc: 'La meilleure vitesse de pointe, mais lent à relancer et peu maniable.', spd: 1.02, armor: 85, steer: 0.86, acc: 0.78, grip: 0.95, mass: 0.95 },
-  drifter:     { name: 'Anguille',   desc: 'Colle à la route et tourne court : la reine des virages, moins rapide en ligne droite.', spd: 0.995, armor: 85, steer: 1.2, acc: 1.05, grip: 1.18, mass: 0.9 },
-  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.985, armor: 115, steer: 0.95, acc: 1.2, grip: 1, mass: 1.25, ramK: 0.2, ramHit: 1.15 },
-  heavy:       { name: 'Mastodonte', desc: 'Lent mais très blindé, il pousse fort.',                          spd: 0.97, armor: 130, steer: 0.9,  acc: 0.9,  grip: 1.05, mass: 1.4 }
+  prowler:     { name: 'Rôdeur',     desc: 'L’équilibre entre vitesse et blindage.',                          spd: 1,    armor: 100, steer: 1,    acc: 1,    grip: 1,    mass: 1, wmod: { tag: 'Bien refroidi', info: 'Surchauffe 15 % plus lente.', heat: 0.87 } },
+  scout:       { name: 'Furet',      desc: 'Léger, vif au démarrage, mais fragile et il glisse dans les virages.', spd: 1.0,  armor: 75,  steer: 1.08, acc: 1.06, grip: 0.8, mass: 0.85, wmod: { tag: 'Gâchette rapide', info: 'Cadence +12 % et tourelle +20 %, mais −8 % de dégâts par tir.', rate: 1.12, turn: 1.2, dmg: 0.92 } },
+  interceptor: { name: 'Faucon',     desc: 'La meilleure vitesse de pointe, mais lent à relancer et peu maniable.', spd: 1.02, armor: 85, steer: 0.86, acc: 0.78, grip: 0.95, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
+  drifter:     { name: 'Anguille',   desc: 'Colle à la route et tourne court : la reine des virages, moins rapide en ligne droite.', spd: 0.995, armor: 85, steer: 1.2, acc: 1.05, grip: 1.18, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
+  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.985, armor: 115, steer: 0.95, acc: 1.2, grip: 1, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
+  heavy:       { name: 'Mastodonte', desc: 'Lent mais très blindé, il pousse fort.',                          spd: 0.97, armor: 130, steer: 0.9,  acc: 0.9,  grip: 1.05, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
 };
+// PRIMARY (turret, left click, heats up): damage first.
 // rate: shots/s · dmg per bullet · heat per shot · pellets per shot · spread (rad) · bullet speed · life (s) · turret turn rate (rad/s)
+// w: weight class (0 light, 1 medium, 2 heavy: slows the car, more so a light one) · mount: how it aims
+//   turret: follows the mouse over ±75° · dome: 360° · fixed: on the bonnet, aims with the car (a little help: ±8°)
+// kind: bullet (default) · beam (instant laser) · grenade (lobbed, bounces) · flame (short, sets cars on fire)
+const MOUNTS = { turret: 'Tourelle ±75°', dome: 'Dôme 360°', fixed: 'Fixe, dans l’axe (±8°)' };
+const W_NAMES = ['Légère', 'Moyenne', 'Lourde'];
 const GUNS = {
-  mg:      { name: 'Mitrailleuse',  desc: 'Polyvalente, tourelle rapide.',        rate: 13,  dmg: 2.0,  heat: 0.02,  pellets: 1, spread: 0.025, speed: 165, life: 0.45, turn: 3.2 },
-  cannon:  { name: 'Canon',         desc: 'Précis et longue portée, tourelle lente.', rate: 2.2, dmg: 11, heat: 0.17,  pellets: 1, spread: 0.006, speed: 200, life: 0.5,  turn: 2.0 },
-  shotgun: { name: 'Fusil à pompe', desc: 'Dévastateur de près, inutile de loin.', rate: 1.6, dmg: 2.6, heat: 0.3,   pellets: 7, spread: 0.09,  speed: 150, life: 0.2,  turn: 3.6 }
+  mg:      { name: 'Mitrailleuse',   desc: 'Polyvalente, tourelle rapide.',                         w: 0, mount: 'turret', rate: 13,  dmg: 2.0,  heat: 0.02,  pellets: 1, spread: 0.025, speed: 165, life: 0.45, turn: 3.2 },
+  shotgun: { name: 'Fusil à pompe',  desc: 'Dévastateur de près, inutile de loin.',                 w: 1, mount: 'turret', rate: 1.6, dmg: 2.7,  heat: 0.3,   pellets: 7, spread: 0.09,  speed: 150, life: 0.2,  turn: 3.6 },
+  laser:   { name: 'Laser',          desc: 'Rayon instantané sur un dôme 360° : il touche dès qu’il vise, mais chauffe vite.', w: 1, mount: 'dome', kind: 'beam', rate: 20, dmg: 1.1, heat: 0.017, pellets: 1, spread: 0, speed: 0, life: 0, range: 85, turn: 2.4 },
+  flamer:  { name: 'Lance-flammes',  desc: 'Napalm à courte portée : la cible continue de brûler 3 s après.', w: 1, mount: 'turret', kind: 'flame', rate: 15, dmg: 0.9, heat: 0.022, pellets: 1, spread: 0.12, speed: 38, life: 0.55, turn: 3.2, burn: 7, burnT: 3 },
+  grenade: { name: 'Lance-grenades', desc: 'Tir en cloche qui explose à l’impact, de 7 à 68 m : vise le sol où tu veux la faire éclater, elle passe par-dessus les obstacles et ricoche sur les murs.', w: 1, mount: 'turret', kind: 'grenade', rate: 1.3, dmg: 29, radius: 6, heat: 0.2, pellets: 1, spread: 0.01, speed: 40, life: 2.6, turn: 2.6 },
+  cannon:  { name: 'Canon',          desc: 'Précis et longue portée, tourelle lente.',              w: 2, mount: 'turret', rate: 2.2, dmg: 12,   heat: 0.17,  pellets: 1, spread: 0.006, speed: 200, life: 0.5,  turn: 2.0 },
+  gatling: { name: 'Gatling',        desc: 'Fixée dans l’axe de la voiture comme dans les vraies courses à mort : énorme cadence, mais on vise en braquant.', w: 2, mount: 'fixed', rate: 24, dmg: 1.8, heat: 0.012, pellets: 1, spread: 0.03, speed: 170, life: 0.45, turn: 6 }
 };
+// SECONDARY (right click, ammo). start/max: ammo at the start (and the race cap) / arena cap · pad: refill per pad
 const ROCKETS = {
-  std:    { name: 'Roquette',          desc: 'Tir droit devant, gros dégâts de zone.', dmg: 36, radius: 7,   speed: 92 },
-  homing: { name: 'Roquette guidée',   desc: 'Maintiens le clic droit pour verrouiller une cible, relâche pour tirer. Plus lente, moins forte, on peut l’esquiver.', dmg: 26, radius: 5, speed: 70, turn: 1.5, lock: 0.6, range: 100 },
-  salvo:  { name: 'Salve',             desc: 'Quatre mini-roquettes en éventail pour couvrir une zone.', dmg: 13, radius: 3.5, speed: 88, count: 4, spread: 0.15 }
+  std:     { name: 'Roquette',        desc: 'Tir droit devant, gros dégâts de zone.', w: 1, dmg: 36, radius: 7, speed: 92 },
+  homing:  { name: 'Roquette guidée', desc: 'Maintiens le clic droit pour verrouiller une cible, relâche pour tirer. Plus lente, moins forte, on peut l’esquiver.', w: 1, dmg: 26, radius: 5, speed: 70, turn: 1.5, lock: 0.6, range: 100 },
+  salvo:   { name: 'Salve',           desc: 'Quatre mini-roquettes en éventail pour couvrir une zone.', w: 1, dmg: 13, radius: 3.5, speed: 88, count: 4, spread: 0.15 },
+  sticky:  { name: 'Bombe collante',  desc: 'Se colle à la voiture touchée (ou au sol) et explose 2 s plus tard.', w: 0, kind: 'sticky', dmg: 34, radius: 5, speed: 75, fuse: 2.2, start: 3, max: 6, pad: 2 },
+  harpoon: { name: 'Harpon',          desc: 'Accroche une voiture par un câble pendant 2,5 s : la plus lourde tire l’autre. Pour ramener un fuyard ou l’envoyer dans un mur.', w: 0, kind: 'harpoon', dmg: 15, speed: 130, range: 70, tether: 2.5, start: 4, max: 6, pad: 3 },
+  emp:     { name: 'Impulsion EMP',   desc: 'Coupe le moteur et les armes des voitures prises dans l’éclair (1,8 s) et grille les boucliers.', w: 1, kind: 'emp', dmg: 6, radius: 10, speed: 85, stun: 1.8, start: 2, max: 4, pad: 2 },
+  wave:    { name: 'Onde de choc',    desc: 'Repousse tout autour de toi : voitures, grenades, et renvoie les roquettes à leur tireur.', w: 1, kind: 'wave', dmg: 6, radius: 16, push: 20, start: 3, max: 5, pad: 2, cd: 2.5 },
+  vortex:  { name: 'Mini trou noir',  desc: 'S’ouvre au bout de 1 s et aspire les voitures proches pendant 3,5 s, puis implose.', w: 2, kind: 'vortex', dmg: 30, radius: 24, speed: 50, pull: 34, start: 2, max: 3, pad: 1 }
 };
+// E key: the item chosen in the garage (pads refill it)
+const ITEMS = {
+  mines: { name: 'Mines',  desc: 'Trois mines larguées derrière toi.', n: 3 },
+  oil:   { name: 'Huile',  desc: 'Deux flaques qui font partir en tête-à-queue.', n: 2 },
+  smoke: { name: 'Fumée',  desc: 'Un écran de fumée de 5 s qui aveugle les poursuivants.', n: 1 },
+  flash: { name: 'Flash',  desc: 'Deux grenades éblouissantes larguées derrière : ceux qui arrivent face à elles sont aveuglés 2,5 s.', n: 2 }
+};
+const PROJ_CODE = { gren: 1, sticky: 2, harpoon: 3, emp: 4, vortex: 5, flash: 6 }, FIXED_ARC = 0.14;
+const gunArc = g => g.mount === 'dome' ? PI : g.mount === 'fixed' ? FIXED_ARC : C.TURRET_ARC;
+// the gun as this car fires it
+function carGun(L) {
+  const g = GUNS[L.gun] || GUNS.mg, m = (CARS[L.car] || CARS.prowler).wmod || {};
+  return Object.assign({}, g, { base: g, dmg: g.dmg * (m.dmg || 1), rate: g.rate * (m.rate || 1), heat: g.heat * (m.heat || 1), turn: g.turn * (m.turn || 1),
+    speed: g.kind === 'grenade' ? g.speed : g.speed * (m.range || 1), range: g.range ? g.range * (m.range || 1) : undefined, burn: g.burn ? g.burn * (m.dmg || 1) : undefined });
+}
+// grenade launcher: the turret's pitch range (−10° to +10°) maps onto launch angles of 3° to 34°,
+// so it lobs from about 7 m to 68 m (gravity 22 m/s²)
+const GREN_G = 22, grenTheta = p => 0.05 + (clamp(p, C.PITCH_MIN, C.PITCH_MAX) - C.PITCH_MIN) / (C.PITCH_MAX - C.PITCH_MIN) * 0.55;
+const grenPitch = (g, d) => C.PITCH_MIN + (0.5 * Math.asin(clamp(d * GREN_G / (g.speed * g.speed), 0, 1)) - 0.05) / 0.55 * (C.PITCH_MAX - C.PITCH_MIN);
+const gunReach = g => g.kind === 'beam' ? g.range : g.kind === 'grenade' ? 58 : g.speed * g.life;
+const ammoStart = k => k.start || C.ROCKETS_START, ammoMax = k => k.max || C.ROCKETS_MAX, ammoPad = k => k.pad || C.ROCKETS_PAD;
+// what the weapons weigh: a heavy load costs top speed, acceleration and a little steering,
+// much more on a light car than on a heavy one (pen grows with 1/mass²)
+function carStats(L) {
+  const cd = CARS[L.car] || CARS.prowler, W = ((GUNS[L.gun] || GUNS.mg).w || 0) + ((ROCKETS[L.rocket] || ROCKETS.std).w || 0);
+  const pen = W * 0.0045 / (cd.mass * cd.mass);
+  return { W, pen, spd: cd.spd * (1 - pen), acc: cd.acc * (1 - 4 * pen), steer: cd.steer * (1 - 1.5 * pen), grip: cd.grip, mass: cd.mass, armor: cd.armor };
+}
 function cleanLoadout(l) {
   l = l || {};
-  return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', color: okColor(+l.color) ? +l.color : PALETTE[0] };
+  return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', item: ITEMS[l.item] ? l.item : 'mines', color: okColor(+l.color) ? +l.color : PALETTE[0] };
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const MODES = ['race', 'arena', 'ring', 'ball'];
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
 const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
-const PAD_ORDER = [['rocket', 'oil', 'repair'], ['mines', 'repair', 'rocket'], ['repair', 'rocket', 'smoke']];
-const REAR_KEYS = ['oil', 'mines', 'smoke'], REAR_N = { oil: 2, mines: 3, smoke: 1 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3 };
+const PAD_ORDER = [['rocket', 'item', 'repair'], ['item', 'repair', 'rocket'], ['repair', 'rocket', 'item']];
+const REAR_KEYS = ['oil', 'mines', 'smoke', 'flash'], REAR_N = { oil: 2, mines: 3, smoke: 1, flash: 2 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3, flash: 4 };
 // snapshot layout of one car
-const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28 };
+const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28, sui: 29, stun: 30, burn: 31, blind: 32, teth: 33, beam: 34 };
 const FL = { alive: 1, finished: 2, turbo: 4, drifting: 8, oil: 16, air: 32 };
 
 TRACKS.ardoise.ctrl = CTRL;
@@ -262,7 +309,7 @@ const ARENA = {
     { type: 'shield', x: 0, z: 0, y: 2 },
     { type: 'rocket', x: 48, z: 38, y: P }, { type: 'rocket', x: -48, z: -38, y: P }, { type: 'rocket', x: 84, z: 0, y: 0 }, { type: 'rocket', x: -84, z: 0, y: 0 },
     { type: 'repair', x: -46, z: 30, y: 0 }, { type: 'repair', x: 46, z: -30, y: 0 },
-    { type: 'mines', x: 0, z: 62, y: 0 }, { type: 'mines', x: 0, z: -62, y: 0 }, { type: 'oil', x: -45, z: 0, y: 0 }, { type: 'smoke', x: 45, z: 0, y: 0 }
+    { type: 'item', x: 0, z: 62, y: 0 }, { type: 'item', x: 0, z: -62, y: 0 }, { type: 'item', x: -45, z: 0, y: 0 }, { type: 'item', x: 45, z: 0, y: 0 }
   ],
   spawns: [[-85, -60], [85, 60], [-85, 60], [85, -60], [-30, -62], [30, 62], [30, -62], [-30, 62]],
   // routes the AI can follow (deck: over a platform, avoided while the vents burn)
@@ -307,7 +354,7 @@ const DEPOT = {
     { type: 'shield', x: 0, z: 0, y: 2.2 },
     { type: 'rocket', x: 30, z: 32, y: 0 }, { type: 'rocket', x: -30, z: -32, y: 0 }, { type: 'rocket', x: -68, z: 68, y: 0 }, { type: 'rocket', x: 68, z: -68, y: 0 },
     { type: 'repair', x: -30, z: 34, y: 0 }, { type: 'repair', x: 30, z: -34, y: 0 },
-    { type: 'oil', x: 0, z: 70, y: 0 }, { type: 'mines', x: 0, z: -70, y: 0 }, { type: 'smoke', x: 72, z: 0, y: 0 }, { type: 'mines', x: -72, z: 0, y: 0 }
+    { type: 'item', x: 0, z: 70, y: 0 }, { type: 'item', x: 0, z: -70, y: 0 }, { type: 'item', x: 72, z: 0, y: 0 }, { type: 'item', x: -72, z: 0, y: 0 }
   ],
   spawns: [[-70, -70], [70, 70], [-70, 70], [70, -70], [-20, -72], [20, 72], [-72, 30], [72, -30]],
   routes: [{ pts: [[-26, 0], [-10, 0], [0, 0], [10, 0], [26, 0]] }, { pts: [[26, 0], [10, 0], [0, 0], [-10, 0], [-26, 0]] }]
@@ -339,7 +386,7 @@ const RING = {
   pads: [
     { type: 'shield', x: 0, z: 0, y: 0 },
     ...[0, 1, 2, 3].map(k => ({ type: 'rocket', x: Math.sin(k * PI / 2 + PI / 4) * 42, z: Math.cos(k * PI / 2 + PI / 4) * 42, y: 0 })),
-    ...[0, 1, 2, 3].map(k => ({ type: k === 1 ? 'mines' : k === 3 ? 'oil' : 'repair', x: Math.sin(k * PI / 2) * 66, z: Math.cos(k * PI / 2) * 66, y: 0 }))
+    ...[0, 1, 2, 3].map(k => ({ type: k === 1 || k === 3 ? 'item' : 'repair', x: Math.sin(k * PI / 2) * 66, z: Math.cos(k * PI / 2) * 66, y: 0 }))
   ],
   spawns: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.sin(k * PI / 4 + PI / 8) * 74, Math.cos(k * PI / 4 + PI / 8) * 74])
 };
@@ -462,6 +509,7 @@ function carPhysics(T, c, ctl, dt, onWall) {
     const f = Math.exp(-1.6 * dt); c.vx *= f; c.vz *= f; c.vF *= f; c.vL *= f;
     c.px = c.x; c.pz = c.z; c.x += c.vx * dt; c.z += c.vz * dt; T.collide(c, onWall, dt); return;
   }
+  if (c.stunT > 0) ctl = { throttle: false, brake: false, steer: ctl.steer, drift: false, turbo: false, jump: false };   // EMP: engine cut
   const inward = Math.abs(ctl.steer) > Math.abs(c.steerSm) && ctl.steer * c.steerSm >= 0;
   c.steerSm += (ctl.steer - c.steerSm) * Math.min(1, dt * (inward ? 6.5 : 12));
   const air = !!c.air;
@@ -569,7 +617,7 @@ function createRace(T, opts) {
     timeLimit: TIMES.includes(+opts.time) ? +opts.time : BALL ? C.BALL_TIME : C.ARENA_TIME,
     ball: BALL ? { x: 0, y: C.BALL_R, z: 0, vx: 0, vy: 0, vz: 0, last: null } : null, score: [0, 0], goalT: 0, ot: false,
     barrels: ARENA_MODE ? T.barrels.map(b => ({ x: b[0], z: b[1], y: b[2] || 0, hp: 20, alive: true, t: 0, by: null })) : [],
-    cars: [], bullets: [], rockets: [], mines: [], slicks: [], puffs: [], events: [],
+    cars: [], bullets: [], rockets: [], proj: [], mines: [], slicks: [], puffs: [], events: [],
     tick: 0, time: 0, raceTime: 0, phase: 'countdown', cdT: 3.6, cdShown: 0, nextId: 1,
     pads: T.pads.map(p => Object.assign({}, p, { active: true, t: 0 }))
   };
@@ -589,12 +637,12 @@ function createRace(T, opts) {
   const total = Math.max(1, Math.min(C.MAX_CARS, humans.length + (opts.ai === undefined ? C.MAX_CARS : opts.ai)));
   for (let k = 0; k < total; k++) {
     const h = humans[k];
-    const L = h ? hl[k] : { car: pick(CARS), gun: pick(GUNS), rocket: pick(ROCKETS), color: freeColors[aiN] };
-    const cd = CARS[L.car];
+    const L = h ? hl[k] : opts.aiLoadouts ? cleanLoadout(Object.assign({ color: freeColors[aiN] }, opts.aiLoadouts[aiN % opts.aiLoadouts.length])) : { car: pick(CARS), gun: pick(GUNS), rocket: pick(ROCKETS), item: pick(ITEMS), color: freeColors[aiN] };
+    const cd = carStats(L);
     const car = {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
-      gun: GUNS[L.gun], rkt: ROCKETS[L.rocket], maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass, ramK: cd.ramK, ramHit: cd.ramHit,
+      gun: carGun(L), rkt: ROCKETS[L.rocket], ammoB: (CARS[L.car].wmod || {}).ammo || 0, sdmg: (CARS[L.car].wmod || {}).sdmg || 1, item: L.item, maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass, ramK: CARS[L.car].ramK, ramHit: CARS[L.car].ramHit,
       team: BALL ? k % 2 : -1, tk: BALL ? Math.floor(k / 2) : 0, nitroK: BALL ? 3 : 1, rkT: 0,
       ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0 }
     };
@@ -609,9 +657,9 @@ function createRace(T, opts) {
       const sp = BALL ? T.kick[c.team][c.tk % 3] : T.spawns[c.slot], h = BALL ? (c.team ? -PI / 2 : PI / 2) : Math.atan2(-sp[0], -sp[1]);
       Object.assign(c, {
         idx: 0, prevIdx: 0, x: sp[0], z: sp[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
-        progress: 0, nitro: 1, turboOn: false, rockets: C.ROCKETS_START, rear: null, rearN: 0, heat: 0, overheat: 0, lastShot: 9,
-        fireCd: 0, rocketCd: 0, kills: 0, lastHitBy: null, turretYaw: h, aimYaw: h, turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
-        smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0
+        progress: 0, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
+        fireCd: 0, rocketCd: 0, kills: 0, sui: 0, lastHitBy: null, turretYaw: h, aimYaw: h, turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
+        smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
       });
       c.ai.wx = 0; c.ai.wz = 0; c.ai.wt = 0;
       return;
@@ -621,9 +669,9 @@ function createRace(T, opts) {
     Object.assign(c, {
       idx: i, prevIdx: i, x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i),
       vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
-      progress: i - N, nitro: 1, turboOn: false, rockets: C.ROCKETS_START, rear: null, rearN: 0, heat: 0, overheat: 0, lastShot: 9,
-      fireCd: 0, rocketCd: 0, kills: 0, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
-      smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0
+      progress: i - N, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
+      fireCd: 0, rocketCd: 0, kills: 0, sui: 0, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
+      smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
     });
     c.ai.lane = lane; c.ai.laneTarget = lane; c.ai.laneT = rnd(1, 3);
   }
@@ -659,31 +707,78 @@ function createRace(T, opts) {
     const ball = A.b ? lerp(A.b, B ? B.b : [R.ball.x, R.ball.y, R.ball.z]) : null;
     return [cars, ball];
   }
+  // the car a ray from the muzzle meets first (targets as the shooter saw them), and where
+  function rayHit(c, mz, dx, dy, dz, len, rew) {
+    const past = rew > 0.01 ? pastAt(R.tick - rew) : null;
+    let best = null, bt = len, bgap = 0;
+    for (let j = 0; j < R.cars.length; j++) {
+      const o = R.cars[j];
+      if (o === c || !o.alive) continue;
+      let ox = o.x, oy = o.y || 0, oz = o.z, gap = 0;
+      if (past) { const p = past[0][j], d = Math.hypot(p[0] - ox, p[2] - oz); if (d < 12) { ox = p[0]; oy = p[1]; oz = p[2]; gap = d; } }
+      const t = (ox - mz.x) * dx + (oy + 1.1 - mz.y) * dy + (oz - mz.z) * dz;
+      if (t < 0 || t > bt) continue;
+      const qx = mz.x + dx * t - ox, qz = mz.z + dz * t - oz, ry = mz.y + dy * t - oy;
+      if (qx * qx + qz * qz < 2.7 && ry > 0 && ry < 2.6) { best = o; bt = t; bgap = gap; }
+    }
+    // walls and cover stop the ray
+    for (let t = 1.5; t < bt; t += 1.5) { const q = { x: mz.x + dx * t, z: mz.z + dz * t }, y = mz.y + dy * t; if (y < 0.05 || T.blocked(q, y)) return { car: null, t, gap: 0 }; }
+    return { car: best, t: bt, gap: bgap };
+  }
+  const rewK = gap => clamp(1 - 0.5 * (gap - REW_FULL) / (REW_HALF - REW_FULL), 0.5, 1);
   function fireGun(c, dmgMul, rew) {
     const g = c.gun;
-    if (c.overheat > 0 || c.fireCd > 0) return;
+    if (c.overheat > 0 || c.fireCd > 0 || c.stunT > 0) return;
     c.fireCd = 1 / g.rate; c.lastShot = 0;
     if (!BALL) c.heat += g.heat;   // ball mode: unlimited, same fire rate
     if (c.heat >= 1) { c.heat = 1; c.overheat = C.OVERHEAT; ev({ e: 'heat', c: c.id }); }
     const mz = muzzle(c), sp = c.human ? g.spread : g.spread * 1.6 + 0.02;
+    if (g.kind === 'beam') {
+      const yaw = c.turretYaw + (c.human ? 0 : rnd(-0.03, 0.03)), cp = Math.cos(c.turretPitch);
+      const dx = Math.sin(yaw) * cp, dy = Math.sin(c.turretPitch), dz = Math.cos(yaw) * cp;
+      const h = rayHit(c, mz, dx, dy, dz, g.range, rew || 0);
+      c.beamL = h.t; c.beamT = 0.12;
+      if (h.car) { damage(h.car, g.dmg * dmgMul * rewK(h.gap), c); if (Math.random() < 0.35) ev({ e: 'sp', x: r2(h.car.x), y: r2((h.car.y || 0) + 1.2), z: r2(h.car.z), n: 2, s: 4, lz: 1 }); }
+      if (BALL) { const B = R.ball, t = (B.x - mz.x) * dx + (B.y - mz.y) * dy + (B.z - mz.z) * dz; if (t > 0 && t < h.t && (mz.x + dx * t - B.x) ** 2 + (mz.y + dy * t - B.y) ** 2 + (mz.z + dz * t - B.z) ** 2 < C.BALL_R ** 2) { B.vx += dx * 1.6; B.vz += dz * 1.6; B.last = c; c.beamL = t; } }
+      return;
+    }
+    if (g.kind === 'grenade') {
+      // lobbed: the turret pitch sets the range (about 20 to 60 m)
+      const yaw = c.turretYaw + rnd(-sp, sp), th = grenTheta(c.turretPitch), cp = Math.cos(th);
+      R.proj.push({ id: R.nextId++, type: 'gren', x: mz.x, y: mz.y, z: mz.z, vx: Math.sin(yaw) * cp * g.speed + c.vx * 0.5, vy: Math.sin(th) * g.speed, vz: Math.cos(yaw) * cp * g.speed + c.vz * 0.5, life: g.life, owner: c, dmg: g.dmg * dmgMul, radius: g.radius, age: 0 });
+      ev({ e: 'gl', c: c.id, x: r2(mz.x), y: r2(mz.y), z: r2(mz.z) });
+      return;
+    }
     for (let k = 0; k < g.pellets; k++) {
       const yaw = c.turretYaw + rnd(-sp, sp), pitch = c.turretPitch + rnd(-sp, sp) * 0.5, cp = Math.cos(pitch);
       const vx = Math.sin(yaw) * cp * g.speed + c.vx, vy = Math.sin(pitch) * g.speed, vz = Math.cos(yaw) * cp * g.speed + c.vz;
       const id = R.nextId++;
-      R.bullets.push({ id, x: mz.x, y: mz.y, z: mz.z, vx, vy, vz, life: g.life, owner: c, dmg: g.dmg * dmgMul, idx: c.idx, rew: rew || 0 });
+      R.bullets.push({ id, x: mz.x, y: mz.y, z: mz.z, vx, vy, vz, life: g.life, owner: c, dmg: g.dmg * dmgMul, idx: c.idx, rew: rew || 0, fire: g.kind === 'flame' ? g : null });
       ev({ e: 'mg', id, c: c.id, g: c.loadout.gun, k, x: r2(mz.x), y: r2(mz.y), z: r2(mz.z), vx: r2(vx), vy: r2(vy), vz: r2(vz), l: g.life });
     }
   }
   // lockId: the car a guided rocket should chase (ignored if it is not a valid target)
   function fireRocket(c, lockId) {
+    if (c.stunT > 0) return;
     if (c.rockets <= 0 || c.rocketCd > 0) { if (c.rockets <= 0) ev({ e: 'empty', c: c.id, w: 'rocket' }); return; }
+    const k = c.rkt;
     if (!BALL) c.rockets--;
-    c.rocketCd = 0.6;
-    const k = c.rkt, sp = k.speed + Math.max(0, c.vF), sx = Math.cos(c.h), sz = -Math.sin(c.h);
+    c.rocketCd = k.cd || 0.6;
+    const fx = Math.sin(c.h), fz = Math.cos(c.h), sx = Math.cos(c.h), sz = -Math.sin(c.h);
+    if (k.kind === 'wave') { shockwave(c, k); return; }
+    if (k.kind) {
+      // aimed with the turret, like the gun
+      const yaw = c.turretYaw, sp = k.speed, mz = muzzle(c);
+      R.proj.push({ id: R.nextId++, type: k.kind, x: mz.x, y: mz.y, z: mz.z, vx: Math.sin(yaw) * sp + c.vx * 0.6, vy: k.kind === 'sticky' ? 2 : 0, vz: Math.cos(yaw) * sp + c.vz * 0.6,
+        life: k.kind === 'harpoon' ? k.range / k.speed : k.kind === 'vortex' ? 1.0 : 1.2, owner: c, k, age: 0, on: null });
+      ev({ e: 'sec', c: c.id, k: c.loadout.rocket, x: r2(mz.x), y: r2(mz.y), z: r2(mz.z) });
+      return;
+    }
+    const spd = k.speed + Math.max(0, c.vF);
     const launch = (yawOff, side, mini, target) => {
-      const h = c.h + yawOff, fx = Math.sin(h), fz = Math.cos(h);
-      R.rockets.push({ id: R.nextId++, x: c.x + Math.sin(c.h) * 2.4 + sx * side, y: (c.y || 0) + 1.5, z: c.z + Math.cos(c.h) * 2.4 + sz * side, h, vx: fx * sp, vz: fz * sp,
-        life: target ? 3.2 : 2.2, owner: c, idx: c.idx, dmg: k.dmg, radius: k.radius, mini, target, turn: k.turn || 0 });
+      const h = c.h + yawOff, hx = Math.sin(h), hz = Math.cos(h);
+      R.rockets.push({ id: R.nextId++, x: c.x + fx * 2.4 + sx * side, y: (c.y || 0) + 1.5, z: c.z + fz * 2.4 + sz * side, h, vx: hx * spd, vz: hz * spd,
+        life: target ? 3.2 : 2.2, owner: c, idx: c.idx, dmg: k.dmg * c.sdmg, radius: k.radius, mini, target, turn: k.turn || 0 });
     };
     if (k === ROCKETS.salvo) for (let n = 0; n < k.count; n++) launch((n / (k.count - 1) - 0.5) * 2 * k.spread, (n % 2 ? 1 : -1) * 0.82, true, null);
     else {
@@ -697,26 +792,51 @@ function createRace(T, opts) {
     }
     ev({ e: 'rocket', c: c.id, x: r2(c.x), y: r2(c.y || 0), z: r2(c.z) });
   }
+  // shock wave: pushes cars and grenades away, sends rockets back to whoever fired them
+  function shockwave(c, k) {
+    const Y = c.y || 0;
+    for (const o of R.cars) {
+      if (o === c || !o.alive) continue;
+      const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz);
+      if (d > k.radius || Math.abs((o.y || 0) - Y) > 4) continue;
+      const f = 1 - d / k.radius, imp = k.push * (0.35 + 0.65 * f) / (o.mass || 1);
+      o.vx += dx / (d || 1) * imp; o.vz += dz / (d || 1) * imp;
+      if (o.teth && o.teth.a === o) o.teth = null;
+      damage(o, k.dmg * (0.5 + 0.5 * f), c);
+    }
+    for (const r of R.rockets) {
+      if (r.owner === c || Math.hypot(r.x - c.x, r.z - c.z) > k.radius) continue;
+      const back = r.owner; r.owner = c; r.h = wrapA(r.h + PI); r.vx = -r.vx; r.vz = -r.vz; r.life = Math.max(r.life, 1.6);
+      if (back && back.alive) { r.target = back; r.turn = r.turn || 1.2; }
+    }
+    for (const q of R.proj) {
+      if (q.owner === c || q.on) continue;
+      const dx = q.x - c.x, dz = q.z - c.z, d = Math.hypot(dx, dz);
+      if (d > k.radius || q.deployed) continue;
+      q.vx = dx / (d || 1) * 30; q.vz = dz / (d || 1) * 30; q.vy = Math.max(q.vy || 0, 6);
+    }
+    if (BALL) { const B = R.ball, dx = B.x - c.x, dz = B.z - c.z, d = Math.hypot(dx, dz); if (d < k.radius) { B.vx += dx / (d || 1) * 22; B.vz += dz / (d || 1) * 22; B.vy += 5; B.last = c; } }
+    ev({ e: 'wave', c: c.id, x: r2(c.x), y: r2(Y), z: r2(c.z), r: k.radius });
+  }
   function useRear(c) {
     if (!c.rear || c.rearN <= 0) { ev({ e: 'empty', c: c.id, w: 'rear' }); return; }
     const fx = Math.sin(c.h), fz = Math.cos(c.h), bx = c.x - fx * 3.8, bz = c.z - fz * 3.8;
     const by = c.y || 0;
     if (c.rear === 'oil') R.slicks.push({ id: R.nextId++, x: bx, y: by, z: bz, life: 20, owner: c, safe: 1 });
     else if (c.rear === 'mines') R.mines.push({ id: R.nextId++, x: bx, y: by, z: bz, arm: 0.7, life: 45, owner: c });
+    else if (c.rear === 'flash') R.proj.push({ id: R.nextId++, type: 'flash', x: bx, y: by + 1, z: bz, vx: c.vx * 0.3 - fx * 6, vy: 3, vz: c.vz * 0.3 - fz * 6, life: 0.45, owner: c, age: 0 });
     else c.smokeT = 5;
     c.rearN--;
-    if (c.rearN <= 0) c.rear = null;
     ev({ e: 'drop', c: c.id });
   }
   function pickup(c, p) {
-    // race: no hoarding. Rockets refill up to the starting count, and a rear weapon
-    // must be used up before another one can be picked up.
-    const rCap = ARENA_MODE ? C.ROCKETS_MAX : C.ROCKETS_START;
-    if (p.type === 'rocket') { if (c.rockets >= rCap) return false; c.rockets = Math.min(rCap, c.rockets + C.ROCKETS_PAD); }
-    else if (REAR_N[p.type]) { if (c.rear && (!ARENA_MODE || c.rear === p.type && c.rearN >= REAR_N[p.type])) return false; c.rear = p.type; c.rearN = REAR_N[p.type]; }
+    // race: no hoarding. Ammo refills up to the starting count, the item up to one load.
+    const k = c.rkt, rCap = Math.max(1, (ARENA_MODE ? ammoMax(k) : ammoStart(k)) + c.ammoB);
+    if (p.type === 'rocket') { if (c.rockets >= rCap) return false; c.rockets = Math.min(rCap, c.rockets + ammoPad(k)); }
+    else if (p.type === 'item') { const n = REAR_N[c.item], cap = ARENA_MODE ? 2 * n : n; if (c.rearN >= cap) return false; c.rear = c.item; c.rearN = Math.min(cap, c.rearN + n); }
     else if (p.type === 'repair') { if (c.armor >= c.maxArmor) return false; c.armor = Math.min(c.maxArmor, c.armor + 35); }
     else if (p.type === 'shield') { if (c.shield >= 45) return false; c.shield = 50; c.shieldT = 15; }
-    else { c.rear = REAR_KEYS[Math.floor(Math.random() * 3)]; c.rearN = REAR_N[c.rear]; }
+    else return false;
     ev({ e: 'pick', c: c.id, type: p.type, rear: c.rear, n: c.rearN, rk: c.rockets });
     return true;
   }
@@ -726,19 +846,24 @@ function createRace(T, opts) {
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
     if (c.shield > 0) { const a = Math.min(c.shield, amt); c.shield -= a; amt -= a; }
     c.armor -= amt;
-    if (src && src !== c) c.lastHitBy = src;
+    if (src && src !== c) { c.lastHitBy = src; c.lastHitT = R.time; }
     if (c.human || (src && src.human)) ev({ e: 'hit', v: c.id, s: src && src !== c ? src.id : -1, a: r2(amt) });
-    if (c.armor <= 0) kill(c);
+    if (c.armor <= 0) kill(c, src);
   }
-  function kill(c) {
+  // Who gets the point: whoever dealt the fatal blow. A death from a wall, a crash, a vent or a
+  // barrel nobody shot goes to the last opponent who hit you in the previous 6 s (you were pushed
+  // into it). Your own rocket or mine, or a death nobody caused: suicide, one point off the score.
+  const CREDIT_T = 6;
+  function kill(c, src) {
     c.armor = 0; c.alive = false; c.wreckT = C.RESPAWN_DELAY; c.turboOn = false; c.respawnT = C.RESPAWN_DELAY; c.deaths++;
     c.vx += rnd(-4, 4); c.vz += rnd(-4, 4);
-    const k = c.lastHitBy && c.lastHitBy !== c ? c.lastHitBy : null;
-    if (k) k.kills++;
+    const k = src && src !== c ? src : src !== c && c.lastHitBy && c.lastHitBy !== c && R.time - (c.lastHitT || 0) < CREDIT_T ? c.lastHitBy : null;
+    if (k) k.kills++; else c.sui = (c.sui || 0) + 1;
     c.lastHitBy = null;
     ev({ e: 'boom', x: r2(c.x), y: r2(c.y || 0), z: r2(c.z), b: 1.25 });
-    ev({ e: 'kill', v: c.id, k: k ? k.id : -1 });
+    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0 });
   }
+  const score = c => c.kills - (c.sui || 0);
   function respawn(c) {
     if (ARENA_MODE) {
       // reappear at the spawn point farthest from any living opponent
@@ -749,7 +874,7 @@ function createRace(T, opts) {
         if (near > bd) { bd = near; best = sp; }
       }
       const h = Math.atan2(-best[0], -best[1]);
-      Object.assign(c, { x: best[0], z: best[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, 2) });
+      Object.assign(c, { x: best[0], z: best[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, Math.min(2, ammoStart(c.rkt) + c.ammoB)), stunT: 0, burnT: 0, blindT: 0, teth: null, beamL: 0 });
       c.turretYaw = c.aimYaw = c.h; c.turretPitch = c.aimPitch = 0;
       ev({ e: 'respawn', c: c.id });
       return;
@@ -762,7 +887,7 @@ function createRace(T, opts) {
     }
     Object.assign(c, {
       x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i), idx: i, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0,
-      armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, 2)
+      armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, Math.min(2, ammoStart(c.rkt) + c.ammoB)), stunT: 0, burnT: 0, blindT: 0, teth: null, beamL: 0
     });
     c.turretYaw = c.aimYaw = c.h; c.turretPitch = c.aimPitch = 0;
     ev({ e: 'respawn', c: c.id });
@@ -853,10 +978,10 @@ function createRace(T, opts) {
     a.laneT -= dt; a.padLock -= dt;
     if (a.padLock <= 0) {
       let want = null;
-      if (c.armor < 0.6 * c.maxArmor) want = 'repair'; else if (c.rockets < 3) want = 'rocket'; else if (!c.rear) want = 'rear';
-      const rcap = C.ROCKETS_START;
+      if (c.armor < 0.6 * c.maxArmor) want = 'repair'; else if (c.rockets < Math.min(3, ammoStart(c.rkt))) want = 'rocket'; else if (c.rearN <= 0) want = 'item';
+      const rcap = ammoStart(c.rkt) + c.ammoB;
       if (want) for (const p of R.pads) {
-        if (!p.active || (want === 'rear' ? !REAR_N[p.type] : p.type !== want) || (want === 'rocket' && c.rockets >= rcap)) continue;
+        if (!p.active || p.type !== want || (want === 'rocket' && c.rockets >= rcap)) continue;
         let ahead = p.gi - c.idx; if (ahead < 0) ahead += N;
         if (ahead > 15 && ahead < 110) { a.laneTarget = p.lat; a.laneT = 2; a.padLock = 1.5; break; }
       }
@@ -950,25 +1075,36 @@ function createRace(T, opts) {
     const a = c.ai;
     aiPickTarget(c, dt);
     const t = a.target;
+    const g = c.gun;
     if (t && t.alive) {
-      const d = Math.hypot(t.x - c.x, t.z - c.z), lead = d / 165;
+      const d = Math.hypot(t.x - c.x, t.z - c.z), lead = g.kind === 'beam' ? 0 : g.kind === 'grenade' ? 2 * g.speed * Math.sin(grenTheta(grenPitch(g, d))) / GREN_G : d / (g.speed || 165);
       const px = t.x + (t.vx - c.vx) * lead, pz = t.z + (t.vz - c.vz) * lead;
       const err = (1 - D.acc) * 0.35 * Math.sin(R.time * 2.1 + a.seed);
       c.aimYaw = Math.atan2(px - c.x, pz - c.z) + err;
-      c.aimPitch = Math.atan2((t.y || 0) + 1.1 - ((c.y || 0) + C.GUN_Y), Math.max(d, 1));
-      const onTarget = Math.abs(wrapA(c.turretYaw - c.aimYaw)) < 0.18;
+      if (g.kind === 'grenade') { const dd = Math.hypot(px - c.x, pz - c.z); c.aimPitch = grenPitch(g, dd); }
+      else c.aimPitch = Math.atan2((t.y || 0) + 1.1 - ((c.y || 0) + C.GUN_Y), Math.max(d, 1));
+      const angT = Math.abs(wrapA(Math.atan2(px - c.x, pz - c.z) - c.turretYaw));
+      const onTarget = g.mount === 'fixed' ? angT < FIXED_ARC * 0.8 : g.kind === 'grenade' ? Math.abs(wrapA(c.turretYaw - c.aimYaw)) < 0.05 && Math.abs(c.turretPitch - clamp(c.aimPitch, C.PITCH_MIN, C.PITCH_MAX)) < 0.03 : Math.abs(wrapA(c.turretYaw - c.aimYaw)) < 0.18;
       a.trigger -= dt;
       if (a.trigger <= 0) a.trigger = c.heat > 0.7 ? rnd(0.8, 1.6) : rnd(-1.2, -0.4);
-      const reach = c.gun.speed * c.gun.life * 1.05;
-      if (onTarget && a.trigger < 0 && c.heat < 0.82 && d < reach) fireGun(c, 0.6);
+      const reach = gunReach(g) * 1.05;
+      if (onTarget && a.trigger < 0 && c.heat < 0.82 && d < reach && (g.kind !== 'grenade' || d > 8)) fireGun(c, 0.6);
       if (c.rockets > 0 && c.rocketCd <= 0) {
-        const ang = Math.abs(wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.h)), k = c.rkt;
-        if (k === ROCKETS.homing) { if (d < 80 && ang < 0.6 && Math.random() < dt * 1.2 * D.aggr) fireRocket(c, t.id); }
-        else if (k === ROCKETS.salvo) { if (d < 50 && ang < 0.12 && Math.random() < dt * 2 * D.aggr) fireRocket(c); }
-        else if (d < 65 && ang < 0.05 + D.acc * 0.04 && Math.random() < dt * 2.2 * D.aggr) fireRocket(c);
+        const ang = Math.abs(wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.h)), angTu = Math.abs(wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.turretYaw)), k = c.rkt, p = dt * D.aggr;
+        if (k === ROCKETS.homing) { if (d < 80 && ang < 0.6 && Math.random() < p * 1.2) fireRocket(c, t.id); }
+        else if (k === ROCKETS.salvo) { if (d < 50 && ang < 0.12 && Math.random() < p * 2) fireRocket(c); }
+        else if (k.kind === 'wave') { if (d < k.radius * 0.6 && Math.random() < p * 3) fireRocket(c); }
+        else if (k.kind === 'harpoon') { if (d > 18 && d < k.range * 0.85 && angTu < 0.08 && Math.random() < p * 1.5) fireRocket(c); }
+        else if (k.kind === 'emp') { if (d < 45 && angTu < 0.1 && Math.random() < p * 1.5) fireRocket(c); }
+        else if (k.kind === 'sticky') { if (d < 55 && angTu < 0.08 && Math.random() < p * 2) fireRocket(c); }
+        else if (k.kind === 'vortex') { if (d > 20 && d < 50 && angTu < 0.1 && Math.random() < p * 0.8) fireRocket(c); }
+        else if (!k.kind && d < 65 && ang < 0.05 + D.acc * 0.04 && Math.random() < p * 2.2) fireRocket(c);
       }
     } else { c.aimYaw = c.h; c.aimPitch = 0; }
-    if (c.rear) {
+    // shock wave also bats away incoming rockets
+    if (c.rkt.kind === 'wave' && c.rockets > 0 && c.rocketCd <= 0)
+      for (const r of R.rockets) if (r.owner !== c && Math.hypot(r.x - c.x, r.z - c.z) < 12 && Math.random() < dt * 6 * D.aggr) { fireRocket(c); break; }
+    if (c.rear && c.rearN > 0) {
       for (const o of R.cars) {
         if (o === c || !o.alive) continue;
         const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz);
@@ -1021,6 +1157,7 @@ function createRace(T, opts) {
     }
     if (a.route) { dx = a.route[a.ri][0]; dz = a.route[a.ri][1]; }
     else if (pad) { dx = pad.x; dz = pad.z; }
+    else if (t && c.gun.mount === 'fixed' && Math.hypot(t.x - c.x, t.z - c.z) > 9) { dx = t.x + t.vx * 0.3; dz = t.z + t.vz * 0.3; }
     else if (t) {
       const ang = Math.atan2(c.x - t.x, c.z - t.z) + (Math.sin(R.time * 0.4 + a.seed) > 0 ? 0.9 : -0.9);
       const r = 13 + 5 * Math.sin(R.time * 0.3 + a.seed);
@@ -1164,12 +1301,131 @@ function createRace(T, opts) {
       const vx = (B.x - c.x) / (dB || 1), vz = (B.z - c.z) / (dB || 1), good = vx * ux + vz * uz > 0.55;
       a.trigger -= dt;
       if (a.trigger <= 0) a.trigger = c.heat > 0.7 ? rnd(0.8, 1.6) : rnd(-1.2, -0.4);
-      if (good && a.trigger < 0 && c.heat < 0.82 && dB < c.gun.speed * c.gun.life && Math.abs(wrapA(c.turretYaw - c.aimYaw)) < 0.15) fireGun(c, 1);
+      if (good && a.trigger < 0 && c.heat < 0.82 && dB < gunReach(c.gun) && Math.abs(wrapA(c.turretYaw - c.aimYaw)) < 0.15) fireGun(c, 1);
       if (good && c.rockets > 0 && c.rocketCd <= 0 && dB < 40 && Math.abs(wrapA(c.aimYaw - c.h)) < 0.08 && Math.random() < dt * 0.8 * D.aggr) fireRocket(c);
     }
     return ctl;
   }
 
+  // a gun fixed on the bonnet nudges onto a car right in front (±8°, 75 m)
+  function fixedAssist(c) {
+    let best = 0, bd = 75;
+    for (const o of R.cars) {
+      if (o === c || !o.alive) continue;
+      const d = Math.hypot(o.x - c.x, o.z - c.z), a = wrapA(Math.atan2(o.x - c.x, o.z - c.z) - c.h);
+      if (d < bd && Math.abs(a) < FIXED_ARC) { bd = d; best = a; }
+    }
+    return best;
+  }
+  // ---------- projectiles of the new weapons: grenades, sticky bombs, harpoons, EMP, vortex, flash ----------
+  const hitCar = (q, r) => { for (const o of R.cars) { if (o === q.owner && q.age < 0.4 || !o.alive) continue; if ((o.x - q.x) ** 2 + (o.z - q.z) ** 2 < r && q.y > (o.y || 0) - 0.3 && q.y < (o.y || 0) + 2.6) return o; } return null; };
+  function empBurst(q) {
+    const k = q.k;
+    for (const o of R.cars) {
+      if (o === q.owner || !o.alive) continue;
+      const d = Math.hypot(o.x - q.x, o.z - q.z, (o.y || 0) + 1 - q.y);
+      if (d > k.radius) continue;
+      o.stunT = Math.max(o.stunT, k.stun * (1 - 0.5 * d / k.radius)); o.shield = 0; o.shieldT = 0; o.turboOn = false;
+      damage(o, k.dmg, q.owner);
+      ev({ e: 'stun', c: o.id });
+    }
+    ev({ e: 'emp', x: r2(q.x), y: r2(q.y), z: r2(q.z), r: k.radius });
+  }
+  function flashBurst(q) {
+    for (const o of R.cars) {
+      if (o === q.owner || !o.alive) continue;
+      const dx = q.x - o.x, dz = q.z - o.z, d = Math.hypot(dx, dz);
+      if (d > 34 || Math.abs(q.y - (o.y || 0)) > 6) continue;
+      const facing = (dx * Math.sin(o.h) + dz * Math.cos(o.h)) / (d || 1);
+      if (facing < 0.1 && d > 6) continue;
+      const t = 2.5 * clamp(1.15 - d / 34, 0.3, 1);
+      o.blindT = Math.max(o.blindT, t);
+      if (!o.human) o.ai.blind = Math.max(o.ai.blind, t);
+    }
+    ev({ e: 'flash', x: r2(q.x), y: r2(q.y), z: r2(q.z) });
+  }
+  function stepProj(dt) {
+    for (let i = R.proj.length - 1; i >= 0; i--) {
+      const q = R.proj[i];
+      q.age += dt; q.life -= dt;
+      let done = false;
+      if (q.type === 'gren') {
+        q.vy -= GREN_G * dt;
+        const ox = q.x, oz = q.z;
+        q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+        const landed = q.y < 0.25 && q.vy < 0;   // impact fuse: it goes off where it lands
+        if (landed) q.y = 0.25;
+        if (T.blocked(q, q.y)) { q.x = ox; q.z = oz; q.vx *= -0.5; q.vz *= -0.5; }
+        const o = hitCar(q, 7);
+        if (o || landed || q.life <= 0) { explode(q.x, q.z, q.owner, q.dmg, q.radius, o, q.y - 0.5, true); done = true; }
+      } else if (q.type === 'sticky') {
+        if (q.on) {   // stuck on a car: ride with it
+          if (q.on.alive) { q.x = q.on.x + q.ox; q.z = q.on.z + q.oz; q.y = (q.on.y || 0) + 1.3; }
+          if (q.fuse !== undefined && (q.fuse -= dt) <= 0) { explode(q.x, q.z, q.owner, q.k.dmg * q.owner.sdmg, q.k.radius, q.on.alive ? q.on : null, q.y - 1); done = true; }
+        } else if (q.ground) { if ((q.fuse -= dt) <= 0) { explode(q.x, q.z, q.owner, q.k.dmg * q.owner.sdmg, q.k.radius, null, q.y); done = true; } }
+        else {
+          q.vy -= 6 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+          const o = hitCar(q, 4.4);
+          if (o) { q.on = o; q.ox = (q.x - o.x) * 0.5; q.oz = (q.z - o.z) * 0.5; q.fuse = q.k.fuse; ev({ e: 'stuck', c: o.id, by: q.owner.id }); }
+          else if (q.y < 0.2 || T.blocked(q, q.y) || q.life <= 0) { q.ground = true; q.y = Math.max(0.2, q.y); q.fuse = q.k.fuse; }
+        }
+      } else if (q.type === 'harpoon') {
+        q.x += q.vx * dt; q.z += q.vz * dt;
+        const o = hitCar(q, 4.4);
+        if (o) {
+          damage(o, q.k.dmg, q.owner);
+          if (q.owner.alive) { q.owner.teth = { b: o, t: q.k.tether, len: Math.max(6, Math.hypot(o.x - q.owner.x, o.z - q.owner.z) * 0.5) }; ev({ e: 'hook', c: q.owner.id, t: o.id }); }
+          done = true;
+        } else if (q.life <= 0 || T.blocked(q, q.y)) done = true;
+      } else if (q.type === 'emp') {
+        q.x += q.vx * dt; q.z += q.vz * dt;
+        if (hitCar(q, 5) || q.life <= 0 || T.blocked(q, q.y)) { empBurst(q); done = true; }
+      } else if (q.type === 'vortex') {
+        if (!q.deployed) {
+          q.x += q.vx * dt; q.z += q.vz * dt;
+          if (hitCar(q, 5) || q.life <= 0 || T.blocked(q, q.y)) { if (T.blocked(q, q.y)) { q.x -= q.vx * dt * 2; q.z -= q.vz * dt * 2; } q.deployed = true; q.life = 3.5; ev({ e: 'vortex', x: r2(q.x), y: r2(q.y), z: r2(q.z) }); }
+        } else {
+          const k = q.k;
+          for (const o of R.cars) {
+            if (o === q.owner || !o.alive) continue;
+            const dx = q.x - o.x, dz = q.z - o.z, d = Math.hypot(dx, dz);
+            if (d > k.radius || d < 0.5 || Math.abs((o.y || 0) - (q.y - 1.5)) > 4) continue;
+            const a = k.pull * (1 - d / k.radius) * (0.5 + 0.5 / (o.mass || 1));
+            o.vx += dx / d * a * dt; o.vz += dz / d * a * dt;
+            if (d < 5) damage(o, 14 * dt, q.owner);
+          }
+          for (const r of R.rockets) { const dx = q.x - r.x, dz = q.z - r.z, d = Math.hypot(dx, dz); if (d < k.radius && d > 0.5) { r.vx += dx / d * 40 * dt; r.vz += dz / d * 40 * dt; r.h = Math.atan2(r.vx, r.vz); } }
+          if (q.life <= 0) { explode(q.x, q.z, q.owner, k.dmg * q.owner.sdmg, 8, null, q.y - 1.5); done = true; }
+        }
+      } else if (q.type === 'flash') {
+        q.vy -= 18 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
+        if (q.y < 0.3) { q.y = 0.3; q.vy = Math.abs(q.vy) * 0.3; }
+        if (q.life <= 0) { flashBurst(q); done = true; }
+      }
+      if (done) R.proj.splice(i, 1);
+    }
+  }
+  // lasting effects on cars: EMP stun, napalm burn, flash blindness, harpoon cable
+  function stepEffects(dt) {
+    for (const c of R.cars) {
+      if (c.stunT > 0) c.stunT -= dt;
+      if (c.blindT > 0) c.blindT -= dt;
+      if (c.beamT > 0) { c.beamT -= dt; if (c.beamT <= 0) c.beamL = 0; }
+      if (c.burnT > 0) { c.burnT -= dt; if (c.alive) damage(c, (c.burnBy && c.burnBy.gun.burn || 6) * dt, c.burnBy); }
+      const th = c.teth;
+      if (th) {
+        const o = th.b; th.t -= dt;
+        const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz);
+        if (th.t <= 0 || !c.alive || !o.alive || d > 90) { c.teth = null; continue; }
+        if (d > th.len) {
+          // a stretched cable: the heavier car wins the tug of war
+          const ma = c.mass || 1, mb = o.mass || 1, f = Math.min(60, (d - th.len) * 9) * dt, nx = dx / d, nz = dz / d;
+          o.vx -= nx * f * 2 * ma / (ma + mb); o.vz -= nz * f * 2 * ma / (ma + mb);
+          c.vx += nx * f * 2 * mb / (ma + mb); c.vz += nz * f * 2 * mb / (ma + mb);
+        }
+      }
+    }
+  }
   // ---------- main step ----------
   function step(dt, inputs) {
     record();
@@ -1205,9 +1461,9 @@ function createRace(T, opts) {
         }
       } else ctl = (BALL ? aiBall : ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive);
       const rate = c.gun.turn * (c.human ? 1 : 1.25);
-      const relT = clamp(wrapA(c.aimYaw - c.h), -C.TURRET_ARC, C.TURRET_ARC);
-      const relC = clamp(wrapA(c.turretYaw - c.h), -C.TURRET_ARC, C.TURRET_ARC);
-      c.turretYaw = wrapA(c.h + relC + clamp(relT - relC, -rate * dt, rate * dt));
+      const arc = gunArc(c.gun), aim = c.gun.mount === 'fixed' ? c.h + fixedAssist(c) : c.aimYaw;
+      const relT = clamp(wrapA(aim - c.h), -arc, arc), relC = clamp(wrapA(c.turretYaw - c.h), -arc, arc);
+      c.turretYaw = wrapA(c.h + relC + clamp(arc >= PI ? wrapA(relT - relC) : relT - relC, -rate * dt, rate * dt));
       c.turretPitch += clamp(clamp(c.aimPitch, C.PITCH_MIN, C.PITCH_MAX) - c.turretPitch, -1.6 * dt, 1.6 * dt);
       stepCar(c, c.alive ? ctl : NOCTL, dt);
     }
@@ -1229,6 +1485,7 @@ function createRace(T, opts) {
     for (let i = R.bullets.length - 1; i >= 0; i--) {
       const b = R.bullets[i];
       const ox = b.x, oy = b.y, oz = b.z;
+      if (b.fire) { const f = Math.exp(-2.2 * dt); b.vx *= f; b.vz *= f; b.vy = b.vy * f + 3 * dt; }
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.life -= dt;
       let hit = b.life <= 0, spark = false, hc = null;
       // targets as the shooter saw them (see lag compensation above)
@@ -1246,7 +1503,8 @@ function createRace(T, opts) {
           const t = clamp(((cx - ox) * sx + (cz - oz) * sz) / (sl || 1), 0, 1);
           const qx = ox + sx * t - cx, qz = oz + sz * t - cz, qy = oy + sy * t;
           const ry = qy - cy;
-          if (qx * qx + qz * qz < 2.7 && ry > 0.1 && ry < 2.5) {
+          if (qx * qx + qz * qz < (b.fire ? 4.4 : 2.7) && ry > (b.fire ? -0.4 : 0.1) && ry < 2.5) {
+            if (b.fire && !BALL) { c.burnT = b.fire.burnT; c.burnBy = b.owner; }
             if (BALL) { const k = b.dmg * 0.2 / (c.mass || 1) / (Math.hypot(b.vx, b.vz) || 1); c.vx += b.vx * k; c.vz += b.vz * k; }
             damage(c, b.dmg * clamp(1 - 0.5 * (gap - REW_FULL) / (REW_HALF - REW_FULL), 0.5, 1), b.owner); hit = spark = true; hc = [c.id, qx, qy - cy, qz]; b.x = cx + qx; b.y = qy; b.z = cz + qz; break; }
         }
@@ -1298,6 +1556,8 @@ function createRace(T, opts) {
       if (!boom && T.blocked(r, r.y)) boom = true;
       if (boom) { R.rockets.splice(i, 1); explode(r.x, r.z, r.owner, r.dmg, r.radius, direct, r.y - 1, r.mini); }
     }
+    stepProj(dt);
+    stepEffects(dt);
     // mines
     for (let i = R.mines.length - 1; i >= 0; i--) {
       const m = R.mines[i];
@@ -1339,7 +1599,7 @@ function createRace(T, opts) {
         if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < 7 && Math.abs((c.y || 0) - (p.y || 0)) < 1.5) {
           if (pickup(c, p)) { p.active = false; p.t = p.type === 'shield' ? 25 : 8; break; }
           // tell a human why the pad stayed (once every 2 s)
-          if (c.human && (p.type === 'rocket' || REAR_N[p.type]) && !(c.fullT > R.time)) { c.fullT = R.time + 2; ev({ e: 'full', c: c.id, w: p.type === 'rocket' ? 'rocket' : 'rear' }); }
+          if (c.human && (p.type === 'rocket' || p.type === 'item') && !(c.fullT > R.time)) { c.fullT = R.time + 2; ev({ e: 'full', c: c.id, w: p.type === 'rocket' ? 'rocket' : 'rear' }); }
         }
       }
     }
@@ -1369,7 +1629,7 @@ function createRace(T, opts) {
         if (left <= 0 && R.score[0] !== R.score[1]) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
         else if (left <= 0 && !R.ot) { R.ot = true; ev({ e: 'ot' }); }
       } else {
-        const top = R.cars.reduce((m, c) => Math.max(m, c.kills), 0);
+        const top = R.cars.reduce((m, c) => Math.max(m, score(c)), -1e9);
         if (left <= 0 || top >= C.ARENA_KILLS) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
       }
     }
@@ -1391,7 +1651,7 @@ function createRace(T, opts) {
 
   function ranking() {
     if (BALL) { const win = R.score[0] === R.score[1] ? -1 : R.score[0] > R.score[1] ? 0 : 1; return R.cars.slice().sort((a, b) => (b.team === win) - (a.team === win) || b.kills - a.kills || a.id - b.id); }
-    if (ARENA_MODE) return R.cars.slice().sort((a, b) => b.kills - a.kills || a.deaths - b.deaths || a.id - b.id);
+    if (ARENA_MODE) return R.cars.slice().sort((a, b) => score(b) - score(a) || a.deaths - b.deaths || a.id - b.id);
     return R.cars.slice().sort((a, b) => {
       if (a.finished !== b.finished) return a.finished ? -1 : 1;
       if (a.finished) return a.finishTime - b.finishTime;
@@ -1406,9 +1666,10 @@ function createRace(T, opts) {
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),
         r2(c.steerSm), r2(c.nitro), c.rockets, c.rear ? REAR_CODE[c.rear] : 0, c.rearN, r2(c.heat), r2(c.overheat), Math.round(c.progress),
-        r2(c.finishTime), c.kills, c.deaths, r2(c.respawnT), r2(c.smokeT), r2(c.invuln), r3(c.turretPitch), r2(Math.max(0, c.oil)), r2(c.oilSpin), r2(c.y || 0), r2(c.vy || 0), Math.ceil(c.shield || 0), r2(Math.max(0, c.shieldT || 0))
+        r2(c.finishTime), c.kills, c.deaths, r2(c.respawnT), r2(c.smokeT), r2(c.invuln), r3(c.turretPitch), r2(Math.max(0, c.oil)), r2(c.oilSpin), r2(c.y || 0), r2(c.vy || 0), Math.ceil(c.shield || 0), r2(Math.max(0, c.shieldT || 0)), c.sui || 0, r2(Math.max(0, c.stunT)), r2(Math.max(0, c.burnT)), r2(Math.max(0, c.blindT)), c.teth ? c.teth.b.id + 1 : 0, r2(c.beamL)
       ]),
       r: R.rockets.map(r => [r.id, r2(r.x), r2(r.z), r3(r.h), r2(r.y), r.mini ? 1 : 0, r.target ? r.target.id : -1, r.owner.id]),
+      q: R.proj.map(q => [q.id, PROJ_CODE[q.type], r2(q.x), r2(q.y), r2(q.z), q.deployed || q.on || q.ground ? 1 : 0, q.owner.id]),
       m: R.mines.map(m => [m.id, r2(m.x), r2(m.z), m.arm <= 0 ? 1 : 0, r2(m.y || 0)]),
       o: R.slicks.map(s => [s.id, r2(s.x), r2(s.z), r2(s.life), r2(s.y || 0)]),
       p: R.pads.map(p => p.active ? 1 : 0).join(''),
@@ -1421,7 +1682,7 @@ function createRace(T, opts) {
   }
   function info() { return R.cars.map(c => ({ id: c.id, name: c.name, color: c.color, human: c.human, pid: c.pid, loadout: c.loadout, maxArmor: c.maxArmor, team: c.team })); }
   function results() {
-    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, team: c.team }));
+    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, sui: c.sui || 0, score: score(c), team: c.team }));
   }
   function releaseHuman(pid) { for (const c of R.cars) if (c.pid === pid) { c.human = false; c.speedMul = D.speed; } }
 
@@ -1431,5 +1692,5 @@ function createRace(T, opts) {
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

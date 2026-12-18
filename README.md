@@ -1,8 +1,9 @@
 # Iron Circuit
 
 Course de combat en 3D façon *Death Race*, jouable directement dans le navigateur :
-voitures blindées, tourelle à la souris, roquettes, pièges (huile, mines, fumée) et
-plaques au sol. Quatre modes :
+voitures blindées, 7 armes principales (mitrailleuse, laser, lance-flammes, Gatling…),
+8 armes secondaires (roquettes, harpon, EMP, mini trou noir…), objets largués (huile,
+mines, fumée, flash) et plaques au sol. Quatre modes :
 
 - **Course** : 3 tours d'un circuit de pénitencier de nuit, le premier sous le drapeau gagne.
   Trois circuits :
@@ -147,8 +148,13 @@ Le décor du mode choisi s'affiche en fond du salon.
   quand l'hôte regarde en spectateur.
 
 **En mode Arène**
-- Match de **3 minutes** par défaut (réglable), chacun pour soi. Le premier à **10 destructions** gagne ; sinon,
+- Match de **3 minutes** par défaut (réglable), chacun pour soi. Le premier à **10 points** gagne ; sinon,
   le meilleur score à la fin du temps (à égalité, celui qui a été le moins détruit).
+- **Score = destructions − suicides.** Une destruction rapporte 1 point à celui qui a porté le
+  coup fatal. Si tu meurs contre un mur, dans un choc, sur une grille ou par un tonneau que
+  personne n'a touché, le point va au dernier adversaire qui t'a touché dans les 6 secondes
+  (il t'a poussé dedans) ; sinon, ou si c'est ta propre roquette, grenade ou mine,
+  c'est un **suicide : −1 point**. Le tableau final affiche destructions, morts et suicides.
 - Les armes sont actives **dès le départ** (en course, elles ne s'activent qu'après 5 s).
   Les voitures détruites réapparaissent au point de départ le plus éloigné des adversaires.
 - Le terrain a du relief :
@@ -178,7 +184,7 @@ Le décor du mode choisi s'affiche en fond du salon.
 
 Le bouton **Garage** (menu solo et salon LAN) ouvre l'atelier. La voiture choisie tourne
 en fond pendant que tu la configures, et le choix est mémorisé dans le navigateur.
-Les IA reçoivent des configurations au hasard.
+Les IA reçoivent des configurations au hasard (arme principale, secondaire et objet compris).
 
 | Véhicule | Vitesse max | Accélération | Blindage | Maniabilité | Adhérence | Masse | En bref |
 |---|---|---|---|---|---|---|---|
@@ -200,17 +206,58 @@ Aucune voiture n'écrase les autres en course : sur des courses simulées entre 
 cinq premières finissent dans un écart d'environ 3 %, le Mastodonte un peu derrière
 (il est fait pour l'arène).
 
-| Tourelle | Dégâts/s | Portée | Rotation | En bref |
-|---|---|---|---|---|
-| **Mitrailleuse** | 26 | 74 m | rapide | Polyvalente, environ 7 s de tir continu avant surchauffe |
-| **Canon** | 24 | 100 m | lente | Obus précis et lourds, longue portée |
-| **Fusil à pompe** | 29 | 30 m | très rapide | 7 plombs en cône, dévastateur au contact |
+**Arme principale** (clic gauche, chauffe) : faite pour les dégâts. Chacune a un poids
+(léger, moyen, lourd) et une monture : **tourelle** (±75°, suit la souris), **dôme** (360°)
+ou **fixe** (dans l'axe de la voiture, on vise en braquant, avec une petite aide de ±8°).
+Valeurs de base, avant le trait de la voiture :
 
-| Roquettes (clic droit) | Dégâts | Zone | En bref |
+| Arme | Poids | Monture | Dégâts/s | Portée | En bref |
+|---|---|---|---|---|---|
+| **Mitrailleuse** | Léger | Tourelle | 26 | 74 m | Polyvalente, environ 7 s de tir continu |
+| **Fusil à pompe** | Moyen | Tourelle | 30 | 30 m | 7 plombs en cône, dévastateur au contact |
+| **Laser** | Moyen | Dôme 360° | 22 | 85 m | Rayon instantané (pas de temps de vol), chauffe vite |
+| **Lance-flammes** | Moyen | Tourelle | 14 + feu | 21 m | La cible brûle 3 s après (7/s) |
+| **Lance-grenades** | Moyen | Tourelle | 38 (zone 6 m) | 7 à 68 m | Tir en cloche qui explose à l'impact : le viseur montre le point de chute, passe par-dessus le décor |
+| **Canon** | Lourd | Tourelle | 26 | 100 m | Obus précis et lourds |
+| **Gatling** | Lourd | Fixe | 43 | 77 m | Six canons dans l'axe, énorme cadence |
+
+**Arme secondaire** (clic droit, munitions) : dégâts ou utilitaire.
+
+| Arme | Poids | Munitions (arène) | En bref |
 |---|---|---|---|
-| **Roquette** | 36 | 7 m | Tir droit devant |
-| **Roquette guidée** | 26 | 5 m | Maintiens le clic droit sur une voiture proche du viseur (≤ 100 m) : elle se verrouille en 0,6 s. Relâche pour tirer. La roquette est plus lente et vire peu : on peut l'esquiver en braquant fort. La cible est prévenue. Relâcher avant le verrouillage tire droit |
-| **Salve** | 4 × 13 | 3,5 m | Quatre mini-roquettes en éventail |
+| **Roquette** | Moyen | 4 (8) | 36 de dégâts, zone 7 m, tir droit devant |
+| **Roquette guidée** | Moyen | 4 (8) | 26 de dégâts. Maintiens le clic droit sur une voiture proche du viseur (≤ 100 m) : verrou en 0,6 s, relâche pour tirer. On peut l'esquiver en braquant fort |
+| **Salve** | Moyen | 4 (8) | Quatre mini-roquettes en éventail (4 × 13) |
+| **Bombe collante** | Léger | 3 (6) | Se colle à la voiture touchée (ou au sol) et explose 2 s plus tard : 34 de dégâts |
+| **Harpon** | Léger | 4 (6) | 15 de dégâts et un câble de 2,5 s : la voiture la plus lourde tire l'autre. Pour ramener un fuyard ou l'envoyer dans un mur |
+| **Impulsion EMP** | Moyen | 2 (4) | Éclair de 10 m : moteur et armes coupés jusqu'à 1,8 s, bouclier grillé |
+| **Onde de choc** | Moyen | 3 (5) | Repousse tout dans 16 m autour de toi et **renvoie les roquettes** vers leur tireur |
+| **Mini trou noir** | Lourd | 2 (3) | S'ouvre après 1 s, aspire les voitures proches (24 m) pendant 3,5 s, puis implose (30) |
+
+**Objet** (touche `E`), choisi au garage : **Mines** (×3), **Huile** (×2), **Fumée** (5 s) ou
+**Flash** (×2 : grenades éblouissantes larguées derrière, ceux qui arrivent face à elles
+voient l'écran blanchir jusqu'à 2,5 s). Les plaques ambre « OBJET · E » le rechargent.
+
+**Poids des armes** : n'importe quelle arme va sur n'importe quelle voiture, mais la charge
+(0 à 4 : légère = 0, moyenne = 1, lourde = 2, principale + secondaire) ralentit, d'autant plus
+que la voiture est légère. Au pire (Gatling + trou noir) : Furet −2,5 % de vitesse et −10 %
+d'accélération, Mastodonte −0,9 % et −3,7 %. Le garage affiche la pénalité exacte.
+
+**Trait d'armement de chaque voiture** : un point fort et un point faible.
+
+| Véhicule | Trait | Effet |
+|---|---|---|
+| **Rôdeur** | Bien refroidi | Surchauffe 15 % plus lente |
+| **Furet** | Gâchette rapide | Cadence +12 %, tourelle +20 %, dégâts par tir −8 % |
+| **Faucon** | Tireur d'élite | Portée +20 %, dégâts +5 %, cadence −5 % |
+| **Anguille** | Tourelle vive | Tourelle +30 %, chauffe −10 %, une munition secondaire de moins |
+| **Bélier** | Artificier | Une munition secondaire de plus, explosions +10 %, chauffe +10 % |
+| **Mastodonte** | Gros calibre | Dégâts +12 %, cadence −10 %, tourelle −10 % |
+
+Équilibrage vérifié sur des arènes simulées entre IA (moitié avec l'arme testée, moitié
+avec la référence) : la plupart des armes finissent entre 0,9 et 1,2 destruction par
+destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas avec l'IA
+(0,8 à 0,9) : ils demandent de viser le point de chute ou de bien choisir son moment.
 
 **Peinture** : 18 couleurs prêtes à l'emploi (survole une case pour voir son nom), plus une case **« + »** qui ouvre le sélecteur de couleur du navigateur pour une teinte sur mesure. Deux joueurs peuvent choisir la même couleur.
 
@@ -232,38 +279,35 @@ cinq premières finissent dans un écart d'environ 3 %, le Mastodonte un peu der
 | Touche | Action |
 |---|---|
 | `Z Q S D` ou flèches | Conduire |
-| Souris | Viser : la tourelle suit (±75° de côté, ±10° en hauteur) |
-| Clic gauche | Tourelle (surchauffe si tu tires trop longtemps) |
-| Clic droit | Roquette (avec une roquette guidée : maintenir pour verrouiller, relâcher pour tirer) |
+| Souris | Viser : la tourelle suit (±75° de côté, 360° pour le laser, ±10° en hauteur ; avec le lance-grenades, le viseur règle la portée) |
+| Clic gauche | Arme principale (surchauffe si tu tires trop longtemps) |
+| Clic droit | Arme secondaire (avec une roquette guidée : maintenir pour verrouiller, relâcher pour tirer) |
 | `Espace` | Dérapage (en mode Balle : saut) |
 | `B` | Mode Balle : caméra balle ou caméra voiture |
 | `Maj` | Turbo |
-| `E` | Arme arrière : huile, mines ou fumée |
+| `E` | Objet choisi au garage : mines, huile, fumée ou flash |
 | `C` | Recentrer la caméra derrière la voiture |
 | `M` | Couper ou remettre le son |
 | `Échap` | Menu : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre : rendu manga noir et blanc où seule la couleur de chaque voiture, de ses tirs et de ses roquettes reste vive) |
 | `F3` | Mesures de performance (images/s, ping, délai des commandes, charge du serveur) avec un diagnostic |
 
-Surchauffe : la tourelle refroidit un peu même pendant le tir, et vite dès que tu
-relâches ; une surchauffe bloque le tir 1,5 s. Roquettes : 4 au départ, 8 au maximum
-en arène, 2 au minimum après une réapparition.
+Surchauffe : l'arme refroidit un peu même pendant le tir, et vite dès que tu
+relâches ; une surchauffe bloque le tir 1,5 s. Munitions secondaires : voir le tableau
+du garage (le maximum de l'arène entre parenthèses) ; au moins 2 après une réapparition.
 
 **Plaques au sol** : chacune annonce son bonus par un hologramme coloré qui flotte au-dessus
 d'elle (visible de loin) :
 
 | Couleur | Bonus |
 |---|---|
-| Rouge | Roquettes (+3) |
+| Rouge | Munitions de l'arme secondaire (+3 roquettes, +2 bombes, +1 trou noir…) |
 | Verte | Réparation (+35 de blindage) |
-| Ambre | Mines (×3) |
-| Turquoise | Huile (×2) |
-| Violette | Fumée |
+| Ambre | Objet `E` (recharge celui choisi au garage) |
 | Bleue (arène) | Bouclier (+50 pendant 15 s) |
 
-**En course, pas de cumul** : les roquettes se rechargent jusqu'à 4, pas au-delà, et on ne
-garde qu'une arme arrière à la fois. Tant qu'elle n'est pas utilisée (`E`), les plaques
-mines, huile et fumée restent en place pour les autres. En arène, on peut toujours monter
-à 8 roquettes et changer d'arme arrière.
+**En course, pas de cumul** : les munitions se rechargent jusqu'à leur nombre de départ, pas
+au-delà, et l'objet jusqu'à une charge. Tant que tu es plein, la plaque reste en place pour
+les autres. En arène, on peut monter au maximum de l'arme et à deux charges d'objet.
 
 **Manette** (Xbox, PlayStation ou toute manette reconnue par le navigateur, en USB ou
 Bluetooth) : branche-la et appuie sur un bouton, rien à installer.
@@ -273,11 +317,11 @@ Bluetooth) : branche-la et appuie sur un bouton, rien à installer.
 | `RT` / `LT` | Accélérer / freiner, marche arrière |
 | Stick gauche | Diriger (analogique) |
 | Stick droit | Viser (la vue revient vers l'avant si tu le lâches) |
-| `RB` | Mitrailleuse |
-| `LB` | Roquette (maintenir pour verrouiller une roquette guidée) |
+| `RB` | Arme principale |
+| `LB` | Arme secondaire (maintenir pour verrouiller une roquette guidée) |
 | `A` | Dérapage (saut en mode Balle) |
 | `X` | Turbo |
-| `B` | Arme arrière |
+| `B` | Objet (`E`) |
 | `Y` | Recentrer la vue (caméra balle en mode Balle) |
 | `Start` | Pause |
 | Menus | Croix ou stick gauche pour se déplacer, `A` pour valider, `B` pour revenir |
@@ -377,7 +421,8 @@ Le réseau s'adapte tout seul à la qualité de la connexion de chaque joueur :
     le tireur la voyait, les dégâts baissent progressivement (moitié à 5 m) ;
   - les impacts s'affichent **sur la voiture touchée**, chez tout le monde : la cible voit
     les étincelles sur sa carrosserie au lieu d'une balle qui semble passer derrière elle ;
-  - les roquettes, mines et l'huile ne sont pas compensées : elles sont lentes et visibles,
+  - le laser est compensé comme les balles ; les roquettes, grenades, bombes, mines et l'huile ne
+    le sont pas : elles sont lentes et visibles,
     la cible doit pouvoir les esquiver.
 
   Mesure, cible qui tourne à 80 km/h devant un tireur parfait :
