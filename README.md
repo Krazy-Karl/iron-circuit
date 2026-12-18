@@ -233,7 +233,7 @@ cinq premières finissent dans un écart d'environ 3 %, le Mastodonte un peu der
 | `C` | Recentrer la caméra derrière la voiture |
 | `M` | Couper ou remettre le son |
 | `Échap` | Menu : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre : rendu manga noir et blanc où seule la couleur de chaque voiture, de ses tirs et de ses roquettes reste vive) |
-| `F3` | Mesures de performance (images/s, ping, charge du serveur) avec un diagnostic |
+| `F3` | Mesures de performance (images/s, ping, délai des commandes, charge du serveur) avec un diagnostic |
 
 Surchauffe : la tourelle refroidit un peu même pendant le tir, et vite dès que tu
 relâches ; une surchauffe bloque le tir 1,5 s. Roquettes : 4 au départ, 8 au maximum
@@ -343,5 +343,23 @@ iron-circuit/
 
 Le serveur calcule toute la course 60 fois par seconde : physique, IA, tirs, dégâts.
 Chaque navigateur calcule aussi sa propre voiture à l'avance pour que la conduite réponde
-instantanément, puis se recale sur le serveur. Les autres voitures sont affichées avec
-environ 50 ms de retard, pour rester fluides même si le Wi-Fi est irrégulier.
+instantanément, puis se recale sur le serveur.
+
+Le réseau s'adapte tout seul à la qualité de la connexion de chaque joueur :
+- **Commandes** : le serveur garde une petite réserve de commandes par joueur (2 au départ,
+  soit environ 50 ms). Si les commandes arrivent par à-coups, la réserve monte d'un cran
+  (jusqu'à 5) ; quand ça se calme, elle redescend. Le navigateur accélère ou ralentit
+  très légèrement l'envoi pour garder cette réserve pile au bon niveau, au lieu de la
+  laisser gonfler après un à-coup.
+- **Autres voitures** : elles sont affichées avec un petit retard qui suit l'irrégularité
+  mesurée (environ 40 ms en câble, 70 ms en Wi-Fi correct). Si un message se perd, leur
+  trajectoire est prolongée jusqu'à 80 ms au lieu de les figer.
+
+Le panneau **F3** montre ces valeurs (délai des commandes, commandes perdues, décalage
+des autres voitures). Mesures sur un réseau simulé, 4 joueurs :
+
+| Réseau | Délai des commandes | Voitures figées | Recalages de plus de 50 cm |
+|---|---|---|---|
+| Câble | 33 ms (avant : 83 ms) | 0 % | 0,7 % |
+| Wi-Fi correct | 50 ms (avant : 83 ms) | 0 % (avant : 1,5 %) | 2,4 % |
+| Wi-Fi mauvais | 100 ms (avant : 117 ms) | 0 % (avant : 18 %) | 12 % (avant : 24 %) |

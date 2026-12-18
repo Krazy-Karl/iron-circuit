@@ -1430,8 +1430,11 @@ let ws = null, myId = null, myName = '', hostId = null, mode = 'join', spectator
 let cars = [], myCar = null, curSnap = null;
 // Remote cars are drawn ~50 ms in the past from a buffer of server snapshots (smooth even on Wi-Fi);
 // your own car is predicted locally with the same physics as the server, then corrected.
-const STEP = 1 / 60, TICK_MS = 1000 / 60, INTERP_MS = 50;
+const STEP = 1 / 60, TICK_MS = 1000 / 60;
 let snaps = [], clockOff = null, stepAcc = 0, seq = 0;
+// network adaptation: qErr = server input queue minus its target (smoothed), jit = how late snapshots run,
+// interpMs = how far behind the server the other cars are drawn (grows with jitter, shrinks back slowly)
+const net = { qErr: 0, jit: 4, interpMs: 45, dil: 1 };
 const pending = [], pc = { valid: false, ex: 0, ez: 0, eh: 0 }, pcPrev = { x: 0, z: 0, h: 0, y: 0 };
 const savePrev = () => { pcPrev.x = pc.x; pcPrev.z = pc.z; pcPrev.h = pc.h; pcPrev.y = pc.y || 0; };
 function connect() {
@@ -1450,7 +1453,7 @@ function onMsg(m) {
   else if (m.t === 'results') onResults(m);
   else if (m.t === 'paused') setServerPaused(m.on);
   else if (m.t === 'deadline') feed('Fin de course dans ' + m.s + ' s', 'bad');
-  else if (m.t === 'pong') { perf.ping = performance.now() - m.c; perf.sv = { tps: m.tps, busy: m.busy, q: m.q }; }
+  else if (m.t === 'pong') { perf.ping = performance.now() - m.c; perf.sv = { tps: m.tps, busy: m.busy, q: m.q, iq: m.iq, qt: m.qt, st: m.st, dr: m.dr }; }
   else if (m.t === 'notice') { $('slotsNote').textContent = m.txt; }
 }
 function showOnly(id) {
@@ -1668,7 +1671,12 @@ function onSnap(m) {
     snaps.push(m); if (snaps.length > 40) snaps.shift();
     const sample = m.tk * TICK_MS - now;
     if (clockOff === null || Math.abs(sample - clockOff) > 300) clockOff = sample;
-    else clockOff += (sample - clockOff) * (sample > clockOff ? 0.3 : 0.02);
+    else {
+      const late = clockOff - sample;
+      net.jit += (Math.max(0, late) - net.jit) * (late > net.jit ? 0.12 : 0.004);
+      clockOff += (sample - clockOff) * (sample > clockOff ? 0.3 : 0.02);
+    }
+    if (myCar && m.iq && m.iq[myCar.id] !== undefined) net.qErr += (m.iq[myCar.id] - net.qErr) * 0.08;
     if (myCar) reconcile(m);
   }
   if (myCar && lookYaw === null) { lookYaw = camBase = aimYaw = m.c[myCar.id][F.h]; lookOff = 0; aimPitch = 0; }
@@ -2279,6 +2287,8 @@ const ctlOf = inp => curSnap && curSnap.ph !== 'race' ? S.NOCTL : { throttle: !!
 function reconcile(m) {
   const row = m.c[myCar.id], ack = m.ak ? m.ak[myCar.id] : undefined, fl = row[F.flags];
   while (pending.length && pending[0].sq <= (ack || 0)) pending.shift();
+  // the server has used up slots we have not sent yet (we stalled): jump ahead instead of trailing
+  if (ack !== undefined && ack >= seq) seq = ack + 2;
   if (!(fl & FL.alive) || (fl & FL.finished) || ack === undefined || m.ph !== 'race') { pc.valid = false; return; }
   const ox = pc.x, oz = pc.z, oh = pc.h, had = pc.valid;
   const h = row[F.h], vF = row[F.vF], vL = row[F.vL];
@@ -2301,7 +2311,12 @@ function reconcile(m) {
 }
 function netTick(dt) {
   if (SOLO || !driving() || serverPaused) return;
-  stepAcc = Math.min(stepAcc + dt, 0.1);
+  // interpolation delay follows the measured jitter (fast up, slow down)
+  const want = clamp(TICK_MS * 2 + net.jit * 1.6, 35, 200);
+  net.interpMs += (want - net.interpMs) * Math.min(1, dt * (want > net.interpMs ? 4 : 0.3));
+  // pace inputs so the server's queue for us stays at its target: a few % faster or slower, never felt
+  net.dil = 1 - clamp(net.qErr, -4, 4) * 0.012;
+  stepAcc = Math.min(stepAcc + dt * net.dil, 0.25);
   while (stepAcc >= STEP) {
     stepAcc -= STEP;
     const inp = readInput();
@@ -2334,10 +2349,15 @@ function predictBumps() {
 function pickSnaps(now) {
   if (SOLO) return local.prev && local.cur === curSnap ? [local.prev, curSnap, clamp(local.acc * 60, 0, 1)] : [curSnap, curSnap, 1];
   if (snaps.length < 2 || clockOff === null) return [curSnap, curSnap, 1];
-  const rt = now + clockOff - INTERP_MS;
+  const rt = now + clockOff - net.interpMs;
   for (let i = snaps.length - 1; i > 0; i--) {
     const A = snaps[i - 1], B = snaps[i];
-    if (A.tk * TICK_MS <= rt) return rt >= B.tk * TICK_MS ? [B, B, 1] : [A, B, (rt - A.tk * TICK_MS) / ((B.tk - A.tk) * TICK_MS)];
+    if (A.tk * TICK_MS <= rt) {
+      const span = (B.tk - A.tk) * TICK_MS;
+      // a late snapshot: carry the motion on for up to 80 ms rather than freezing the cars
+      if (rt >= B.tk * TICK_MS) { perf.extra = (perf.extra || 0) + 1; return [A, B, Math.min((rt - A.tk * TICK_MS) / span, 1 + 80 / span)]; }
+      return [A, B, (rt - A.tk * TICK_MS) / span];
+    }
   }
   return [snaps[0], snaps[0], 1];
 }
@@ -2891,6 +2911,7 @@ function perfFrame(rawMs, simMs, updMs, renderMs) {
   gpuQ.ms = gpuQ.n ? gpuQ.sum / gpuQ.n : (gpuExt ? gpuQ.ms : null); gpuQ.sum = gpuQ.n = 0;
   autoTune(perf.sumMs / Math.max(1, perf.n), perf.worst, (perf.upd + perf.gpu) / Math.max(1, perf.n));
   if (perf.on) drawPerf(span);
+  perf.extraShow = 100 * (perf.extra || 0) / Math.max(1, perf.n); perf.extra = 0;
   perf.n = perf.sumMs = perf.worst = perf.sim = perf.upd = perf.gpu = 0;
   perf.snaps = perf.gapSum = perf.gapSq = perf.gapN = 0; perf.corr = 0;
   perf.clicks = perf.held = perf.shots = 0;
@@ -2924,7 +2945,14 @@ function drawPerf(span) {
       row('Serveur : étapes/s', perf.sv.tps, mode === 'race' ? (perf.sv.tps >= 58 ? 'ok' : perf.sv.tps >= 50 ? 'warn' : 'bad') : '');
       row('Serveur : charge', perf.sv.busy + ' ms/s', cls(perf.sv.busy, 50, 200));
       row('Retard en attente', ((perf.sv.q || 0) / 1024).toFixed(1) + ' Ko', cls(perf.sv.q || 0, 2048, 8192));
+      if (perf.sv.qt !== undefined) {
+        const lagMs = (perf.sv.qt + 1) * TICK_MS;
+        row('Délai des commandes', lagMs.toFixed(0) + ' ms (' + perf.sv.qt + ' en réserve)', cls(lagMs, 60, 100));
+        row('Commandes perdues', (perf.sv.st || 0) + ' manquées · ' + (perf.sv.dr || 0) + ' en retard');
+      }
     }
+    row('Décalage autres voitures', net.interpMs.toFixed(0) + ' ms', cls(net.interpMs, 70, 130));
+    row('Prolongées (perte)', ((perf.extraShow || 0)).toFixed(0) + ' %', cls(perf.extraShow || 0, 3, 10));
     netBad = (perf.ping !== null && perf.ping > 80) || (mode === 'race' && (jit > 20 || rate < 30));
   }
   // controls: does the left click reach the game, and if so, why might it not fire?

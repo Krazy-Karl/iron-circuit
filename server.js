@@ -144,7 +144,8 @@ function onMessage(cl, txt) {
     if (typeof m.ay === 'number' && isFinite(m.ay)) i.ay = m.ay;
     if (typeof m.ap === 'number' && isFinite(m.ap)) i.ap = m.ap;
     cl.queue.push(i);
-    if (cl.queue.length > 8) cl.queue.splice(0, cl.queue.length - 4);
+    // the client paces its inputs to keep this queue near its target, so this cap is only a safety net
+    if (cl.queue.length > 30) { cl.dropped = (cl.dropped || 0) + cl.queue.length - 20; cl.queue.splice(0, cl.queue.length - 20); }
     if (typeof m.rk === 'number' && m.rk > cl.rk) { cl.rk = m.rk; cl.wantRocket = true; cl.wantLock = Number.isInteger(m.lk) ? m.lk : -1; }
     if (typeof m.re === 'number' && m.re > cl.re) { cl.re = m.re; cl.wantRear = true; }
   } else if (m.t === 'loadout') {
@@ -166,7 +167,7 @@ function onMessage(cl, txt) {
   } else if (m.t === 'start' && isHost && phase === 'lobby') {
     startRace();
   } else if (m.t === 'ping') {
-    send(cl, { t: 'pong', c: m.c, tps: load.tps, busy: load.busy, q: cl.socket.writableLength });
+    send(cl, { t: 'pong', c: m.c, tps: load.tps, busy: load.busy, q: cl.socket.writableLength, iq: cl.queue.length, qt: cl.qt || 0, st: cl.starved || 0, dr: (cl.dropped || 0) + (cl.late || 0) });
   } else if (m.t === 'spec' && phase !== 'race') {
     cl.spec = !!m.on; broadcastLobby();
   } else if (m.t === 'hpause' && isHost && phase === 'race') {
@@ -186,7 +187,7 @@ function startRace() {
   const mode = currentMode();
   raceMap = currentMap(mode);
   race = Sim.createRace(mapFor(mode, raceMap), { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime });
-  for (const p of players()) { p.input = {}; p.queue = []; p.ack = 0; p.wantRocket = p.wantRear = false; }
+  for (const p of players()) { p.input = {}; p.queue = []; p.ack = 0; p.nextSq = undefined; p.starving = false; p.starveAt = []; p.wantRocket = p.wantRear = false; }
   phase = 'race'; finishDeadline = null; results = null; ending = false; paused = false;
   broadcastLobby();
   for (const p of players()) send(p, { t: 'start', cars: race.info(), diff, mode, map: raceMap, spectator: !racers.includes(p) });
@@ -229,7 +230,15 @@ function serverTick(now) {
     for (const p of list) {
       const car = race.cars.find(c => c.pid === p.id && c.human);
       if (!car) continue;
-      if (p.queue.length) { p.input = p.queue.shift(); p.ack = p.input.sq; }
+      // fixed input slots: one per tick. An input that arrives after its slot is dropped (its slot was
+      // filled by repeating the previous one), so a stall never leaves a lasting backlog of delay.
+      if (p.nextSq === undefined && p.queue.length) p.nextSq = p.queue[0].sq;
+      while (p.queue.length && p.queue[0].sq < p.nextSq) { p.queue.shift(); p.late = (p.late || 0) + 1; }
+      if (p.queue.length) { p.input = p.queue.shift(); p.ack = p.input.sq; p.nextSq = p.ack + 1; p.starving = false; }
+      else if (p.nextSq !== undefined) {
+        p.ack = p.nextSq++; p.starved = (p.starved || 0) + 1;
+        if (!p.starving) { p.starving = true; (p.starveAt || (p.starveAt = [])).push(now); }
+      }
       inputs[car.id] = Object.assign({}, p.input, { rk: p.wantRocket, lk: p.wantLock, re: p.wantRear });
       p.wantRocket = p.wantRear = false;
     }
@@ -238,8 +247,19 @@ function serverTick(now) {
   }
   if (!race) return;
   const snap = race.snapshot();
-  snap.ak = {};
-  for (const p of list) { const car = race.cars.find(c => c.pid === p.id); if (car) snap.ak[car.id] = p.ack; }
+  snap.ak = {}; snap.iq = {};
+  for (const p of list) {
+    const car = race.cars.find(c => c.pid === p.id); if (!car) continue;
+    snap.ak[car.id] = p.ack;
+    // input buffer: aim for a small queue, deeper when this client's inputs arrive irregularly
+    // target depth: 2 inputs; one more when this client runs dry very often (irregular network), back down when calm. A rare dry tick only repeats the previous input, which costs nothing when keys are held
+    if (p.qt === undefined) { p.qt = 2; p.qtT = now; }
+    const sa = p.starveAt || [];
+    while (sa.length && now - sa[0] > 6000000000n) sa.shift();
+    if (sa.length >= 8 && now - p.qtT > 2000000000n && p.qt < 5) { p.qt++; p.qtT = now; }
+    else if (sa.length <= 3 && now - p.qtT > 8000000000n && p.qt > 2) { p.qt--; p.qtT = now; }
+    snap.iq[car.id] = p.queue.length - p.qt;
+  }
   broadcastSnap(snap);
 }
 // A client whose connection backs up only gets the newest snapshot (with the events it missed),
