@@ -355,6 +355,28 @@ Le réseau s'adapte tout seul à la qualité de la connexion de chaque joueur :
   mesurée (environ 40 ms en câble, 70 ms en Wi-Fi correct). Si un message se perd, leur
   trajectoire est prolongée jusqu'à 80 ms au lieu de les figer.
 
+- **Tirs (compensation de latence)** : chaque joueur voit les autres voitures avec un léger
+  retard (environ 110 ms en câble, 145 ms en Wi-Fi, mesuré). Sans correction, il faudrait
+  viser plusieurs mètres devant une voiture qui passe en travers. Le serveur garde donc
+  l'historique des positions et vérifie chaque balle contre les voitures **là où le tireur
+  les voyait**. Pour ne favoriser ni le tireur ni la cible :
+  - le retour en arrière est limité à **150 ms** : au-delà (mauvaise connexion), le tireur doit
+    viser un peu devant, une connexion lente n'est jamais un avantage ;
+  - un tir « discutable » compte moins : si la cible était réellement à plus de 1,5 m de là où
+    le tireur la voyait, les dégâts baissent progressivement (moitié à 5 m) ;
+  - les impacts s'affichent **sur la voiture touchée**, chez tout le monde : la cible voit
+    les étincelles sur sa carrosserie au lieu d'une balle qui semble passer derrière elle ;
+  - les roquettes, mines et l'huile ne sont pas compensées : elles sont lentes et visibles,
+    la cible doit pouvoir les esquiver.
+
+  Mesure, cible qui tourne à 80 km/h devant un tireur parfait :
+
+  | Retard du tireur | Sans compensation | Avec |
+  |---|---|---|
+  | 0 (référence) | 43 % de balles au but | — |
+  | ~100 ms (câble) | 5 % | 42 % (≈ 90 % des dégâts) |
+  | ~150 ms (Wi-Fi) | 2 % | 43 % (≈ 75 % des dégâts) |
+
 Le panneau **F3** montre ces valeurs (délai des commandes, commandes perdues, décalage
 des autres voitures). Mesures sur un réseau simulé, 4 joueurs :
 

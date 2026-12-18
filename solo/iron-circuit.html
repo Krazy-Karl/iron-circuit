@@ -1068,7 +1068,32 @@ function createRace(T, opts) {
     const dx = Math.sin(c.turretYaw) * cp, dy = Math.sin(c.turretPitch), dz = Math.cos(c.turretYaw) * cp;
     return { x: c.x - fx * 0.45 + dx * 1.7, y: (c.y || 0) + C.GUN_Y + dy * 1.7, z: c.z - fz * 0.45 + dz * 1.7 };
   }
-  function fireGun(c, dmgMul) {
+  // lag compensation: the server keeps the last positions of every car (and the ball), so a
+  // player's bullets are checked against where the targets were on that player's screen.
+  // Balanced so neither side is favoured too much:
+  //  - at most 150 ms back: that covers a LAN on cable or decent Wi-Fi; beyond it the shooter has to lead
+  //    a little (a bad connection is never an advantage);
+  //  - the further the target really was from where the shooter saw it, the less the hit counts: full
+  //    damage up to 1.5 m, then down to half at 5 m. The shooter still sees the hit, and the target
+  //    loses less armour to a bullet it could argue went behind it.
+  const HIST = 32, MAX_REW = opts.rewMax ?? 9, REW_FULL = 1.5, REW_HALF = 5;   // (rewMax option only for tests)
+  const hist = new Array(HIST);
+  function record() {
+    hist[R.tick % HIST] = { tk: R.tick, c: R.cars.map(c => [c.x, c.y || 0, c.z]), b: R.ball ? [R.ball.x, R.ball.y, R.ball.z] : null };
+  }
+  function histAt(tk) { const h = hist[((tk % HIST) + HIST) % HIST]; return h && h.tk === tk ? h : null; }
+  // positions at a fractional tick in the past: [carPositions, ballPosition], or null if not kept
+  function pastAt(t) {
+    const t0 = Math.floor(t), f = t - t0, A = histAt(t0);
+    if (!A) return null;
+    const B = t0 + 1 >= R.tick ? null : histAt(t0 + 1);
+    const cur = i => { const c = R.cars[i]; return [c.x, c.y || 0, c.z]; };
+    const lerp = (a, b) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+    const cars = A.c.map((a, i) => lerp(a, B ? B.c[i] : cur(i)));
+    const ball = A.b ? lerp(A.b, B ? B.b : [R.ball.x, R.ball.y, R.ball.z]) : null;
+    return [cars, ball];
+  }
+  function fireGun(c, dmgMul, rew) {
     const g = c.gun;
     if (c.overheat > 0 || c.fireCd > 0) return;
     c.fireCd = 1 / g.rate; c.lastShot = 0;
@@ -1079,7 +1104,7 @@ function createRace(T, opts) {
       const yaw = c.turretYaw + rnd(-sp, sp), pitch = c.turretPitch + rnd(-sp, sp) * 0.5, cp = Math.cos(pitch);
       const vx = Math.sin(yaw) * cp * g.speed + c.vx, vy = Math.sin(pitch) * g.speed, vz = Math.cos(yaw) * cp * g.speed + c.vz;
       const id = R.nextId++;
-      R.bullets.push({ id, x: mz.x, y: mz.y, z: mz.z, vx, vy, vz, life: g.life, owner: c, dmg: g.dmg * dmgMul, idx: c.idx });
+      R.bullets.push({ id, x: mz.x, y: mz.y, z: mz.z, vx, vy, vz, life: g.life, owner: c, dmg: g.dmg * dmgMul, idx: c.idx, rew: rew || 0 });
       ev({ e: 'mg', id, c: c.id, g: c.loadout.gun, k, x: r2(mz.x), y: r2(mz.y), z: r2(mz.z), vx: r2(vx), vy: r2(vy), vz: r2(vz), l: g.life });
     }
   }
@@ -1567,6 +1592,7 @@ function createRace(T, opts) {
 
   // ---------- main step ----------
   function step(dt, inputs) {
+    record();
     R.tick++;
     R.time += dt;
     if (R.phase === 'countdown') {
@@ -1593,7 +1619,7 @@ function createRace(T, opts) {
         if (typeof inp.ay === 'number' && isFinite(inp.ay)) c.aimYaw = inp.ay;
         if (typeof inp.ap === 'number' && isFinite(inp.ap)) c.aimPitch = inp.ap;
         if (c.alive && R.raceTime >= ARM) {
-          if (inp.fi) fireGun(c, 1);
+          if (inp.fi) fireGun(c, 1, typeof inp.vt === 'number' && isFinite(inp.vt) ? clamp(R.tick - inp.vt, 0, MAX_REW) : 0);
           if (inp.rk) fireRocket(c, inp.lk);
           if (inp.re) useRear(c);
         }
@@ -1624,26 +1650,34 @@ function createRace(T, opts) {
       const b = R.bullets[i];
       const ox = b.x, oy = b.y, oz = b.z;
       b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.life -= dt;
-      let hit = b.life <= 0, spark = false;
+      let hit = b.life <= 0, spark = false, hc = null;
+      // targets as the shooter saw them (see lag compensation above)
+      const past = b.rew > 0.01 ? pastAt(R.tick - b.rew) : null;
       if (!hit) {
         const sx = b.x - ox, sy = b.y - oy, sz = b.z - oz, sl = sx * sx + sz * sz;
-        for (const c of R.cars) {
+        for (let j = 0; j < R.cars.length; j++) {
+          const c = R.cars[j];
           if (c === b.owner) continue;
-          const t = clamp(((c.x - ox) * sx + (c.z - oz) * sz) / (sl || 1), 0, 1);
-          const qx = ox + sx * t - c.x, qz = oz + sz * t - c.z, qy = oy + sy * t;
-          const ry = qy - (c.y || 0);
+          let cx = c.x, cy = c.y || 0, cz = c.z, gap = 0;
+          if (past) {
+            const p = past[0][j], d = Math.hypot(p[0] - cx, p[2] - cz);
+            if (d < 12) { cx = p[0]; cy = p[1]; cz = p[2]; gap = d; }   // 12 m+: it respawned meanwhile, use now
+          }
+          const t = clamp(((cx - ox) * sx + (cz - oz) * sz) / (sl || 1), 0, 1);
+          const qx = ox + sx * t - cx, qz = oz + sz * t - cz, qy = oy + sy * t;
+          const ry = qy - cy;
           if (qx * qx + qz * qz < 2.7 && ry > 0.1 && ry < 2.5) {
             if (BALL) { const k = b.dmg * 0.2 / (c.mass || 1) / (Math.hypot(b.vx, b.vz) || 1); c.vx += b.vx * k; c.vz += b.vz * k; }
-            damage(c, b.dmg, b.owner); hit = spark = true; b.x = c.x + qx; b.y = qy; b.z = c.z + qz; break; }
+            damage(c, b.dmg * clamp(1 - 0.5 * (gap - REW_FULL) / (REW_HALF - REW_FULL), 0.5, 1), b.owner); hit = spark = true; hc = [c.id, qx, qy - cy, qz]; b.x = cx + qx; b.y = qy; b.z = cz + qz; break; }
         }
       }
       if (!hit && BALL) {
         // shots push the ball
-        const B = R.ball, sx = b.x - ox, sy = b.y - oy, sz = b.z - oz, sl = sx * sx + sy * sy + sz * sz || 1;
+        const BB = R.ball, B = past && past[1] ? { x: past[1][0], y: past[1][1], z: past[1][2] } : BB, sx = b.x - ox, sy = b.y - oy, sz = b.z - oz, sl = sx * sx + sy * sy + sz * sz || 1;
         const t = clamp(((B.x - ox) * sx + (B.y - oy) * sy + (B.z - oz) * sz) / sl, 0, 1);
         if ((ox + sx * t - B.x) ** 2 + (oy + sy * t - B.y) ** 2 + (oz + sz * t - B.z) ** 2 < C.BALL_R * C.BALL_R) {
           const k = b.dmg * 0.9 / (Math.hypot(b.vx, b.vy, b.vz) || 1);
-          B.vx += b.vx * k; B.vz += b.vz * k; B.vy += b.dmg * 0.03; B.last = b.owner;
+          BB.vx += b.vx * k; BB.vz += b.vz * k; BB.vy += b.dmg * 0.03; BB.last = b.owner;
           hit = spark = true; b.x = ox + sx * t; b.y = oy + sy * t; b.z = oz + sz * t;
         }
       }
@@ -1652,7 +1686,13 @@ function createRace(T, opts) {
         if (br.alive && b.y > br.y && b.y < br.y + 1.4 && (b.x - br.x) ** 2 + (b.z - br.z) ** 2 < 0.8) { hitBarrel(br, b.dmg, b.owner); hit = spark = true; break; }
       }
       if (!hit && T.blocked(b, b.y)) hit = spark = true;
-      if (hit) { R.bullets.splice(i, 1); ev({ e: 'bh', id: b.id, x: r2(b.x), y: r2(b.y), z: r2(b.z), s: spark ? 1 : 0 }); }
+      if (hit) {
+        R.bullets.splice(i, 1);
+        const e = { e: 'bh', id: b.id, x: r2(b.x), y: r2(b.y), z: r2(b.z), s: spark ? 1 : 0 };
+        // a car hit: the impact is drawn on that car as each screen shows it, so the target sees it too
+        if (hc) { e.c = hc[0]; e.dx = r2(hc[1]); e.dy = r2(hc[2]); e.dz = r2(hc[3]); }
+        ev(e);
+      }
     }
     // rockets
     for (let i = R.rockets.length - 1; i >= 0; i--) {
@@ -2785,7 +2825,7 @@ const STEP = 1 / 60, TICK_MS = 1000 / 60;
 let snaps = [], clockOff = null, stepAcc = 0, seq = 0;
 // network adaptation: qErr = server input queue minus its target (smoothed), jit = how late snapshots run,
 // interpMs = how far behind the server the other cars are drawn (grows with jitter, shrinks back slowly)
-const net = { qErr: 0, jit: 4, interpMs: 45, dil: 1 };
+const net = { qErr: 0, jit: 4, interpMs: 45, dil: 1, vt: 0 };
 const pending = [], pc = { valid: false, ex: 0, ez: 0, eh: 0 }, pcPrev = { x: 0, z: 0, h: 0, y: 0 };
 const savePrev = () => { pcPrev.x = pc.x; pcPrev.z = pc.z; pcPrev.h = pc.h; pcPrev.y = pc.y || 0; };
 function connect() {
@@ -3086,7 +3126,10 @@ function handleEvent(e) {
     }
     case 'bh': {
       const t = tracers.find(t => t.on && t.id === e.id); if (t) t.on = false;
-      if (e.s) sparks(e.x, e.y, e.z, 3, 6);
+      // a hit on a car: sparks on the car where this screen draws it (shooter and target agree)
+      const hc = e.c !== undefined && carById(e.c), hs = hc && hc.st;
+      if (hs && hs.x !== undefined) sparks(hs.x + e.dx, (hs.y || 0) + e.dy, hs.z + e.dz, 3, 6);
+      else if (e.s) sparks(e.x, e.y, e.z, 3, 6);
       break;
     }
     case 'rocket': sfx.rocket(e.x, e.z); if (mine(e.c)) addShake(e.x, e.z, 0.25, 10); break;
@@ -3672,7 +3715,7 @@ function netTick(dt) {
     stepAcc -= STEP;
     const inp = readInput();
     seq++;
-    wsSend(Object.assign({ t: 'in', sq: seq, rk: rocketCount, re: rearCount }, inp));
+    wsSend(Object.assign({ t: 'in', sq: seq, rk: rocketCount, re: rearCount, vt: Math.round(net.vt * 100) / 100 }, inp));
     pending.push({ sq: seq, inp });
     if (pending.length > 120) pending.shift();
     if (pc.valid) { savePrev(); S.carPhysics(MAP, pc, ctlOf(inp), STEP, null); predictBumps(); }
@@ -3715,6 +3758,7 @@ function pickSnaps(now) {
 function interp(now) {
   if (!curSnap) return;
   const [A, B, a] = pickSnaps(now);
+  if (!SOLO) net.vt = A.tk + (B.tk - A.tk) * a;   // the server tick the other cars are drawn at (lag compensation)
   for (const c of cars) {
     const b = B.c[c.id], p = A.c[c.id], row = c === myCar ? curSnap.c[c.id] : b;
     const jump = A === B || Math.hypot(b[F.x] - p[F.x], b[F.z] - p[F.z]) > 12;

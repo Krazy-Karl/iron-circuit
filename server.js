@@ -143,6 +143,7 @@ function onMessage(cl, txt) {
     const i = { sq: +m.sq || 0, th: !!m.th, br: !!m.br, dr: !!m.dr, ju: !!m.ju, tu: !!m.tu, fi: !!m.fi, st: Math.max(-1, Math.min(1, +m.st || 0)) };
     if (typeof m.ay === 'number' && isFinite(m.ay)) i.ay = m.ay;
     if (typeof m.ap === 'number' && isFinite(m.ap)) i.ap = m.ap;
+    if (typeof m.vt === 'number' && isFinite(m.vt)) i.vt = m.vt;   // tick the player sees the others at (lag compensation)
     cl.queue.push(i);
     // the client paces its inputs to keep this queue near its target, so this cap is only a safety net
     if (cl.queue.length > 30) { cl.dropped = (cl.dropped || 0) + cl.queue.length - 20; cl.queue.splice(0, cl.queue.length - 20); }

@@ -1434,7 +1434,7 @@ const STEP = 1 / 60, TICK_MS = 1000 / 60;
 let snaps = [], clockOff = null, stepAcc = 0, seq = 0;
 // network adaptation: qErr = server input queue minus its target (smoothed), jit = how late snapshots run,
 // interpMs = how far behind the server the other cars are drawn (grows with jitter, shrinks back slowly)
-const net = { qErr: 0, jit: 4, interpMs: 45, dil: 1 };
+const net = { qErr: 0, jit: 4, interpMs: 45, dil: 1, vt: 0 };
 const pending = [], pc = { valid: false, ex: 0, ez: 0, eh: 0 }, pcPrev = { x: 0, z: 0, h: 0, y: 0 };
 const savePrev = () => { pcPrev.x = pc.x; pcPrev.z = pc.z; pcPrev.h = pc.h; pcPrev.y = pc.y || 0; };
 function connect() {
@@ -1735,7 +1735,10 @@ function handleEvent(e) {
     }
     case 'bh': {
       const t = tracers.find(t => t.on && t.id === e.id); if (t) t.on = false;
-      if (e.s) sparks(e.x, e.y, e.z, 3, 6);
+      // a hit on a car: sparks on the car where this screen draws it (shooter and target agree)
+      const hc = e.c !== undefined && carById(e.c), hs = hc && hc.st;
+      if (hs && hs.x !== undefined) sparks(hs.x + e.dx, (hs.y || 0) + e.dy, hs.z + e.dz, 3, 6);
+      else if (e.s) sparks(e.x, e.y, e.z, 3, 6);
       break;
     }
     case 'rocket': sfx.rocket(e.x, e.z); if (mine(e.c)) addShake(e.x, e.z, 0.25, 10); break;
@@ -2321,7 +2324,7 @@ function netTick(dt) {
     stepAcc -= STEP;
     const inp = readInput();
     seq++;
-    wsSend(Object.assign({ t: 'in', sq: seq, rk: rocketCount, re: rearCount }, inp));
+    wsSend(Object.assign({ t: 'in', sq: seq, rk: rocketCount, re: rearCount, vt: Math.round(net.vt * 100) / 100 }, inp));
     pending.push({ sq: seq, inp });
     if (pending.length > 120) pending.shift();
     if (pc.valid) { savePrev(); S.carPhysics(MAP, pc, ctlOf(inp), STEP, null); predictBumps(); }
@@ -2364,6 +2367,7 @@ function pickSnaps(now) {
 function interp(now) {
   if (!curSnap) return;
   const [A, B, a] = pickSnaps(now);
+  if (!SOLO) net.vt = A.tk + (B.tk - A.tk) * a;   // the server tick the other cars are drawn at (lag compensation)
   for (const c of cars) {
     const b = B.c[c.id], p = A.c[c.id], row = c === myCar ? curSnap.c[c.id] : b;
     const jump = A === B || Math.hypot(b[F.x] - p[F.x], b[F.z] - p[F.z]) > 12;
