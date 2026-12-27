@@ -2220,7 +2220,8 @@ const settings = {
   sens: parseFloat(store.get('ironcircuit.sens')) || 1,
   follow: parseFloat(store.get('ironcircuit.follow')) || 2.2,
   quality: store.get('ironcircuit.quality') || 'auto',
-  style: store.get('ironcircuit.style') === 'ink' ? 'ink' : 'classic'
+  style: store.get('ironcircuit.style') === 'ink' ? 'ink' : 'classic',
+  mblur: store.get('ironcircuit.mblur') === null || store.get('ironcircuit.mblur') === undefined ? store.get('ironcircuit.quality') !== 'low' : store.get('ironcircuit.mblur') === '1'
 };
 if (!['auto', 'low', 'med', 'high', 'ultra'].includes(settings.quality)) settings.quality = 'auto';
 // graphics presets; materials and antialiasing are chosen when the page loads
@@ -3184,6 +3185,8 @@ function buildCar(def) {
   mats.push({ m: tire, c: 0xffffff, e: 0 });
   const SC = { scout: [0.93, 0.9, 0.95], heavy: [1.08, 1.05, 1.07], interceptor: [0.95, 0.86, 1.08], drifter: [1.0, 0.88, 0.97], ram: [1.04, 1.0, 1.03] }[def.car];
   if (SC) g.scale.set(SC[0], SC[1], SC[2]);
+  // opaque car parts write 0 to the alpha channel (colour unchanged): the motion blur keeps cars sharp
+  g.traverse(o => { if (o.isMesh && !o.material.transparent) o.material.opacity = 0; });
   scene.add(g);
   return { g, body, tur, gun, wheels, mats, bubble, spin, glow };
 }
@@ -4172,6 +4175,79 @@ const WET_BODY = [
   '  gl_FragColor.rgb = gl_FragColor.rgb * (1.0 - 0.5 * wet) + refl * 1.3 * clamp(mix(0.4, 1.0, fres) * wet, 0.0, 1.0);',
   '}', ''].join('\n');
 const POST_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+/* ================= Motion blur ================= */
+// Camera motion blur from the depth buffer: each pixel is put back where it was in the previous frame,
+// and the image is smeared along that path. Cars are masked out (they write alpha 0) and stay sharp,
+// while the track and scenery streak past. Only at speed, scaled to the frame time (a fixed "shutter").
+const MB_FS = [
+  'uniform sampler2D tCol, tDep, tMask; uniform mat4 uInvVP, uPrevVP; uniform vec2 uRes; uniform float uAmt, uMax, uTime, uNear, uFar; varying vec2 vUv;',
+  'float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+  'float lin(float d){ return uNear * uFar / (uFar - d * (uFar - uNear)); }',
+  'void main(){',
+  '  vec4 c0 = texture2D(tCol, vUv);',
+  // cars (alpha 0 in the scene image) move with us or on their own: they stay sharp
+  '  if (texture2D(tMask, vUv).a < 0.5) { gl_FragColor = c0; return; }',
+  '  float d = texture2D(tDep, vUv).x;',
+  '  vec4 wp = uInvVP * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); wp /= wp.w;',
+  '  vec4 pp = uPrevVP * wp;',
+  '  if (pp.w <= 0.0) { gl_FragColor = c0; return; }',
+  '  vec2 v = (vUv - (pp.xy / pp.w * 0.5 + 0.5)) * uAmt;',
+  '  float L = length(v * uRes);',
+  '  if (L > uMax) v *= uMax / L;',
+  '  if (L < 1.0) { gl_FragColor = c0; return; }',
+  '  float zc = lin(d), j = h(vUv * uRes + fract(uTime) * 61.7);',
+  '  vec3 acc = c0.rgb; float ws = 1.0;',
+  '  for (int i = 0; i < 10; i++) {',
+  '    vec2 uv = vUv + v * ((float(i) + j) / 10.0 - 0.5);',
+  // nearer things (your car in front of the road) are not smeared over what is behind them
+  '    float w = lin(texture2D(tDep, uv).x) < zc * 0.8 - 0.3 || texture2D(tMask, uv).a < 0.5 ? 0.0 : 1.0;',
+  '    acc += texture2D(tCol, uv).rgb * w; ws += w;',
+  '  }',
+  '  gl_FragColor = vec4(acc / ws, 1.0);',
+  '}'].join('\n');
+const mblur = (() => {
+  const uni = { tCol: { value: null }, tDep: { value: null }, tMask: { value: null }, uInvVP: { value: new THREE.Matrix4() }, uPrevVP: { value: new THREE.Matrix4() },
+    uRes: { value: new THREE.Vector2(2, 2) }, uAmt: { value: 0 }, uMax: { value: 40 }, uTime: { value: 0 }, uNear: { value: camera.near }, uFar: { value: camera.far } };
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: uni, vertexShader: POST_VS, fragmentShader: MB_FS, depthTest: false, depthWrite: false }));
+  quad.frustumCulled = false;
+  const postScene = new THREE.Scene(); postScene.add(quad);
+  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const vp = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), cam = new THREE.Vector3(), prevCam = new THREE.Vector3();
+  let has = false, rt = null;
+  const size = new THREE.Vector2();
+  const st = { amt: 0 };
+  // called once per frame before drawing: how much blur this frame (0 = none, draw as usual)
+  st.begin = (speed, turbo, dt) => {
+    camera.updateMatrixWorld(); camera.getWorldPosition(cam);
+    vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    // a respawn or a camera cut: no blur across it
+    const cut = !has || cam.distanceTo(prevCam) > 8;
+    const s = clamp((speed - 10) / 32, 0, 1);
+    st.amt = !settings.mblur || reduceMotion || cut ? 0 : s * s * (turbo ? 0.9 : 0.6) * Math.min(2, (1 / 60) / Math.max(dt, 1 / 240));
+    uni.uPrevVP.value.copy(prevVP); uni.uInvVP.value.copy(vp).invert();
+    prevVP.copy(vp); prevCam.copy(cam); has = true;
+    return st.amt > 0.02;
+  };
+  st.reset = () => { has = false; };
+  // the blur pass: colour + depth of the frame in, blurred frame out
+  st.pass = (colTex, depTex, maskTex, target, w, hgt) => {
+    uni.tCol.value = colTex; uni.tDep.value = depTex; uni.tMask.value = maskTex; uni.uRes.value.set(w, hgt); uni.uAmt.value = st.amt;
+    uni.uMax.value = Math.max(10, hgt * 0.035); uni.uTime.value = time; uni.uNear.value = camera.near; uni.uFar.value = camera.far;
+    renderer.setRenderTarget(target); renderer.render(postScene, postCam);
+  };
+  // classic style: draw the scene into a target (colour + depth), then the blur pass to the screen
+  st.render = () => {
+    renderer.getDrawingBufferSize(size);
+    const w = Math.max(2, size.x), hgt = Math.max(2, size.y);
+    if (!rt) { rt = new THREE.WebGLRenderTarget(w, hgt, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); rt.depthTexture = new THREE.DepthTexture(w, hgt); rt.depthTexture.type = THREE.UnsignedIntType; }
+    else if (rt.width !== w || rt.height !== hgt) rt.setSize(w, hgt);
+    renderer.info.autoReset = false; renderer.info.reset();
+    renderer.setRenderTarget(rt); renderer.render(scene, camera);
+    st.pass(rt.texture, rt.depthTexture, rt.texture, null, w, hgt);
+    renderer.info.autoReset = true;
+  };
+  return st;
+})();
 const hq = (() => {
   const st = { on: false, wetMats: [] };
   if (!Q.hq) { st.render = () => {}; return st; }
@@ -4181,6 +4257,8 @@ const hq = (() => {
   const sceneRT = gl2 && THREE.WebGLMultisampleRenderTarget
     ? new THREE.WebGLMultisampleRenderTarget(2, 2, { type: FT }) : new THREE.WebGLRenderTarget(2, 2, { type: FT });
   if (sceneRT.isWebGLMultisampleRenderTarget) sceneRT.samples = 4;
+  sceneRT.depthTexture = new THREE.DepthTexture(2, 2); sceneRT.depthTexture.type = THREE.UnsignedIntType;
+  const gradedRT = new THREE.WebGLRenderTarget(2, 2, rtOpts);   // the graded frame, when motion blur follows
   const reflRT = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: FT });
   const levels = [0, 1, 2, 3].map(() => new THREE.WebGLRenderTarget(2, 2, rtOpts));   // 1/2, 1/4, 1/8, 1/16
   const blank = new THREE.DataTexture(new Uint8Array(4), 1, 1); blank.needsUpdate = true;
@@ -4254,11 +4332,11 @@ const hq = (() => {
     '}'].join('\n'));
   const size = new THREE.Vector2(), hiddenSprites = [];
   function pass(mat, target) { quad.material = mat; renderer.setRenderTarget(target); renderer.render(postScene, postCam); }
-  st.render = () => {
+  st.render = blur => {
     renderer.getDrawingBufferSize(size);
     const w = Math.max(2, size.x), hgt = Math.max(2, size.y);
     if (compU.uRes.value.x !== w || compU.uRes.value.y !== hgt) {
-      compU.uRes.value.set(w, hgt); sceneRT.setSize(w, hgt); reflRT.setSize(Math.max(2, w >> 1), Math.max(2, hgt >> 1));
+      compU.uRes.value.set(w, hgt); sceneRT.setSize(w, hgt); gradedRT.setSize(w, hgt); reflRT.setSize(Math.max(2, w >> 1), Math.max(2, hgt >> 1));
       levels.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, hgt >> (i + 1))));
     }
     compU.uTime.value = time; W.uWetTime.value = time;
@@ -4287,7 +4365,8 @@ const hq = (() => {
     for (let i = 1; i < levels.length; i++) {
       downMat.uniforms.tSrc.value = levels[i - 1].texture; downMat.uniforms.uTexel.value.set(1 / levels[i - 1].width, 1 / levels[i - 1].height); pass(downMat, levels[i]);
     }
-    pass(compMat, null);
+    if (blur) { pass(compMat, gradedRT); mblur.pass(gradedRT.texture, sceneRT.depthTexture, sceneRT.texture, null, w, hgt); }
+    else pass(compMat, null);
     renderer.info.autoReset = true;
   };
   st.on = true;
@@ -4307,12 +4386,16 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<button type="button" data-q="auto">Auto</button><button type="button" data-q="low">Basse</button><button type="button" data-q="med">Moyenne</button><button type="button" data-q="high">Haute</button><button type="button" data-q="ultra">Ultra</button></div>' +
     '<span class="note" style="grid-column:1/-1" data-qnote></span></div>' +
     '<div class="set"><span class="lbl">STYLE GRAPHIQUE</span><span></span><div class="seg" data-style>' +
-    '<button type="button" data-s="classic">Classique</button><button type="button" data-s="ink">Encre</button></div></div>';
+    '<button type="button" data-s="classic">Classique</button><button type="button" data-s="ink">Encre</button></div></div>' +
+    '<div class="set"><span class="lbl">FLOU DE MOUVEMENT</span><span></span><div class="seg" data-mblur>' +
+    '<button type="button" data-m="0">Non</button><button type="button" data-m="1">Oui</button></div>' +
+    '<span class="note" style="grid-column:1/-1">Le décor file à grande vitesse, ta voiture reste nette. Pas en style Encre.</span></div>';
   settingInputs.push({ sens: $('sens' + n), sensOut: $('sensOut' + n), follow: $('follow' + n), followOut: $('followOut' + n) });
 });
 function renderSettings() {
   document.querySelectorAll('[data-quality] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === settings.quality)));
   document.querySelectorAll('[data-style] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === settings.style)));
+  document.querySelectorAll('[data-mblur] button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === '1') === settings.mblur)));
   document.querySelectorAll('[data-qnote]').forEach(n => { n.textContent = settings.quality !== QUALITY_LOADED ? 'Recharge la page pour appliquer complètement ce réglage.' : settings.quality === 'auto' ? 'Auto ajuste la résolution pour garder 60 images/s.' : settings.quality === 'ultra' ? 'Prototype : piste mouillée avec reflets, halos lumineux. Demande une bonne carte graphique.' : 'Baisse la qualité si le jeu saccade.'; });
   for (const s of settingInputs) {
     s.sens.value = settings.sens; s.sensOut.textContent = '×' + settings.sens.toFixed(2);
@@ -4330,6 +4413,9 @@ document.querySelectorAll('[data-quality] button').forEach(b => b.addEventListen
 }));
 document.querySelectorAll('[data-style] button').forEach(b => b.addEventListener('click', () => {
   settings.style = b.dataset.s; store.set('ironcircuit.style', settings.style); ink.apply(settings.style === 'ink'); renderSettings();
+}));
+document.querySelectorAll('[data-mblur] button').forEach(b => b.addEventListener('click', () => {
+  settings.mblur = b.dataset.m === '1'; store.set('ironcircuit.mblur', b.dataset.m); renderSettings();
 }));
 renderSettings();
 
@@ -5265,8 +5351,13 @@ function frame(now) {
   const p = mode === 'race' && myCar && myCar.st;
   const speedFx = p && p.alive ? clamp((Math.abs(p.vF) - 16) / 24, 0, 1) * (p.turbo ? 1 : 0.75) : 0;
   if (ink.on) { if (hq.W) hq.W.uWet.value = 0; ink.render(speedFx); }   // (ink style: the floors stay dry)
-  else if (hq.on) { hq.render(); ink.lines(speedFx); }
-  else { renderer.render(scene, camera); ink.lines(speedFx); }
+  else {
+    const blur = mblur.begin(p && p.alive ? Math.abs(p.vF) : 0, !!(p && p.turbo), dt);
+    if (hq.on) hq.render(blur);
+    else if (blur) mblur.render();
+    else renderer.render(scene, camera);
+    ink.lines(speedFx);
+  }
   gpuEnd(gq);
   perfFrame(rawMs, tB - tA, tC - tB, performance.now() - tC);
 }

@@ -270,6 +270,11 @@ destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas av
   (dans l'arène, dans le sens où roulait la voiture quand elles apparaissent).
 - Des **lignes de vitesse** partent du centre de l'écran, et de fines traînées d'air passent
   autour de la voiture. Ces effets sont coupés si le système demande de réduire les animations.
+- **Flou de mouvement** (réglage « Flou de mouvement », activé par défaut sauf en qualité Basse) :
+  à grande vitesse le décor et la piste filent, les voitures restent nettes pour pouvoir viser.
+  Le flou vient de la profondeur de l'image et du mouvement de la caméra d'une image à l'autre,
+  il est d'autant plus fort que la voiture va vite (et au turbo). Pas en style Encre, coupé si le
+  système demande de réduire les animations.
 - **Moteur** : boîte à 5 rapports (5e vers 130 km/h, vitesse de pointe ~150 km/h, ~210 au turbo). Le régime monte dans chaque rapport et retombe au passage
   du suivant (coupure, claquement, petite détonation à l'échappement). Le rapport engagé
   s'affiche à côté de la vitesse (R en marche arrière).
