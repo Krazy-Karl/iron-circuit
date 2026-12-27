@@ -196,7 +196,9 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 | **Mastodonte** | 97 % | 90 % | 130 | 90 % | 105 % | 140 % | Le tank de l'arène |
 
 Chaque voiture a son propre look, purement visuel : la simulation, les collisions et la
-hauteur des armes sont les mêmes qu'avant.
+hauteur des armes sont les mêmes qu'avant. Les caisses sont plus hautes et un peu plus
+étroites, avec des roues plus grosses ; la tourelle, elle, ne bouge pas (les tirs partent
+toujours du même point).
 
 | Véhicule | Look |
 |---|---|
@@ -204,8 +206,15 @@ hauteur des armes sont les mêmes qu'avant.
 | **Furet** | Buggy du désert : arceaux apparents, pilote casqué, pare-buffle à radiateur, moteur à l'air, grand aileron |
 | **Faucon** | Coin bas et anguleux : phares en lame, lunette arrière à lamelles, becquet en escalier, prises d'air latérales |
 | **Anguille** | Supercar tout-terrain : gros pneus à crampons, ailes boulonnées, lèvre et bas de caisse hérissés de pointes |
-| **Bélier** | Bouteur : lame à bandes jaunes et dents sur vérins, portes renforcées en X, cheminées d'échappement |
+| **Bélier** | Chenillé de guerre : chenilles qui défilent, longue caisse basse, grand aileron arrière, vitres en X, lame de bouteur courbe sur bras et vérins |
 | **Mastodonte** | Blindé à facettes : épaules biseautées, nez en V, phares en fente, ailes anguleuses, ailerons, antenne |
+
+Les armes aussi ont leur détail : tourelle blindée à huit pans avec lance-fumigènes ;
+mitrailleuse à manchons de refroidissement, cache-flammes, caisse et bande de munitions et
+bouclier ; fusil à pompe à canons superposés et pompe ; laser à ailettes et bobines ;
+lance-flammes à réservoirs rayés, durite et garde ; lance-grenades à barillet de six ;
+canon de char à évacuateur de fumée et frein de bouche ; Gatling avec tambour de munitions.
+Les roquettes montrent leur ogive rouge (et l'œil du guidage sur la version guidée).
 
 **Collisions** : les dégâts viennent de l'énergie du choc, ½·μ·v² (v : vitesse à laquelle
 les deux voitures se rapprochent, μ = m₁m₂/(m₁+m₂) : la masse réduite). La voiture la plus
