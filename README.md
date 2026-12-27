@@ -331,6 +331,25 @@ Bluetooth) : branche-la et appuie sur un bouton, rien à installer.
 | `Start` | Pause |
 | Menus | Croix ou stick gauche pour se déplacer, `A` pour valider, `B` pour revenir |
 
+**Téléphone et tablette** (écran tactile, à tenir en paysage) : des commandes s'affichent à
+l'écran pendant la course. Sur un PC portable tactile, choisis « Tactile » dans les réglages.
+
+| Tactile | Action |
+|---|---|
+| Joystick (moitié gauche, il se place sous ton pouce) | Diriger · vers le haut : gaz · vers le bas : frein, marche arrière |
+| Glisser sur la moitié droite | Viser (la vue revient vers l'avant quand tu lâches) |
+| `TIR` | Arme principale ; garde le doigt dessus et glisse pour viser en tirant |
+| `ROQ.` | Arme secondaire (maintenir pour verrouiller une roquette guidée) |
+| `TURBO` · `DÉRAP.` | Turbo · dérapage (saut en mode Balle) |
+| `OBJET` | Objet (`E`) |
+| Double tap à droite | Recentrer la vue |
+| Bouton pause (en haut) | Menu et réglages ; « Plein écran » s'y trouve si l'appareil le permet |
+
+**Réglage « Contrôles »** (dans le menu) : *Auto* suit ce que tu touches en dernier (écran,
+clavier et souris, ou manette) ; *Clavier + souris*, *Manette* et *Tactile* forcent un type
+(les touches affichées dans le jeu suivent ce choix). Sur petit écran, le menu et le HUD se
+compactent ; en portrait, le jeu demande de tourner l'appareil.
+
 ---
 
 ## En cas de problème

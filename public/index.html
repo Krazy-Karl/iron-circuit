@@ -218,6 +218,55 @@ body.ballmode .hud-bl .gauge:first-child,body.ballmode #slotRear{display:none}
 #scoreBox span{font-size:18px;letter-spacing:.08em;color:#ece6d6}
 body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}body.ink #scoreBox span{color:#0a0a0b}
 @media (prefers-reduced-motion:reduce){ #countdown span,#feed div{animation:none} }
+/* ---------- Touch controls (phones, tablets) ---------- */
+#touchUi{position:fixed;inset:0;z-index:7;touch-action:none;-webkit-touch-callout:none;pointer-events:none}
+#touchUi>*{pointer-events:auto;touch-action:none}
+#tStickZone{position:absolute;left:0;bottom:0;width:42%;height:78%}
+#tLookZone{position:absolute;right:0;bottom:0;width:58%;height:78%}
+#tStick{position:absolute;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:2px solid rgba(236,230,214,.35);background:rgba(8,9,12,.25);pointer-events:none;left:calc(110px + env(safe-area-inset-left,0px));bottom:auto;top:calc(100% - 110px - env(safe-area-inset-bottom,0px))}
+#tStick.on{border-color:rgba(255,178,46,.7)}
+#tKnob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:rgba(236,230,214,.55);box-shadow:0 2px 6px rgba(0,0,0,.5)}
+#tStick.on #tKnob{background:var(--sodium)}
+#tStick span{position:absolute;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;letter-spacing:.12em;color:rgba(236,230,214,.6);white-space:nowrap}
+#tStick .up{top:-20px}#tStick .dn{bottom:-20px}
+.tb{position:absolute;border-radius:50%;border:2px solid rgba(236,230,214,.45);background:rgba(8,9,12,.45);color:var(--bone);font:700 13px/1.05 var(--f-ui);letter-spacing:.06em;display:grid;place-items:center;text-align:center;padding:0;-webkit-tap-highlight-color:transparent}
+.tb.on{background:rgba(255,178,46,.85);color:#15110a;border-color:var(--sodium)}
+.tb b{display:block;font-size:17px}
+.tb.empty{opacity:.45}
+#tFire{width:96px;height:96px;right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));font-size:16px;border-color:rgba(224,64,47,.8)}
+#tRocket{width:68px;height:68px;right:calc(136px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px))}
+#tTurbo{width:68px;height:68px;right:calc(30px + env(safe-area-inset-right,0px));bottom:calc(136px + env(safe-area-inset-bottom,0px));border-color:rgba(74,168,255,.8)}
+#tDrift{width:62px;height:62px;right:calc(124px + env(safe-area-inset-right,0px));bottom:calc(104px + env(safe-area-inset-bottom,0px))}
+#tItem{width:58px;height:58px;right:calc(218px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+#tPause{width:44px;height:44px;border-radius:8px;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font-size:18px;letter-spacing:0}
+#tPause::before,#tPause::after{content:"";position:absolute;top:12px;width:5px;height:18px;background:var(--bone)}#tPause::before{left:13px}#tPause::after{left:24px}
+body.touch #feed{top:calc(60px + env(safe-area-inset-top,0px))}
+body.touch #grabHint,body.touch .slots{display:none!important}
+body.touch .hud-bl{left:50%;transform:translateX(-50%);width:min(300px,30vw);gap:6px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+body.touch .gauge{grid-template-columns:52px minmax(0,1fr) 34px!important;gap:6px}
+body.touch .gauge .lbl{font-size:10px}body.touch .gauge b{font-size:14px}body.touch .bar{height:9px}
+body.touch .hud-br{bottom:auto;top:calc(10px + env(safe-area-inset-top,0px));right:calc(max(16px,env(safe-area-inset-right,0px)) + 116px)}
+body.touch .speed{font-size:36px}
+body.touch #standings{display:none}
+body.touch #minimap{width:104px;height:104px}
+body.touch .pos{font-size:42px}body.touch .kv{font-size:15px}
+body.touch #crossTxt{top:64px}
+body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:none}
+#rotateHint{position:fixed;inset:0;z-index:30;background:var(--night);display:grid;place-items:center;text-align:center;padding:24px;font-size:22px;font-weight:700;letter-spacing:.08em;color:var(--sodium)}
+#rotateHint small{display:block;margin-top:10px;font-size:15px;color:var(--dim);letter-spacing:.04em;font-weight:500}
+/* small screens (phones in landscape): tighter menus and HUD */
+@media (max-height:520px){
+  .panel{gap:12px;padding:24px clamp(14px,4vw,28px) 20px}
+  h1{font-size:clamp(40px,9vh,64px)}h2{font-size:clamp(36px,9vh,56px)}
+  .lede{font-size:16px}
+  .btn{font-size:20px;padding:10px 22px}
+  .seg button{padding:8px 11px;font-size:15px}
+  .pos{font-size:44px}.speed{font-size:44px}
+  #minimap{width:120px;height:120px}
+  #standings{font-size:13px}#standings li{padding:1px 6px}
+  .garage .panel{padding:16px 18px}
+}
+@media (pointer:coarse){ .seg button,.btn,.swatches button{touch-action:manipulation} .seg button{min-height:40px} }
 </style>
 </head>
 <body>
@@ -268,6 +317,18 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
 <div id="gunMark" hidden></div>
 <div id="lockMark" hidden><span></span></div>
 <div id="perf" class="hud" hidden></div>
+<div id="touchUi" hidden>
+  <div id="tStickZone"></div>
+  <div id="tLookZone"></div>
+  <div id="tStick"><span class="up">GAZ</span><div id="tKnob"></div><span class="dn">FREIN</span></div>
+  <button type="button" class="tb" id="tFire" aria-label="Tir">TIR</button>
+  <button type="button" class="tb" id="tRocket" aria-label="Arme secondaire">ROQ.<b id="tRocketN">0</b></button>
+  <button type="button" class="tb" id="tTurbo" aria-label="Turbo">TURBO</button>
+  <button type="button" class="tb" id="tDrift" aria-label="Dérapage">DÉRAP.</button>
+  <button type="button" class="tb" id="tItem" aria-label="Objet">OBJET<b id="tItemN">0</b></button>
+  <button type="button" class="tb" id="tPause" aria-label="Pause"></button>
+</div>
+<div id="rotateHint" hidden><div>TOURNE TON APPAREIL EN PAYSAGE<small>Le jeu se joue à l’horizontale.</small></div></div>
 <div id="countdown" hidden></div>
 
 <div id="join" class="overlay">
@@ -335,6 +396,7 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
       <div><dt><kbd>C</kbd><kbd>M</kbd></dt><dd>Recentrer la vue · couper le son</dd></div>
       <div><dt><kbd>B</kbd></dt><dd>Mode Balle : caméra balle ou voiture</dd></div>
       <div><dt><kbd>Manette</kbd></dt><dd>RT/LT accélérer/freiner · stick droit viser · RB mitrailleuse · LB roquette · A dérapage (saut) · X turbo · B arme arrière · Y recentrer · Start pause</dd></div>
+      <div class="tline"><dt><kbd>Tactile</kbd></dt><dd>Joystick à gauche : conduire (haut gaz, bas frein) · glisser à droite ou sur TIR : viser · double tap à droite : recentrer · boutons roquette, turbo, dérapage, objet</dd></div>
       <div><dt><kbd>Échap</kbd><kbd>F3</kbd></dt><dd>Menu et réglages · mesures de performance</dd></div>
     </dl>
     <div class="pads" aria-label="Plaques au sol">
@@ -438,6 +500,7 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
     <div class="row">
       <button type="button" class="btn" id="resumeBtn">Reprendre</button>
       <button type="button" class="btn ghost" id="quitBtn">Abandonner</button>
+      <button type="button" class="btn ghost" id="fsBtn" hidden>Plein écran</button>
     </div>
     <div class="row" id="hostRow" hidden>
       <button type="button" class="btn" id="hostPauseBtn">Mettre la partie en pause pour tous</button>
@@ -523,7 +586,8 @@ const settings = {
   follow: parseFloat(store.get('ironcircuit.follow')) || 2.2,
   quality: store.get('ironcircuit.quality') || 'auto',
   style: store.get('ironcircuit.style') === 'ink' ? 'ink' : 'classic',
-  mblur: store.get('ironcircuit.mblur') === null || store.get('ironcircuit.mblur') === undefined ? store.get('ironcircuit.quality') !== 'low' : store.get('ironcircuit.mblur') === '1'
+  mblur: store.get('ironcircuit.mblur') === null || store.get('ironcircuit.mblur') === undefined ? store.get('ironcircuit.quality') !== 'low' && !matchMedia('(pointer: coarse)').matches : store.get('ironcircuit.mblur') === '1',
+  ctrl: ['auto', 'kbm', 'pad', 'touch'].includes(store.get('ironcircuit.ctrl')) ? store.get('ironcircuit.ctrl') : 'auto'
 };
 if (!['auto', 'low', 'med', 'high', 'ultra'].includes(settings.quality)) settings.quality = 'auto';
 // graphics presets; materials and antialiasing are chosen when the page loads
@@ -2075,7 +2139,7 @@ addEventListener('keydown', e => {
   if ((e.key === 'Escape' && !document.pointerLockElement) || e.code === 'KeyP') { if ((driving() || isHostRacing()) && $('pause').hidden) openPause(); }
 });
 addEventListener('keyup', e => keys.delete(e.code));
-addEventListener('blur', () => { keys.clear(); mouseDown = false; });
+addEventListener('blur', () => { keys.clear(); mouseDown = false; if (typeof resetTouch === 'function') resetTouch(); });
 addEventListener('mousemove', e => {
   if (!driving() || lookYaw === null) return;
   if (!$('pause').hidden) return;
@@ -2132,18 +2196,139 @@ function readInput() {
   if (!$('pause').hidden) return { th: 0, br: 0, st: 0, dr: 0, ju: 0, tu: 0, fi: 0, ay: r3(aimYaw), ap: r3(aimPitch) };
   const kst = (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0);
   return {
-    th: k('KeyW') || k('ArrowUp') || gp.th ? 1 : 0,
-    br: k('KeyS') || k('ArrowDown') || gp.br ? 1 : 0,
-    st: kst || r3(gp.st),
-    dr: (k('Space') || gp.a) && MODE !== 'ball' ? 1 : 0,
-    ju: (k('Space') || gp.a) && MODE === 'ball' ? 1 : 0,
-    tu: k('ShiftLeft') || k('ShiftRight') || gp.tu ? 1 : 0,
-    fi: mouseDown || gp.fi ? 1 : 0,
+    th: k('KeyW') || k('ArrowUp') || gp.th || tc.th ? 1 : 0,
+    br: k('KeyS') || k('ArrowDown') || gp.br || tc.br ? 1 : 0,
+    st: kst || r3(gp.st) || r3(tc.st),
+    dr: (k('Space') || gp.a || tc.dr) && MODE !== 'ball' ? 1 : 0,
+    ju: (k('Space') || gp.a || tc.dr) && MODE === 'ball' ? 1 : 0,
+    tu: k('ShiftLeft') || k('ShiftRight') || gp.tu || tc.tu ? 1 : 0,
+    fi: mouseDown || gp.fi || tc.fi ? 1 : 0,
     ay: r3(aimYaw), ap: r3(aimPitch), lk: lockFire
   };
 }
 document.addEventListener('pointerlockchange', () => {
   if (!document.pointerLockElement && driving() && $('pause').hidden) openPause();
+});
+/* ---------- Touch controls ---------- */
+// Left thumb: a floating joystick (sideways steers, up is throttle, down brakes). Right thumb: drag on the
+// right half (or on the TIR button while firing) to aim; buttons for the rest. Pointer events, multi-touch.
+const tc = { st: 0, th: 0, br: 0, dr: 0, tu: 0, fi: 0, idle: 9, lastTap: 0, used: false };
+const coarse = matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && !matchMedia('(pointer: fine)').matches);
+let lastKind = coarse ? 'touch' : 'kbm';   // what the player last used (for the "Auto" setting)
+const ctrlKind = () => settings.ctrl === 'auto' ? lastKind : settings.ctrl;
+function rocketPress() {
+  if (myCar && myCar.loadout.rocket === 'homing') { lockHold = true; lockT = 0; lockId = -1; }
+  else { lockFire = -1; rocketCount++; }
+}
+function rocketRelease() {
+  if (!lockHold) return;
+  lockHold = false; lockFire = lockT >= S.ROCKETS.homing.lock && lockId >= 0 ? lockId : -1;
+  rocketCount++; lockId = -1; lockT = 0;
+}
+function resetTouch() {
+  Object.assign(tc, { st: 0, th: 0, br: 0, dr: 0, tu: 0, fi: 0 });
+  touchPtr.clear(); $('tStick').classList.remove('on'); $('tKnob').style.transform = '';
+  document.querySelectorAll('#touchUi .tb').forEach(b => b.classList.remove('on'));
+}
+const touchPtr = new Map();   // pointerId -> { kind, x0, y0, x, y }
+const STICK_R = 56;
+function touchAim(dx, dy) {
+  if (lookYaw === null) return;
+  const sens = 0.0055 * settings.sens;
+  lookOff = clamp(lookOff - dx * sens, -lookArc(), lookArc());
+  lookPitch = clamp(lookPitch + dy * sens * 0.7, -0.3, 0.45);
+  tc.idle = 0;
+}
+function stickAt(t) {
+  const dx = t.x - t.x0, dy = t.y - t.y0, L = Math.hypot(dx, dy), k = L > STICK_R ? STICK_R / L : 1;
+  const kx = dx * k, ky = dy * k;
+  $('tKnob').style.transform = 'translate(' + kx.toFixed(0) + 'px,' + ky.toFixed(0) + 'px)';
+  const nx = kx / STICK_R, ny = ky / STICK_R, ax = Math.abs(nx);
+  tc.st = ax < 0.12 ? 0 : -Math.sign(nx) * Math.pow((ax - 0.12) / 0.88, 1.3);
+  tc.th = ny < -0.28 ? 1 : 0; tc.br = ny > 0.42 ? 1 : 0;
+}
+// (empty values: back to its resting place, set in the CSS)
+function placeStick(x, y) { const el = $('tStick'); el.style.left = x === '' ? '' : x + 'px'; el.style.top = y === '' ? '' : y + 'px'; }
+function touchDown(e, kind, el) {
+  if (e.pointerType === 'mouse' && settings.ctrl !== 'touch') return;
+  e.preventDefault(); sfx.init(); tc.used = true;
+  if (e.pointerType !== 'mouse') lastKind = 'touch';
+  try { el.setPointerCapture(e.pointerId); } catch (er) {}
+  const t = { kind, el, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY };
+  touchPtr.set(e.pointerId, t);
+  if (kind !== 'stick' && kind !== 'look') el.classList.add('on');
+  if (kind === 'stick') { placeStick(e.clientX, e.clientY); $('tStick').classList.add('on'); stickAt(t); }
+  else if (kind === 'look') {
+    // double tap on the right side: look straight ahead again
+    if (time - tc.lastTap < 0.3) { lookOff = 0; lookPitch = 0.14; }
+    tc.lastTap = time;
+  }
+  else if (kind === 'fire') { tc.fi = 1; perf.clicks++; }
+  else if (kind === 'rocket') rocketPress();
+  else if (kind === 'turbo') tc.tu = 1;
+  else if (kind === 'drift') tc.dr = 1;
+  else if (kind === 'item') rearCount++;
+  else if (kind === 'pause') { if (driving() && $('pause').hidden) openPause(); }
+}
+function touchMove(e) {
+  const t = touchPtr.get(e.pointerId); if (!t) return;
+  e.preventDefault();
+  const dx = e.clientX - t.x, dy = e.clientY - t.y; t.x = e.clientX; t.y = e.clientY;
+  if (t.kind === 'stick') stickAt(t);
+  else if (t.kind === 'look' || t.kind === 'fire') touchAim(dx, dy);
+}
+function touchUp(e) {
+  const t = touchPtr.get(e.pointerId); if (!t) return;
+  touchPtr.delete(e.pointerId); t.el.classList.remove('on');
+  if (t.kind === 'stick') { tc.st = tc.th = tc.br = 0; $('tStick').classList.remove('on'); $('tKnob').style.transform = ''; placeStick('', ''); }
+  else if (t.kind === 'fire') tc.fi = 0;
+  else if (t.kind === 'rocket') rocketRelease();
+  else if (t.kind === 'turbo') tc.tu = 0;
+  else if (t.kind === 'drift') tc.dr = 0;
+}
+for (const [id, kind] of [['tStickZone', 'stick'], ['tLookZone', 'look'], ['tFire', 'fire'], ['tRocket', 'rocket'], ['tTurbo', 'turbo'], ['tDrift', 'drift'], ['tItem', 'item'], ['tPause', 'pause']]) {
+  const el = $(id);
+  el.addEventListener('pointerdown', e => touchDown(e, kind, el));
+  el.addEventListener('pointermove', touchMove);
+  el.addEventListener('pointerup', touchUp);
+  el.addEventListener('pointercancel', touchUp);
+  el.addEventListener('contextmenu', e => e.preventDefault());
+}
+// "Auto": a key, a real mouse or a gamepad hides the touch controls again
+addEventListener('keydown', () => { if (lastKind !== 'kbm') { lastKind = 'kbm'; resetTouch(); } }, true);
+addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && lastKind !== 'kbm' && !touchPtr.size && (Math.abs(e.movementX) + Math.abs(e.movementY)) > 2) lastKind = 'kbm'; }, true);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') lastKind = 'touch'; }, true);
+function touchFrame(dt) {
+  const kind = ctrlKind(), touch = kind === 'touch';
+  document.body.classList.toggle('touch', touch);
+  const show = touch && driving() && $('pause').hidden && !$('hudRoot').hidden;
+  const ui = $('touchUi');
+  if (ui.hidden === show) { ui.hidden = !show; if (!show) resetTouch(); }
+  $('rotateHint').hidden = !(show && innerHeight > innerWidth * 1.05);
+  if (!show) return;
+  $('tDrift').firstChild.textContent = MODE === 'ball' ? 'SAUT' : 'DÉRAP.';
+  const p = myCar && myCar.st;
+  if (p) {
+    $('tRocketN').textContent = MODE === 'ball' ? '∞' : p.rockets;
+    $('tRocket').classList.toggle('empty', MODE !== 'ball' && !(p.rockets > 0));
+    $('tItemN').textContent = p.rearN || 0;
+    $('tItem').classList.toggle('empty', !(p.rearN > 0));
+    $('tItem').hidden = MODE === 'ball';
+  }
+  // the view drifts back to the front when the right thumb lets go
+  tc.idle += dt;
+  if (tc.idle > 1.4 && lookYaw !== null && !touchPtr.size) { lookOff *= Math.exp(-1.5 * dt); lookPitch += (0.14 - lookPitch) * Math.min(1, dt * 1.5); }
+}
+const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+$('fsBtn').addEventListener('click', () => {
+  const d = document.documentElement;
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else {
+      const r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
+      if (r && r.then) r.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (er) {} }).catch(() => {});
+    }
+  } catch (er) {}
 });
 // LAN host: freeze the match for everyone, or stop it (the results show the standings so far)
 const isHostRacing = () => !SOLO && mode === 'race' && myId !== null && myId === hostId;
@@ -2165,7 +2350,8 @@ function openPause() {
   $('hostRow').hidden = !isHostRacing();
   stopArmed = false; $('stopBtn').textContent = 'Arrêter la partie';
   if (local) local.paused = true;
-  keys.clear(); mouseDown = false;
+  keys.clear(); mouseDown = false; resetTouch();
+  $('fsBtn').hidden = !(fsOk && ctrlKind() === 'touch');
   document.body.classList.remove('racing');
   unlockPointer();
   sfx.engine(0, false, false);
@@ -2691,13 +2877,18 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<button type="button" data-s="classic">Classique</button><button type="button" data-s="ink">Encre</button></div></div>' +
     '<div class="set"><span class="lbl">FLOU DE MOUVEMENT</span><span></span><div class="seg" data-mblur>' +
     '<button type="button" data-m="0">Non</button><button type="button" data-m="1">Oui</button></div>' +
-    '<span class="note" style="grid-column:1/-1">Le décor file à grande vitesse, ta voiture reste nette. Pas en style Encre.</span></div>';
+    '<span class="note" style="grid-column:1/-1">Le décor file à grande vitesse, ta voiture reste nette. Pas en style Encre.</span></div>' +
+    '<div class="set"><span class="lbl">CONTRÔLES</span><span></span><div class="seg" data-ctrl>' +
+    '<button type="button" data-c="auto">Auto</button><button type="button" data-c="kbm">Clavier + souris</button><button type="button" data-c="pad">Manette</button><button type="button" data-c="touch">Tactile</button></div>' +
+    '<span class="note" style="grid-column:1/-1" data-cnote></span></div>';
   settingInputs.push({ sens: $('sens' + n), sensOut: $('sensOut' + n), follow: $('follow' + n), followOut: $('followOut' + n) });
 });
 function renderSettings() {
   document.querySelectorAll('[data-quality] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === settings.quality)));
   document.querySelectorAll('[data-style] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === settings.style)));
   document.querySelectorAll('[data-mblur] button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === '1') === settings.mblur)));
+  document.querySelectorAll('[data-ctrl] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === settings.ctrl)));
+  document.querySelectorAll('[data-cnote]').forEach(n => { n.textContent = { auto: 'Auto suit ce que tu touches : écran tactile, clavier et souris, ou manette.', kbm: 'Boutons tactiles cachés, touches du clavier affichées.', pad: 'Boutons de la manette affichés dans le jeu.', touch: 'Joystick et boutons à l’écran, pour téléphone et tablette.' }[settings.ctrl]; });
   document.querySelectorAll('[data-qnote]').forEach(n => { n.textContent = settings.quality !== QUALITY_LOADED ? 'Recharge la page pour appliquer complètement ce réglage.' : settings.quality === 'auto' ? 'Auto ajuste la résolution pour garder 60 images/s.' : settings.quality === 'ultra' ? 'Prototype : piste mouillée avec reflets, halos lumineux. Demande une bonne carte graphique.' : 'Baisse la qualité si le jeu saccade.'; });
   for (const s of settingInputs) {
     s.sens.value = settings.sens; s.sensOut.textContent = '×' + settings.sens.toFixed(2);
@@ -2715,6 +2906,9 @@ document.querySelectorAll('[data-quality] button').forEach(b => b.addEventListen
 }));
 document.querySelectorAll('[data-style] button').forEach(b => b.addEventListener('click', () => {
   settings.style = b.dataset.s; store.set('ironcircuit.style', settings.style); ink.apply(settings.style === 'ink'); renderSettings();
+}));
+document.querySelectorAll('[data-ctrl] button').forEach(b => b.addEventListener('click', () => {
+  settings.ctrl = b.dataset.c; store.set('ironcircuit.ctrl', settings.ctrl); renderSettings();
 }));
 document.querySelectorAll('[data-mblur] button').forEach(b => b.addEventListener('click', () => {
   settings.mblur = b.dataset.m === '1'; store.set('ironcircuit.mblur', b.dataset.m); renderSettings();
@@ -3142,8 +3336,9 @@ function updateHUD(dt) {
   hitFlash = Math.max(0, hitFlash - dt * 2.2); hitMarker -= dt;
   H.hit.style.opacity = hitFlash.toFixed(2);
   { const b = p.alive ? clamp((p.blind || 0) / 1.2, 0, 1) : 0; const el = $('blindFx'); el.style.opacity = (reduceMotion ? b * 0.6 : b * 0.97).toFixed(2); }
-  $('grabHint').hidden = !!document.pointerLockElement || p.finished || gp.on;
-  document.body.classList.toggle('padui', gp.on);
+  const ck = ctrlKind();
+  $('grabHint').hidden = !!document.pointerLockElement || p.finished || ck !== 'kbm';
+  document.body.classList.toggle('padui', ck === 'pad');
 }
 
 function drawArenaMap() {
@@ -3571,7 +3766,7 @@ function pollPad(dt) {
   for (let i = 0; i < Math.min(17, g.buttons.length); i++) now[i] = btn(i);
   const lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
   const any = now.some(Boolean) || lx || ly || rx || ry;
-  if (any) { gp.on = true; gp.lastAny = time; }
+  if (any) { gp.on = true; gp.lastAny = time; if (lastKind !== 'pad') { lastKind = 'pad'; resetTouch(); } }
   const inMenu = !driving() || !$('pause').hidden;
   if (driving() && $('pause').hidden) {
     gp.st = -Math.sign(lx) * Math.pow(Math.abs(lx), 1.4);
@@ -3633,6 +3828,7 @@ function frame(now) {
   const tA = performance.now();
   sfx.frame();
   pollPad(dt);
+  touchFrame(dt);
   if (local) soloTick(dt);
   const tB = performance.now();
   netTick(dt);
