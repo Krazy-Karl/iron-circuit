@@ -166,6 +166,9 @@ function buildCut(T, a, b, k) {
     if (x < sc.x0 || x > sc.x1 || z < sc.z0 || z > sc.z1) return -1;
     let best = -1, bd = Infinity;
     for (let j = 0; j < M; j++) { const dx = x - sc.PX[j], dz = z - sc.PZ[j], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
+    // the lane stops at its two ends (beyond them is the main road, or nothing): no phantom extension
+    if (best === 0 && (x - sc.PX[0]) * sc.TX[0] + (z - sc.PZ[0]) * sc.TZ[0] < -0.5) return -1;
+    if (best === M - 1 && (x - sc.PX[M - 1]) * sc.TX[M - 1] + (z - sc.PZ[M - 1]) * sc.TZ[M - 1] > 0.5) return -1;
     return best;
   };
   sc.lateral = (x, z, j) => (x - sc.PX[j]) * sc.NX[j] + (z - sc.PZ[j]) * sc.NZ[j];
@@ -202,6 +205,8 @@ function buildTrack(THREE, id) {
       const i = (hint + k + N) % N, dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz;
       if (d < bd) { bd = d; best = i; }
     }
+    // the hint was stale (a respawn, a shortcut, reversing out of one): look along the whole track
+    if (bd > (C.HALF_W + 6) ** 2) for (let i = 0; i < N; i++) { const dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
     return best;
   };
   T.lateral = (x, z, i) => (x - PX[i]) * NX[i] + (z - PZ[i]) * NZ[i];
@@ -222,6 +227,35 @@ function buildTrack(THREE, id) {
     }
     return best;
   };
+  // Walls around shortcuts, shared by the physics and the drawing (one source of truth: no invisible walls).
+  // Main walls open where a lane leaves or joins; a lane's walls are left out only where they would stand on
+  // the main road itself. Near a shortcut the car collides with these very segments.
+  const WALL_IN = 0.4, WALL_MID = 0.75;
+  T.mainGap = [-1, 1].map(s => {
+    const g = new Uint8Array(N);
+    if (T.cuts.length) for (let i = 0; i < N; i++) { const o = s * (C.HALF_W + WALL_MID), h = T.inCut(PX[i] + NX[i] * o, PZ[i] + NZ[i] * o, -WALL_IN); g[i] = h && h.o < 0 ? 1 : 0; }
+    return g;
+  });
+  for (const sc of T.cuts) {
+    sc.wallHide = [-1, 1].map(s => {
+      const g = new Uint8Array(sc.M);
+      for (let j = 0; j < sc.M; j++) { const o = s * (sc.half + WALL_MID), x = sc.PX[j] + sc.NX[j] * o, z = sc.PZ[j] + sc.NZ[j] * o, i = T.nearest(x, z, sc.mapIdx(j)); g[j] = Math.abs(T.lateral(x, z, i)) < C.HALF_W + WALL_IN ? 1 : 0; }
+      return g;
+    });
+    // inner wall faces inside this shortcut's box: [x0, z0, x1, z1]
+    const segs = sc.segs = [], inBox = (x, z) => x > sc.x0 && x < sc.x1 && z > sc.z0 && z < sc.z1;
+    [-1, 1].forEach((s, si) => {
+      const o = s * (C.HALF_W + WALL_IN), g = T.mainGap[si];
+      for (let i = 0; i < N; i++) {
+        const k = (i + 1) % N; if (g[i] || g[k]) continue;
+        const ax = PX[i] + NX[i] * o, az = PZ[i] + NZ[i] * o, bx = PX[k] + NX[k] * o, bz = PZ[k] + NZ[k] * o;
+        if (inBox(ax, az) || inBox(bx, bz)) segs.push([ax, az, bx, bz]);
+      }
+      const oc = s * (sc.half + WALL_IN), hc = sc.wallHide[si];
+      for (let j = 0; j < sc.M - 1; j++) { if (hc[j] || hc[j + 1]) continue; segs.push([sc.PX[j] + sc.NX[j] * oc, sc.PZ[j] + sc.NZ[j] * oc, sc.PX[j + 1] + sc.NX[j + 1] * oc, sc.PZ[j + 1] + sc.NZ[j + 1] * oc]); }
+    });
+  }
+  T.cutBox = (x, z) => { for (const sc of T.cuts) if (x > sc.x0 + 12 && x < sc.x1 - 12 && z > sc.z0 + 12 && z < sc.z1 - 12) return sc; return null; };
   const isClear0 = T.isClear;
   T.isClear = (x, z, margin) => {
     if (!isClear0(x, z, margin)) return false;
@@ -544,14 +578,39 @@ function carPhysics(T, c, ctl, dt, onWall) {
   c.drifting = Math.abs(vL) > 3.5 && Math.abs(vF) > 9;
   T.collide(c, onWall, dt);
 }
+// near a shortcut: the car (a circle) against the wall segments that are drawn there, and the pillars
+// how close the car's centre gets to a wall's inner face (the body is about 1.2–1.5 m wide each side of it)
+const WALL_REACH = 1.6, SEG_R = WALL_REACH;
+function collideSegs(T, sc, c, onWall) {
+  const i = T.nearest(c.x, c.z, c.idx);
+  const h = T.inCut(c.x, c.z, 0);
+  const onLane = h && h.o <= 0 && Math.abs(T.lateral(c.x, c.z, i)) > C.HALF_W;
+  c.idx = onLane ? h.sc.mapIdx(h.j) : i; c.dirt = !!onLane;
+  if (h && h.o < 2) hitPosts(h.sc, h.j, c, onWall);
+  for (let pass = 0; pass < 2; pass++) for (const [ax, az, bx, bz] of sc.segs) {
+    const ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
+    const t = clamp(((c.x - ax) * ex + (c.z - az) * ez) / L2, 0, 1), px = ax + ex * t, pz = az + ez * t;
+    let dx = c.x - px, dz = c.z - pz; const d = Math.hypot(dx, dz);
+    if (d >= SEG_R || d < 1e-6) continue;
+    dx /= d; dz /= d;
+    c.x = px + dx * SEG_R; c.z = pz + dz * SEG_R;
+    const vn = -(c.vx * dx + c.vz * dz);
+    if (vn > 0) {
+      c.vx += dx * vn * 1.4; c.vz += dz * vn * 1.4; c.vx *= 0.985; c.vz *= 0.985;
+      if (onWall && pass === 0) onWall(c, vn, px, pz);
+    }
+  }
+}
 function collideWalls(T, c, onWall) {
+  const box = T.cutBox && T.cutBox(c.x, c.z);
+  if (box) { collideSegs(T, box, c, onWall); return; }
   const i = T.nearest(c.x, c.z, c.idx); c.idx = i;
-  const d = T.lateral(c.x, c.z, i), lim = C.HALF_W - C.CAR_R;
+  const d = T.lateral(c.x, c.z, i), lim = C.HALF_W + 0.4 - WALL_REACH;
   c.dirt = false;
   if (Math.abs(d) <= lim) return;
   let s = Math.sign(d), pen = Math.abs(d) - lim, NX = T.NX[i], NZ = T.NZ[i];
   // off the main road: maybe on a shortcut (then its own walls hold the car)
-  const h = T.cuts && T.cuts.length ? T.inCut(c.x, c.z, C.CAR_R) : null;
+  const h = T.cuts && T.cuts.length ? T.inCut(c.x, c.z, WALL_REACH - 0.4) : null;
   if (h && h.o < pen) {
     c.idx = h.sc.mapIdx(h.j); c.dirt = true;   // (dirt: on a shortcut)
     hitPosts(h.sc, h.j, c, onWall);

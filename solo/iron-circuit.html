@@ -241,7 +241,8 @@ body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}bod
 #tItem{width:58px;height:58px;right:calc(218px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px))}
 #tPause{width:44px;height:44px;border-radius:8px;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font-size:18px;letter-spacing:0}
 #tPause::before,#tPause::after{content:"";position:absolute;top:12px;width:5px;height:18px;background:var(--bone)}#tPause::before{left:13px}#tPause::after{left:24px}
-body.touch #feed{top:calc(60px + env(safe-area-inset-top,0px))}
+body.touch #feed{top:calc(58px + env(safe-area-inset-top,0px));width:min(380px,44vw);gap:2px;pointer-events:none}
+body.touch #feed div{font-size:11px;letter-spacing:.05em;padding:2px 8px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:rgba(8,9,12,.55)}
 body.touch #grabHint,body.touch .slots{display:none!important}
 body.touch .hud-bl{left:50%;transform:translateX(-50%);width:min(300px,30vw);gap:6px;bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 body.touch .gauge{grid-template-columns:52px minmax(0,1fr) 34px!important;gap:6px}
@@ -704,6 +705,9 @@ function buildCut(T, a, b, k) {
     if (x < sc.x0 || x > sc.x1 || z < sc.z0 || z > sc.z1) return -1;
     let best = -1, bd = Infinity;
     for (let j = 0; j < M; j++) { const dx = x - sc.PX[j], dz = z - sc.PZ[j], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = j; } }
+    // the lane stops at its two ends (beyond them is the main road, or nothing): no phantom extension
+    if (best === 0 && (x - sc.PX[0]) * sc.TX[0] + (z - sc.PZ[0]) * sc.TZ[0] < -0.5) return -1;
+    if (best === M - 1 && (x - sc.PX[M - 1]) * sc.TX[M - 1] + (z - sc.PZ[M - 1]) * sc.TZ[M - 1] > 0.5) return -1;
     return best;
   };
   sc.lateral = (x, z, j) => (x - sc.PX[j]) * sc.NX[j] + (z - sc.PZ[j]) * sc.NZ[j];
@@ -740,6 +744,8 @@ function buildTrack(THREE, id) {
       const i = (hint + k + N) % N, dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz;
       if (d < bd) { bd = d; best = i; }
     }
+    // the hint was stale (a respawn, a shortcut, reversing out of one): look along the whole track
+    if (bd > (C.HALF_W + 6) ** 2) for (let i = 0; i < N; i++) { const dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
     return best;
   };
   T.lateral = (x, z, i) => (x - PX[i]) * NX[i] + (z - PZ[i]) * NZ[i];
@@ -760,6 +766,35 @@ function buildTrack(THREE, id) {
     }
     return best;
   };
+  // Walls around shortcuts, shared by the physics and the drawing (one source of truth: no invisible walls).
+  // Main walls open where a lane leaves or joins; a lane's walls are left out only where they would stand on
+  // the main road itself. Near a shortcut the car collides with these very segments.
+  const WALL_IN = 0.4, WALL_MID = 0.75;
+  T.mainGap = [-1, 1].map(s => {
+    const g = new Uint8Array(N);
+    if (T.cuts.length) for (let i = 0; i < N; i++) { const o = s * (C.HALF_W + WALL_MID), h = T.inCut(PX[i] + NX[i] * o, PZ[i] + NZ[i] * o, -WALL_IN); g[i] = h && h.o < 0 ? 1 : 0; }
+    return g;
+  });
+  for (const sc of T.cuts) {
+    sc.wallHide = [-1, 1].map(s => {
+      const g = new Uint8Array(sc.M);
+      for (let j = 0; j < sc.M; j++) { const o = s * (sc.half + WALL_MID), x = sc.PX[j] + sc.NX[j] * o, z = sc.PZ[j] + sc.NZ[j] * o, i = T.nearest(x, z, sc.mapIdx(j)); g[j] = Math.abs(T.lateral(x, z, i)) < C.HALF_W + WALL_IN ? 1 : 0; }
+      return g;
+    });
+    // inner wall faces inside this shortcut's box: [x0, z0, x1, z1]
+    const segs = sc.segs = [], inBox = (x, z) => x > sc.x0 && x < sc.x1 && z > sc.z0 && z < sc.z1;
+    [-1, 1].forEach((s, si) => {
+      const o = s * (C.HALF_W + WALL_IN), g = T.mainGap[si];
+      for (let i = 0; i < N; i++) {
+        const k = (i + 1) % N; if (g[i] || g[k]) continue;
+        const ax = PX[i] + NX[i] * o, az = PZ[i] + NZ[i] * o, bx = PX[k] + NX[k] * o, bz = PZ[k] + NZ[k] * o;
+        if (inBox(ax, az) || inBox(bx, bz)) segs.push([ax, az, bx, bz]);
+      }
+      const oc = s * (sc.half + WALL_IN), hc = sc.wallHide[si];
+      for (let j = 0; j < sc.M - 1; j++) { if (hc[j] || hc[j + 1]) continue; segs.push([sc.PX[j] + sc.NX[j] * oc, sc.PZ[j] + sc.NZ[j] * oc, sc.PX[j + 1] + sc.NX[j + 1] * oc, sc.PZ[j + 1] + sc.NZ[j + 1] * oc]); }
+    });
+  }
+  T.cutBox = (x, z) => { for (const sc of T.cuts) if (x > sc.x0 + 12 && x < sc.x1 - 12 && z > sc.z0 + 12 && z < sc.z1 - 12) return sc; return null; };
   const isClear0 = T.isClear;
   T.isClear = (x, z, margin) => {
     if (!isClear0(x, z, margin)) return false;
@@ -1082,14 +1117,39 @@ function carPhysics(T, c, ctl, dt, onWall) {
   c.drifting = Math.abs(vL) > 3.5 && Math.abs(vF) > 9;
   T.collide(c, onWall, dt);
 }
+// near a shortcut: the car (a circle) against the wall segments that are drawn there, and the pillars
+// how close the car's centre gets to a wall's inner face (the body is about 1.2–1.5 m wide each side of it)
+const WALL_REACH = 1.6, SEG_R = WALL_REACH;
+function collideSegs(T, sc, c, onWall) {
+  const i = T.nearest(c.x, c.z, c.idx);
+  const h = T.inCut(c.x, c.z, 0);
+  const onLane = h && h.o <= 0 && Math.abs(T.lateral(c.x, c.z, i)) > C.HALF_W;
+  c.idx = onLane ? h.sc.mapIdx(h.j) : i; c.dirt = !!onLane;
+  if (h && h.o < 2) hitPosts(h.sc, h.j, c, onWall);
+  for (let pass = 0; pass < 2; pass++) for (const [ax, az, bx, bz] of sc.segs) {
+    const ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
+    const t = clamp(((c.x - ax) * ex + (c.z - az) * ez) / L2, 0, 1), px = ax + ex * t, pz = az + ez * t;
+    let dx = c.x - px, dz = c.z - pz; const d = Math.hypot(dx, dz);
+    if (d >= SEG_R || d < 1e-6) continue;
+    dx /= d; dz /= d;
+    c.x = px + dx * SEG_R; c.z = pz + dz * SEG_R;
+    const vn = -(c.vx * dx + c.vz * dz);
+    if (vn > 0) {
+      c.vx += dx * vn * 1.4; c.vz += dz * vn * 1.4; c.vx *= 0.985; c.vz *= 0.985;
+      if (onWall && pass === 0) onWall(c, vn, px, pz);
+    }
+  }
+}
 function collideWalls(T, c, onWall) {
+  const box = T.cutBox && T.cutBox(c.x, c.z);
+  if (box) { collideSegs(T, box, c, onWall); return; }
   const i = T.nearest(c.x, c.z, c.idx); c.idx = i;
-  const d = T.lateral(c.x, c.z, i), lim = C.HALF_W - C.CAR_R;
+  const d = T.lateral(c.x, c.z, i), lim = C.HALF_W + 0.4 - WALL_REACH;
   c.dirt = false;
   if (Math.abs(d) <= lim) return;
   let s = Math.sign(d), pen = Math.abs(d) - lim, NX = T.NX[i], NZ = T.NZ[i];
   // off the main road: maybe on a shortcut (then its own walls hold the car)
-  const h = T.cuts && T.cuts.length ? T.inCut(c.x, c.z, C.CAR_R) : null;
+  const h = T.cuts && T.cuts.length ? T.inCut(c.x, c.z, WALL_REACH - 0.4) : null;
   if (h && h.o < pen) {
     c.idx = h.sc.mapIdx(h.j); c.dirt = true;   // (dirt: on a shortcut)
     hitPosts(h.sc, h.j, c, onWall);
@@ -2445,9 +2505,9 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
   const wallMat = stdMat({ map: wallTex, roughness: 0.9, side: THREE.DoubleSide });
   const capMat = stdMat({ map: concreteTex, roughness: 0.95, side: THREE.DoubleSide });
   // the main walls open where a shortcut leaves or joins
-  const gapAt = (i, s) => { if (!Tk.cuts.length) return false; const o = s * (HALF_W + 0.75), h = Tk.inCut(PX[i] + NX[i] * o, PZ[i] + NZ[i] * o, -0.6); return !!h && h.o < 0; };
+  // (the gaps come from the simulation, which collides with these very walls)
   for (const s of [-1, 1]) {
-    const gap = new Uint8Array(N); for (let i = 0; i < N; i++) gap[i] = gapAt(i, s) ? 1 : 0;
+    const gap = Tk.mainGap[s < 0 ? 0 : 1];
     const skip = i => gap[i] || gap[(i + 1) % N];
     trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 0.4), s * (HALF_W + 0.4), 0, 1.3, 5, skip), wallMat));
     trackRoot.add(new THREE.Mesh(ribbon(s * (HALF_W + 1.1), s * (HALF_W + 1.1), 0, 1.3, 5, skip), wallMat));
@@ -2463,8 +2523,7 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
   for (const sc of Tk.cuts) {
     trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, -(sc.half + 0.6), sc.half + 0.6, 0.006, 0.006, 8), dirtMat));
     for (const s of [-1, 1]) {
-      const onMain = new Uint8Array(sc.M);
-      for (let j = 0; j < sc.M; j++) { const o = s * (sc.half + 0.75), x = sc.PX[j] + sc.NX[j] * o, z = sc.PZ[j] + sc.NZ[j] * o, i = Tk.nearest(x, z, sc.mapIdx(j)); onMain[j] = Math.abs(Tk.lateral(x, z, i)) < HALF_W + 1.3 ? 1 : 0; }
+      const onMain = sc.wallHide[s < 0 ? 0 : 1];
       const skip = j => onMain[j] || onMain[j + 1];
       trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 0.4), s * (sc.half + 0.4), 0, 1.3, 5, skip), wallMat));
       trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 1.1), s * (sc.half + 1.1), 0, 1.3, 5, skip), wallMat));
@@ -4702,6 +4761,9 @@ const MB_FS = [
   '  vec4 pp = uPrevVP * wp;',
   '  if (pp.w <= 0.0) { gl_FragColor = c0; return; }',
   '  vec2 v = (vUv - (pp.xy / pp.w * 0.5 + 0.5)) * uAmt;',
+  // the middle of the screen (where you look: the road, signs, opponents) stays sharp; the blur grows towards the edges
+  '  vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);',
+  '  v *= smoothstep(0.2, 0.75, length(q));',
   '  float L = length(v * uRes);',
   '  if (L > uMax) v *= uMax / L;',
   '  if (L < 1.0) { gl_FragColor = c0; return; }',
@@ -4722,7 +4784,7 @@ const mblur = (() => {
   quad.frustumCulled = false;
   const postScene = new THREE.Scene(); postScene.add(quad);
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const vp = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), cam = new THREE.Vector3(), prevCam = new THREE.Vector3();
+  const vp = new THREE.Matrix4(), prevVP = new THREE.Matrix4(), prevView = new THREE.Matrix4(), cam = new THREE.Vector3(), prevCam = new THREE.Vector3();
   let has = false, rt = null;
   const size = new THREE.Vector2();
   const st = { amt: 0 };
@@ -4734,15 +4796,19 @@ const mblur = (() => {
     const cut = !has || cam.distanceTo(prevCam) > 8;
     const s = clamp((speed - 10) / 32, 0, 1);
     st.amt = !settings.mblur || reduceMotion || cut ? 0 : s * s * (turbo ? 0.9 : 0.6) * Math.min(2, (1 / 60) / Math.max(dt, 1 / 240));
+    // only the camera's travel smears: last frame's position seen with this frame's orientation, so turning,
+    // camera sway and shake leave the picture sharp
+    prevView.copy(camera.matrixWorld).setPosition(prevCam).invert();
+    prevVP.multiplyMatrices(camera.projectionMatrix, prevView);
     uni.uPrevVP.value.copy(prevVP); uni.uInvVP.value.copy(vp).invert();
-    prevVP.copy(vp); prevCam.copy(cam); has = true;
+    prevCam.copy(cam); has = true;
     return st.amt > 0.02;
   };
   st.reset = () => { has = false; };
   // the blur pass: colour + depth of the frame in, blurred frame out
   st.pass = (colTex, depTex, maskTex, target, w, hgt) => {
     uni.tCol.value = colTex; uni.tDep.value = depTex; uni.tMask.value = maskTex; uni.uRes.value.set(w, hgt); uni.uAmt.value = st.amt;
-    uni.uMax.value = Math.max(10, hgt * 0.035); uni.uTime.value = time; uni.uNear.value = camera.near; uni.uFar.value = camera.far;
+    uni.uMax.value = Math.max(8, hgt * 0.028); uni.uTime.value = time; uni.uNear.value = camera.near; uni.uFar.value = camera.far;
     renderer.setRenderTarget(target); renderer.render(postScene, postCam);
   };
   // classic style: draw the scene into a target (colour + depth), then the blur pass to the screen
@@ -5279,8 +5345,10 @@ let hitFlash = 0, hitMarker = 0, standT = 0, hudT = 0;
 function feed(text, cls) {
   const d = document.createElement('div'); d.textContent = text; if (cls) d.className = cls;
   H.feed.appendChild(d);
-  while (H.feed.children.length > 4) H.feed.firstChild.remove();
-  setTimeout(() => d.remove(), 2800);
+  // on a phone: two short lines at most, so the road stays visible
+  const touch = document.body.classList.contains('touch');
+  while (H.feed.children.length > (touch ? 2 : 4)) H.feed.firstChild.remove();
+  setTimeout(() => d.remove(), touch ? 2000 : 2800);
 }
 function flashSlot(id) { const el = $(id); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 220); }
 function ranking() {

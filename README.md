@@ -16,7 +16,9 @@ mines, fumée, flash) et plaques au sol. Quatre modes :
   d'adhérence. La difficulté, c'est le slalom entre des piliers en béton : une trajectoire
   propre fait gagner environ 1,5 s par passage, un pilier touché en coûte plus. Pas de plaques
   dedans. Les IA les
-  prennent aussi, une fois sur deux environ. Le choix de la carte affiche un **aperçu du
+  prennent aussi, une fois sur deux environ. Autour des raccourcis, la voiture se cogne contre
+  les murs exactement tels qu'ils sont dessinés (pas de mur invisible aux jonctions, même en
+  revenant en marche arrière). Le choix de la carte affiche un **aperçu du
   tracé**, raccourcis compris.
 - **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi, sur deux cartes.
   **La Cour** : grande cour à reliefs (deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline
@@ -308,8 +310,10 @@ destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas av
   autour de la voiture. Ces effets sont coupés si le système demande de réduire les animations.
 - **Flou de mouvement** (réglage « Flou de mouvement », activé par défaut sauf en qualité Basse) :
   à grande vitesse le décor et la piste filent, les voitures restent nettes pour pouvoir viser.
-  Le flou vient de la profondeur de l'image et du mouvement de la caméra d'une image à l'autre,
-  il est d'autant plus fort que la voiture va vite (et au turbo). Pas en style Encre, coupé si le
+  Le flou vient de la profondeur de l'image et de l'avancée de la caméra d'une image à l'autre
+  (pas de ses rotations : virages, roulis et secousses ne brouillent rien), il est d'autant plus
+  fort que la voiture va vite (et au turbo). Le centre de l'écran reste net (route, panneaux,
+  adversaires) ; le flou monte vers les bords. Pas en style Encre, coupé si le
   système demande de réduire les animations.
 - **Moteur** : boîte à 5 rapports (5e vers 130 km/h, vitesse de pointe ~150 km/h, ~210 au turbo). Le régime monte dans chaque rapport et retombe au passage
   du suivant (coupure, claquement, petite détonation à l'échappement). Le rapport engagé
