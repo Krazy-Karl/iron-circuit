@@ -261,6 +261,21 @@ destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas av
 
 **Peinture** : 18 couleurs prêtes à l'emploi (survole une case pour voir son nom), plus une case **« + »** qui ouvre le sélecteur de couleur du navigateur pour une teinte sur mesure. Deux joueurs peuvent choisir la même couleur.
 
+### Effets : feu, fumée, débris, reflets
+
+- **Feu et fumée** : chaque particule est une volute découpée dans une texture de bruit
+  générée au chargement (4 formes), qui tourne sur elle-même et grossit en ralentissant. Le
+  feu change de couleur en vieillissant (blanc, jaune, orange, rouge sombre), la fumée
+  apparaît vite puis se dissipe lentement et elle est éclairée par le haut.
+- **Explosions en couches** : flash blanc, boule de feu qui monte et refroidit, fumée épaisse
+  qui en sort et reste, braises qui retombent, anneau de poussière au sol.
+- **Débris** : une voiture détruite (ou un baril en arène) éclate en morceaux qui volent,
+  rebondissent, se couchent au sol puis disparaissent ; certains brûlent et laissent une
+  traînée de fumée. Purement visuel : rien ne change dans la simulation ni en réseau.
+- **Reflets et vernis** (Haute et Ultra) : une petite scène de nuit (ciel, horizon, rangées de
+  lampes au sodium, lune) est floutée une fois en carte d'environnement ; la peinture des
+  voitures reçoit un vernis qui y reflète des traînées de lumière chaude.
+
 ### Sensation de vitesse
 
 - Le champ de vision s'élargit avec la vitesse (encore plus au turbo), la caméra recule
