@@ -195,6 +195,18 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 | **Bélier** | 98,5 % | 120 % | 115 | 95 % | 100 % | 125 % | Démarre fort, fait pour éperonner |
 | **Mastodonte** | 97 % | 90 % | 130 | 90 % | 105 % | 140 % | Le tank de l'arène |
 
+Chaque voiture a son propre look, purement visuel : la simulation, les collisions et la
+hauteur des armes sont les mêmes qu'avant.
+
+| Véhicule | Look |
+|---|---|
+| **Rôdeur** | Muscle car de guerre : quatre phares ronds, compresseur sur le capot, ailes élargies, jantes bronze |
+| **Furet** | Buggy du désert : arceaux apparents, pilote casqué, pare-buffle à radiateur, moteur à l'air, grand aileron |
+| **Faucon** | Coin bas et anguleux : phares en lame, lunette arrière à lamelles, becquet en escalier, prises d'air latérales |
+| **Anguille** | Supercar tout-terrain : gros pneus à crampons, ailes boulonnées, lèvre et bas de caisse hérissés de pointes |
+| **Bélier** | Bouteur : lame à bandes jaunes et dents sur vérins, portes renforcées en X, cheminées d'échappement |
+| **Mastodonte** | Blindé à facettes : épaules biseautées, nez en V, phares en fente, ailes anguleuses, ailerons, antenne |
+
 **Collisions** : les dégâts viennent de l'énergie du choc, ½·μ·v² (v : vitesse à laquelle
 les deux voitures se rapprochent, μ = m₁m₂/(m₁+m₂) : la masse réduite). La voiture la plus
 légère encaisse la plus grosse part. Les petits accrochages (moins de 7 m/s, environ 25 km/h)

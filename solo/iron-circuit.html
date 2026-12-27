@@ -3193,20 +3193,35 @@ const sfx = (() => {
 /* ================= Cars ================= */
 const shadowMat = new THREE.MeshBasicMaterial({ map: radialTex, color: 0x000000, transparent: true, opacity: 0.8, depthWrite: false });
 // wheel: tyre, rim and hub in one vertex-coloured geometry
-const wheelGeo = (() => {
+// wheels: street (spoked rims), muscle (bronze rims), sport (dark rims), off-road (knobbly tread, deep dark rims)
+function makeWheelGeo(o = {}) {
   const part = (geo, col) => ({ geo: geo.index ? geo.toNonIndexed() : geo, col: new THREE.Color(col) });
+  const R = o.tread ? 0.47 : 0.55;
   const parts = [
-    part(new THREE.CylinderGeometry(0.55, 0.55, 0.5, 16), 0x0d0d0e),
-    part(new THREE.CylinderGeometry(0.47, 0.47, 0.44, 16), 0x111113),   // sidewall step
-    part(new THREE.CylinderGeometry(0.33, 0.33, 0.52, 10), 0x6b7078),   // rim
+    part(new THREE.CylinderGeometry(R, R, 0.5, 16), 0x0d0d0e),
+    part(new THREE.CylinderGeometry(R - 0.08, R - 0.08, 0.44, 16), 0x111113),   // sidewall step
+    part(new THREE.CylinderGeometry(0.33, 0.33, o.tread ? 0.47 : 0.52, 10), o.rim || 0x6b7078),   // rim (set deeper on off-road wheels)
     part(new THREE.CylinderGeometry(0.12, 0.12, 0.56, 6), 0x24262a)     // hub
   ];
-  for (let k = 0; k < 5; k++) {   // five spokes
-    const sp = new THREE.BoxGeometry(0.08, 0.53, 0.3).toNonIndexed(); sp.translate(0, 0, 0.16); sp.rotateY(k * TAU / 5);
-    parts.push({ geo: sp, col: new THREE.Color(0x8a8f96) });
+  const n = o.spokes || 5;
+  for (let k = 0; k < n; k++) {
+    const sp = new THREE.BoxGeometry(o.spokeW || 0.08, 0.53, 0.3).toNonIndexed(); sp.translate(0, 0, 0.16); sp.rotateY(k * TAU / n);
+    parts.push({ geo: sp, col: new THREE.Color(o.spoke || 0x8a8f96) });
+  }
+  // tread blocks in two staggered rows
+  if (o.tread) for (let k = 0; k < 14; k++) for (const side of [-1, 1]) {
+    const b = new THREE.BoxGeometry(0.17, 0.21, 0.1).toNonIndexed(); b.translate(0, side * 0.13, R + 0.03); b.rotateY((k + (side > 0 ? 0.5 : 0)) * TAU / 14);
+    parts.push({ geo: b, col: new THREE.Color(0x151517) });
   }
   return concatGeos(parts.map(p => p.geo), parts.map(p => p.col));
-})();
+}
+const WHEEL_GEOS = {
+  street: makeWheelGeo(),
+  muscle: makeWheelGeo({ rim: 0x8a6a3a, spoke: 0xb08d55, spokes: 10, spokeW: 0.045 }),
+  sport: makeWheelGeo({ rim: 0x2a2c30, spoke: 0x3c3f45, spokes: 5, spokeW: 0.1 }),
+  offroad: makeWheelGeo({ tread: true, rim: 0x2b2d31, spoke: 0x4a4d53, spokes: 6, spokeW: 0.11 })
+};
+const wheelGeo = WHEEL_GEOS.street;
 const bubbleGeo = new THREE.SphereGeometry(1, 18, 12);
 // a body panel: a side profile [z, y] (front first) extruded across the width, edges chamfered
 function hullGeo(profile, width, bevel = 0.06) {
@@ -3220,12 +3235,12 @@ function hullGeo(profile, width, bevel = 0.06) {
 const CAR_SHAPES = {
   prowler: { lo: [[2.3, 0.42], [2.36, 0.86], [2.15, 1.04], [0.85, 1.12], [-1.9, 1.1], [-2.25, 0.98], [-2.25, 0.42]], w: 2.3,
              cab: [[0.8, 1.08], [0.22, 1.6], [-1.15, 1.6], [-1.85, 1.08]], cw: 1.9 },
-  scout:   { lo: [[2.38, 0.38], [2.42, 0.6], [1.0, 0.94], [-1.85, 1.04], [-2.15, 0.94], [-2.15, 0.38]], w: 2.2,
-             cab: [[0.85, 0.92], [0.05, 1.38], [-0.95, 1.4], [-1.7, 1.02]], cw: 1.6 },
-  interceptor: { lo: [[2.7, 0.42], [2.75, 0.62], [1.2, 0.98], [-1.9, 1.06], [-2.3, 0.98], [-2.3, 0.42]], w: 2.25,
-             cab: [[0.55, 1.02], [-0.05, 1.5], [-0.85, 1.52], [-2.15, 1.06]], cw: 1.8 },
-  drifter: { lo: [[2.1, 0.42], [2.16, 0.94], [1.05, 1.1], [-1.85, 1.1], [-1.98, 0.42]], w: 2.1,
-             cab: [[0.95, 1.08], [0.3, 1.6], [-1.65, 1.6], [-1.92, 1.1]], cw: 1.85 },
+  scout:   { lo: [[2.38, 0.38], [2.42, 0.6], [1.0, 0.86], [-1.85, 0.94], [-2.15, 0.86], [-2.15, 0.38]], w: 2.1,
+             cab: [[0.85, 0.88], [0.05, 1.4], [-0.95, 1.42], [-1.7, 0.94]], cw: 1.6 },
+  interceptor: { lo: [[2.75, 0.4], [2.8, 0.6], [1.2, 0.94], [-1.7, 1.04], [-2.3, 1.0], [-2.3, 0.4]], w: 2.25,
+             cab: [[0.55, 0.98], [-0.2, 1.42], [-0.95, 1.44], [-2.05, 1.04]], cw: 1.8 },
+  drifter: { lo: [[2.15, 0.48], [2.22, 0.86], [1.0, 1.06], [-1.85, 1.1], [-2.0, 0.48]], w: 2.1,
+             cab: [[0.95, 1.04], [0.15, 1.5], [-1.25, 1.52], [-1.9, 1.1]], cw: 1.8 },
   ram:     { lo: [[2.2, 0.45], [2.25, 1.12], [1.0, 1.2], [-2.4, 1.2], [-2.45, 0.45]], w: 2.35,
              cab: [[0.95, 1.18], [0.55, 1.66], [-0.85, 1.66], [-0.9, 1.18]], cw: 2.1 },
   heavy:   { lo: [[2.35, 0.5], [2.5, 0.9], [1.95, 1.34], [-2.3, 1.34], [-2.4, 0.5]], w: 2.45,
@@ -3279,30 +3294,46 @@ function buildCar(def) {
   const panel = (prof, w, m, x = 0, bevel) => { const o = new THREE.Mesh(hullGeo(prof, w, bevel), m); o.position.x = x; body.add(o); return o; };
   const sh = CAR_SHAPES[def.car] || CAR_SHAPES.prowler, k = def.car;
   const front = sh.lo[1][0], back = sh.lo[sh.lo.length - 1][0], half = sh.w / 2;
+  // a tube between two points (roll cages, bull bars, hydraulics)
+  const tube = (a, b, r, m) => {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), o = new THREE.Mesh(new THREE.CylinderGeometry(r, r, d.length(), 6), m);
+    o.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); body.add(o); return o;
+  };
+  // an angular wheel arch: a flat top and two sloped ends, bolted on
+  const arch = (s, z, m, x, y, len = 1.35, wd = 0.32) => {
+    box(wd, 0.09, len * 0.6, m, s * x, y, z);
+    for (const e of [-1, 1]) { const p = box(wd, 0.09, len * 0.32, m, s * x, y - 0.12, z + e * len * 0.42); p.rotation.x = e * 0.55; }
+    for (const e of [-1, 0, 1]) box(0.06, 0.03, 0.06, steel, s * (x + wd * 0.3), y + 0.055, z + e * len * 0.22);
+  };
+  const spike = (x, y, z, r, len, rx, rz = 0) => { const sp = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), steel); sp.rotation.set(rx, 0, rz); sp.position.set(x, y, z); body.add(sp); return sp; };
+  const open = k === 'scout';                                   // the buggy has a tube cage, not a closed cabin
+  const ownHead = k === 'prowler' || k === 'interceptor' || k === 'drifter' || k === 'heavy', ownTail = k === 'interceptor';
+  const ownBumper = k === 'ram' || k === 'scout' || k === 'drifter';
   panel(sh.lo, sh.w, paint);
-  panel(sh.cab, sh.cw, dark);
-  // windows: a glass band on each cabin face, crossed by armour bars
-  const [c0, c1, c2, c3] = sh.cab;
-  const dz = c1[0] - c0[0], dy = c1[1] - c0[1], el = Math.hypot(dz, dy), wsA = Math.atan2(dz, dy);
-  const nz = dy / el, ny = -dz / el, wsZ = (c0[0] + c1[0]) / 2, wsY = (c0[1] + c1[1]) / 2, wsLen = el * 0.72;   // (nz, ny): out of the windscreen
-  const ws = box(sh.cw * 0.8, wsLen, 0.04, glass, 0, wsY + ny * 0.07, wsZ + nz * 0.07); ws.rotation.x = wsA;
-  for (let i = -1; i <= 1; i++) { const bar = box(0.07, wsLen + 0.06, 0.07, steel, i * sh.cw * 0.22, wsY + ny * 0.11, wsZ + nz * 0.11); bar.rotation.x = wsA; }
+  const [c0, c1, c2, c3] = sh.cab, roofY = Math.max(c1[1], c2[1]);
+  if (!open) {
+    panel(sh.cab, sh.cw, dark);
+    // windows: a glass band on each cabin face, crossed by armour bars
+    const dz = c1[0] - c0[0], dy = c1[1] - c0[1], el = Math.hypot(dz, dy), wsA = Math.atan2(dz, dy);
+    const nz = dy / el, ny = -dz / el, wsZ = (c0[0] + c1[0]) / 2, wsY = (c0[1] + c1[1]) / 2, wsLen = el * 0.72;   // (nz, ny): out of the windscreen
+    const ws = box(sh.cw * 0.8, wsLen, 0.04, glass, 0, wsY + ny * 0.07, wsZ + nz * 0.07); ws.rotation.x = wsA;
+    for (let i = -1; i <= 1; i++) { const bar = box(0.07, wsLen + 0.06, 0.07, steel, i * sh.cw * 0.22, wsY + ny * 0.11, wsZ + nz * 0.11); bar.rotation.x = wsA; }
+    for (const sx of [-1, 1]) box(0.04, (c1[1] - c0[1]) * 0.6, (c1[0] - c2[0]) * 0.8 + 0.3, glass, sx * (sh.cw / 2 + 0.01), (c0[1] + c1[1]) / 2 + 0.05, (c1[0] + c2[0]) / 2);
+  }
   // the turret sits on a ring that reaches down to the roof
-  const roofY = Math.max(c1[1], c2[1]);
   if (roofY < 1.6) cyl(0.47, 1.66 - roofY, dark, 0, (roofY + 1.66) / 2, -0.45, 'y', 12);
-  for (const sx of [-1, 1]) box(0.04, (c1[1] - c0[1]) * 0.6, (c1[0] - c2[0]) * 0.8 + 0.3, glass, sx * (sh.cw / 2 + 0.01), (c0[1] + c1[1]) / 2 + 0.05, (c1[0] + c2[0]) / 2);
   // lights, front bumper, side armour, sills
   for (const s of [-1, 1]) {
     // (the chamfer makes the body 6 cm bigger than its profile: lights sit just outside it)
-    box(0.42, 0.15, 0.06, head, s * (half - 0.42), sh.lo[1][1] - 0.1, front + 0.08);
-    box(0.55, 0.14, 0.05, tail, s * (half - 0.42), sh.lo[sh.lo.length - 2][1] - 0.16, back - 0.08);
+    if (!ownHead) box(0.42, 0.15, 0.06, head, s * (half - 0.42), sh.lo[1][1] - 0.1, front + 0.08);
+    if (!ownTail) box(0.55, 0.14, 0.05, tail, s * (half - 0.42), sh.lo[sh.lo.length - 2][1] - 0.16, back - 0.08);
     if (k !== 'prowler' && k !== 'interceptor') cyl(0.08, 0.3, steel, s * 0.55, 0.5, back - 0.1);
     box(0.08, 0.32, 2.6, steel, s * (half + 0.02), 0.72, -0.1);
     for (let r = -1; r <= 1; r++) box(0.04, 0.06, 0.06, dark, s * (half + 0.07), 0.72, -0.1 + r * 1.0);
   }
-  if (k !== 'ram') {
+  if (!ownBumper) {
     box(sh.w + 0.2, 0.28, 0.3, steel, 0, 0.55, front + 0.08);
-    for (const x of [-0.75, 0, 0.75]) { const sp = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.45, 6), steel); sp.rotation.x = PI / 2; sp.position.set(x, 0.55, front + 0.45); body.add(sp); }
+    for (const x of [-0.75, 0, 0.75]) spike(x, 0.55, front + 0.45, 0.11, 0.45, PI / 2);
   }
   box(sh.w * 0.9, 0.24, 0.2, steel, 0, 0.56, back - 0.1);
   // weapons: rocket pods on the hood or roof sides, mine hatch
@@ -3312,51 +3343,111 @@ function buildCar(def) {
     else { cyl(0.18, 1.0, steel, s * 0.74, py, pz); cyl(0.12, 0.04, dark, s * 0.74, py, pz + 0.51); if (def.rocket === 'homing') box(0.32, 0.05, 0.32, dark, s * 0.74, py + 0.2, pz - 0.15); }
   }
   if (def.mine) box(0.6, 0.06, 0.5, M(0xd8b12a, { roughness: 0.5 }), 0, 0.5, back + 0.25);
-  // each body's own details
+  const hazard = M(0xd8b12a, { roughness: 0.5, metalness: 0.2 });
+  // each body's own look (visual only: the simulation knows nothing of these parts)
   if (k === 'prowler') {
+    // war muscle car: quad round lamps in a black grille, blower, flared arches, ducktail, a pale side stripe
+    box(sh.w * 0.84, 0.2, 0.05, dark, 0, 0.76, front + 0.05);
+    for (const s of [-1, 1]) for (const x of [0.52, 0.82]) cyl(0.085, 0.06, head, s * x, 0.76, front + 0.08, 'z', 10);
     box(0.7, 0.26, 0.9, steel, 0, 1.24, 1.55); box(0.6, 0.06, 0.06, dark, 0, 1.3, 2.01);                 // blower on the hood
+    for (const s of [-1, 1]) cyl(0.12, 0.22, steel, s * 0.17, 1.47, 1.5, 'y', 10);                         // its two intake trumpets
     for (const s of [-1, 1]) { const st = box(0.22, 0.02, 1.25, stripe, s * 0.62, 1.11, 1.45); st.rotation.x = 0.06; }   // racing stripes
-    for (const s of [-1, 1]) { cyl(0.08, 1.3, steel, s * (half + 0.12), 0.52, -0.6); }                  // side pipes
+    for (const s of [-1, 1]) {
+      cyl(0.08, 1.3, steel, s * (half + 0.12), 0.52, -0.6);                                                  // side pipes
+      box(0.03, 0.1, 3.0, stripe, s * (half + 0.065), 0.95, -0.05);                                         // side stripe
+      for (const z of [1.4, -1.45]) arch(s, z, dark, 1.2, 1.17);
+    }
+    const duck = box(sh.w - 0.3, 0.07, 0.42, paint, 0, 1.15, back + 0.12); duck.rotation.x = 0.3;
   }
   if (k === 'scout') {
-    for (const s of [-1, 1]) box(0.06, 0.4, 0.3, dark, s * 0.75, 1.24, -1.9);
-    box(2.1, 0.07, 0.55, paint, 0, 1.47, -1.95); for (const s of [-1, 1]) box(0.05, 0.3, 0.6, paint, s * 1.05, 1.36, -1.95);
+    // desert buggy: open tube cage, bull bar with a radiator, engine out in the open at the back, high wing
+    const hw = sh.cw / 2;
+    for (const s of [-1, 1]) { tube([s * hw, c0[1], c0[0]], [s * hw, c1[1], c1[0]], 0.06, steel); tube([s * hw, c1[1], c1[0]], [s * hw, c2[1], c2[0]], 0.06, steel); tube([s * hw, c2[1], c2[0]], [s * hw, c3[1], c3[0]], 0.06, steel); }
+    for (const c of [c1, c2]) tube([-hw, c[1], c[0]], [hw, c[1], c[0]], 0.06, steel);
+    tube([-hw, c2[1], c2[0]], [hw, c3[1], c3[0]], 0.05, steel); tube([hw, c2[1], c2[0]], [-hw, c3[1], c3[0]], 0.05, steel);
+    box(sh.cw * 0.92, 0.05, c1[0] - c2[0] + 0.1, dark, 0, roofY + 0.03, (c1[0] + c2[0]) / 2);               // roof plate under the turret
+    box(0.62, 0.55, 0.5, dark, 0, 1.12, -0.75); box(0.62, 0.12, 0.6, dark, 0, 0.9, -0.45);                  // seat
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), stripe); helmet.position.set(0, 1.18, -0.3); body.add(helmet);
+    box(0.3, 0.09, 0.06, glass, 0, 1.2, -0.11);                                                              // its visor
+    for (const s of [-1, 1]) { tube([s * 0.7, 0.36, front + 0.3], [s * 0.7, 1.2, front + 0.12], 0.07, steel); cyl(0.09, 0.06, head, s * 0.42, 1.2, front + 0.2, 'z', 10); }
+    tube([-0.7, 1.2, front + 0.12], [0.7, 1.2, front + 0.12], 0.07, steel); tube([-0.7, 0.45, front + 0.28], [0.7, 0.45, front + 0.28], 0.07, steel);
+    for (const x of [-0.26, 0, 0.26]) box(0.12, 0.6, 0.08, dark, x, 0.8, front + 0.2);                      // radiator slats
+    box(1.0, 0.42, 0.62, steel, 0, 1.08, -1.75); box(0.8, 0.12, 0.5, dark, 0, 1.34, -1.75);                 // engine
+    for (const s of [-1, 1]) { const ex = tube([s * 0.3, 1.05, -2.05], [s * 0.42, 1.5, -2.35], 0.07, dark); }
+    for (const s of [-1, 1]) { const st = box(0.06, 0.62, 0.22, dark, s * 0.62, 1.55, -2.05); st.rotation.x = -0.25; box(0.05, 0.38, 0.72, paint, s * 1.05, 1.86, -2.12); }
+    const wing = box(2.1, 0.07, 0.62, paint, 0, 1.86, -2.12); wing.rotation.x = 0.1;
     box(1.7, 0.05, 0.3, dark, 0, 0.4, front + 0.1);                                                         // splitter
   }
   if (k === 'interceptor') {
-    box(2.4, 0.07, 0.7, paint, 0, 1.72, -2.05); for (const s of [-1, 1]) box(0.1, 0.62, 0.45, dark, s * 0.85, 1.4, -2.05);
+    // low wedge: thin light strips, slatted rear window, stepped spoiler, sharp side intakes
+    for (const s of [-1, 1]) { const hl = box(0.62, 0.07, 0.2, head, s * 0.6, 0.73, 2.45); hl.rotation.set(0.21, s * 0.25, 0); const lid = box(0.7, 0.05, 0.26, dark, s * 0.58, 0.79, 2.32); lid.rotation.set(0.21, s * 0.25, 0); }
+    box(sh.w * 0.86, 0.07, 0.05, tail, 0, 0.88, back - 0.08);
     box(2.1, 0.06, 0.6, dark, 0, 0.43, front + 0.2);
     box(0.9, 0.12, 1.3, dark, 0, 1.03, 1.6);                                                                // hood vent
-    for (const s of [-1, 1]) { cyl(0.1, 2.4, steel, s * (half + 0.14), 0.62, -0.3); cyl(0.13, 0.25, dark, s * (half + 0.14), 0.62, -1.55); }
+    for (let i = 0; i < 5; i++) { const t = (i + 0.5) / 5; box(sh.cw * 0.86, 0.035, 0.12, dark, 0, c2[1] + (c3[1] - c2[1]) * t + 0.05, c2[0] + (c3[0] - c2[0]) * t); }
+    for (let i = 0; i < 3; i++) box(sh.w * 0.9 - i * 0.2, 0.04, 0.3, i ? dark : paint, 0, 1.12 + i * 0.1, back + 0.2 - i * 0.05);
+    for (const x of [-0.8, -0.27, 0.27, 0.8]) box(0.04, 0.3, 0.3, dark, x, 1.17, back + 0.18);
+    for (const s of [-1, 1]) {
+      const ia = box(0.08, 0.34, 0.85, dark, s * (half + 0.05), 0.86, -1.05); ia.rotation.x = -0.35;
+      const bl = box(0.1, 0.05, 1.6, paint, s * (half + 0.06), 1.05, -0.6); bl.rotation.x = -0.05;
+    }
   }
   if (k === 'drifter') {
-    for (const s of [-1, 1]) for (const z of [1.4, -1.45]) box(0.24, 0.42, 1.35, dark, s * (half + 0.1), 0.98, z);   // flared arches
-    box(1.5, 0.12, 0.25, dark, 0, 1.7, 0.2); for (let i = 0; i < 4; i++) box(0.24, 0.16, 0.06, head, -0.54 + i * 0.36, 1.72, 0.34);   // roof light bar
-    for (const s of [-1, 1]) box(0.5, 0.4, 0.04, dark, s * 0.75, 0.5, back - 0.02);                       // mud flaps
-    box(1.4, 0.06, 0.4, paint, 0, 1.64, -1.8);
+    // off-road supercar: wide bolted arches over big knobbly tyres, a lip and sills full of spikes
+    for (const s of [-1, 1]) {
+      for (const z of [1.4, -1.45]) arch(s, z, dark, 1.22, 1.28, 1.5, 0.4);
+      const hl = box(0.5, 0.06, 0.14, head, s * 0.6, 0.83, front - 0.02); hl.rotation.z = s * -0.18;
+      box(0.46, 0.22, 0.05, dark, s * 0.52, 0.64, front + 0.04);                                           // intakes
+      const hv = box(0.32, 0.03, 0.7, dark, s * 0.38, 0.99, 1.6); hv.rotation.x = 0.16;                     // hood vents
+      cyl(0.07, 1.6, steel, s * (half + 0.12), 0.5, -0.02);                                                 // rock sliders...
+      for (let i = 0; i < 5; i++) spike(s * (half + 0.2), 0.5, -0.64 + i * 0.32, 0.045, 0.24, 0, -s * PI / 2);   // ...with spikes
+      box(0.5, 0.4, 0.04, dark, s * 0.75, 0.5, back - 0.02);                                                // mud flaps
+    }
+    box(sh.w + 0.1, 0.16, 0.3, dark, 0, 0.5, front + 0.05);
+    for (let i = 0; i < 9; i++) spike(-0.96 + i * 0.24, 0.45, front + 0.3, 0.055, 0.34, PI / 2 + 0.3);
+    const duck = box(1.6, 0.06, 0.4, paint, 0, 1.2, -1.95); duck.rotation.x = 0.25;
   }
   if (k === 'ram') {
+    // dozer: striped blade with teeth on hydraulic arms, X-braced doors, exhaust stacks
     panel([[3.05, 0.3], [2.35, 1.38], [2.2, 1.38], [2.2, 0.3]], 2.95, steel, 0, 0.05);                      // the plow
-    for (let i = -2; i <= 2; i++) { const rib = box(0.1, 1.1, 0.1, dark, i * 0.6, 0.84, 2.74); rib.rotation.x = -0.57; }
-    for (const s of [-1, 1]) box(0.12, 0.35, 1.5, paint, s * (half - 0.06), 1.38, -1.65);                 // bed walls
+    for (let i = -2; i <= 2; i++) { const rib = box(0.12, 1.1, 0.1, i & 1 ? hazard : dark, i * 0.6, 0.84, 2.74); rib.rotation.x = -0.57; }
+    for (let i = 0; i < 7; i++) spike(-1.26 + i * 0.42, 0.3, 3.15, 0.08, 0.3, PI / 2 + 0.4);               // teeth
+    for (const s of [-1, 1]) {
+      tube([s * 0.85, 0.62, 1.7], [s * 0.85, 0.9, 2.45], 0.09, steel); tube([s * 0.85, 0.62, 1.7], [s * 0.85, 0.7, 2.15], 0.13, dark);
+      for (const e of [-1, 1]) { const xb = box(0.04, 0.07, 1.5, steel, s * (half + 0.09), 0.92, 0.25); xb.rotation.x = e * 0.32; }
+      box(0.12, 0.35, 1.5, paint, s * (half - 0.06), 1.38, -1.65);                                         // bed walls
+      cyl(0.09, 0.95, steel, s * 0.98, 1.7, -0.95, 'y'); cyl(0.11, 0.08, dark, s * 0.98, 2.18, -0.95, 'y'); // exhaust stacks
+    }
     box(sh.w - 0.1, 0.35, 0.12, paint, 0, 1.38, -2.38);
     box(0.9, 0.4, 0.5, M(0x6b4f2a, { roughness: 0.9 }), 0, 1.4, -1.95);                                // a crate in the bed
     box(1.6, 0.1, 0.12, steel, 0, 1.75, -0.2);                                                              // roll bar
   }
   if (k === 'heavy') {
+    // faceted armoured car: chamfered shoulders, a V nose, slit lights, angular arches, fins, antenna
     for (const s of [-1, 1]) {
-      box(0.16, 0.66, 3.9, steel, s * (half + 0.08), 0.98, 0);                                              // side skirts
-      for (let r = 0; r < 5; r++) box(0.05, 0.08, 0.08, dark, s * (half + 0.17), 1.18, -1.6 + r * 0.8);
+      const sh1 = box(0.44, 0.07, 4.05, paint, s * (half - 0.1), 1.25, -0.22); sh1.rotation.z = s * 0.55;
+      const ck = box(0.07, 0.36, 3.4, dark, s * (sh.cw / 2 + 0.02), 1.47, -0.3); ck.rotation.z = s * 0.3;
+      const v = box(1.35, 0.46, 0.08, steel, s * 0.62, 0.82, 2.44); v.rotation.y = s * 0.35;
+      const eb = box(0.62, 0.05, 0.05, head, s * 0.72, 1.12, 2.36); eb.rotation.z = s * -0.2;
+      for (const z of [1.4, -1.45]) arch(s, z, dark, 1.3, 1.36, 1.55, 0.42);
+      box(0.14, 0.5, 1.0, steel, s * (half + 0.06), 0.85, 0);                                               // skirt between the wheels
+      for (let r = 0; r < 3; r++) box(0.05, 0.08, 0.08, dark, s * (half + 0.15), 1.02, -0.35 + r * 0.35);
+      box(0.28, 0.05, 0.9, steel, s * (half + 0.2), 0.55, 0);                                               // step
       box(0.18, 0.3, 0.5, dark, s * 0.85, 1.42, 2.05);                                                     // vision blocks
+      for (let i = 0; i < 3; i++) { const f = box(0.06, 0.3 - i * 0.07, 0.42, dark, s * (half - 0.12 - i * 0.22), 1.5, back + 0.3 + i * 0.06); f.rotation.x = 0.5; }   // rear fins
     }
     for (let i = 0; i < 3; i++) box(sh.w - 0.3, 0.04, 0.06, dark, 0, 1.15 + i * 0.07, 2.4 - i * 0.12);   // glacis plates
     box(0.5, 0.22, 0.5, dark, -0.75, 1.72, -1.5);                                                           // hatch
+    const ant = tube([0.85, 1.62, -1.85], [0.95, 2.9, -2.15], 0.018, dark);                               // antenna
   }
+  // wheels: street rims, bronze muscle rims, dark sport rims or knobbly off-road tyres; wider on the brutes
   const wheels = [];
-  const wr = k === 'heavy' || k === 'ram' ? 1.12 : k === 'scout' ? 0.95 : 1;
+  const wr = k === 'heavy' || k === 'ram' ? 1.12 : k === 'drifter' ? 1.08 : k === 'scout' ? 0.95 : 1;
+  const wg = WHEEL_GEOS[{ prowler: 'muscle', interceptor: 'sport' }[k] || (k in CAR_SHAPES ? 'offroad' : 'street')];
+  const wide = { drifter: 1.3, heavy: 1.25, ram: 1.2, scout: 1.1 }[k] || 1;
   for (const [x, z, front] of [[-1.18, 1.4, 1], [1.18, 1.4, 1], [-1.18, -1.45, 0], [1.18, -1.45, 0]]) {
     const piv = new THREE.Group(); piv.position.set(x * (k === 'heavy' ? 1.04 : 1), 0.55 * wr, z); g.add(piv);
-    const w = new THREE.Mesh(wheelGeo, tire); w.rotation.z = PI / 2; w.scale.setScalar(wr); piv.add(w);
+    const w = new THREE.Mesh(wg, tire); w.rotation.z = PI / 2; w.scale.set(wr, wr * wide, wr); piv.add(w);
     wheels.push({ piv, w, front });
   }
   const tur = new THREE.Group(); tur.position.set(0, 1.78, -0.45); g.add(tur);
