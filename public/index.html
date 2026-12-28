@@ -1705,13 +1705,17 @@ if (Tk.H) buildRelief(Tk, trackRoot);
 const TH0 = buildTheme(Tk, trackRoot);
 {
   const a = tangAng(0);
-  const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, 3), new THREE.MeshBasicMaterial({ map: checkerTex }));
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, 4.5), new THREE.MeshBasicMaterial({ map: checkerTex }));
   const h0 = TH ? TH[0] : 0;
   line.rotation.set(-PI / 2, 0, a); line.position.set(PX[0], h0 + 0.03, PZ[0]); trackRoot.add(line);
   const gan = new THREE.Group(); gan.position.set(PX[0], h0, PZ[0]); gan.rotation.y = a; trackRoot.add(gan);
   const steel = stdMat({ color: 0x3a3e45, roughness: 0.5, metalness: 0.7 });
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 9, 0.8), steel); p.position.set(s * (HALF_W + 2), 4.5, 0); gan.add(p); }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 5, 1.6, 0.9), steel); beam.position.y = 8.6; gan.add(beam);
+  // chequered boards on both verges and a chequered band under the sign: the line reads from far away
+  const chk = new THREE.MeshBasicMaterial({ map: checkerTex, side: THREE.DoubleSide });
+  for (const sx of [-1, 1]) { const bd = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.1), chk); bd.position.set(sx * (HALF_W + 1.2), 0.75, 0); bd.rotation.y = PI / 2; gan.add(bd); }
+  for (const sz of [-1, 1]) { const band = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2 + 4, 0.6), chk); band.position.set(0, 7.5, sz * 0.47); gan.add(band); }
   const [c, g] = cv(1024, 96);
   const signTex = new THREE.CanvasTexture(c);
   const drawSign = () => { g.fillStyle = '#121418'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#ffb22e'; g.font = '64px "Saira Stencil One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('IRON CIRCUIT  ·  ' + Tk.name.toUpperCase(), 512, 52); signTex.needsUpdate = true; };
@@ -3203,6 +3207,7 @@ function mergeColored(group, mat) {
   }
   if (geos.length) group.add(new THREE.Mesh(concatGeos(geos, colors), mat));
 }
+let bountyMark = null;
 function makeLabel(c) {
   const [cvs] = cv(256, 64), tex = new THREE.CanvasTexture(cvs);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
@@ -3813,7 +3818,8 @@ function handleEvent(e) {
       if (v.label) v.label.sp.visible = false;
       const pts = isArena() && MODE !== 'ball', pen = pts ? ' · −' + C.PTS_SUI + ' points' : '';
       if (mine(e.v)) feed(k ? k.name + ' t’a détruit' : (e.own ? 'Suicide : ta propre arme' : 'Suicide') + pen, 'bad');
-      else if (k && mine(e.k)) feed('Tu as détruit ' + v.name + (pts ? ' · +' + C.PTS_KILL : ''), 'good');
+      else if (k && mine(e.k)) feed('Tu as détruit ' + v.name + (pts ? ' · +' + C.PTS_KILL * (e.bty ? 2 : 1) : '') + (e.bty ? ' · prime encaissée !' : ''), 'good');
+      else if (e.bty && k) feed(k.name + ' encaisse la prime sur ' + v.name, '');
       else if (myCar && e.as && e.as.includes(myCar.id)) feed('Assistance sur ' + v.name + (pts ? ' · +' + C.PTS_ASSIST : ''), 'good');
       else feed(k ? k.name + ' a détruit ' + v.name : v.name + ' s’est suicidé' + pen, '');
       break;
@@ -3853,6 +3859,9 @@ function handleEvent(e) {
     case 'ot': feed('Égalité : prolongation, le prochain but gagne', 'bad'); break;
     case 'kick': ballS.have = false; break;
     case 'lap': if (mine(e.c)) feed(curSnap && curSnap.el ? 'Tour ' + e.lap : e.lap === LAPS ? 'Dernier tour' : 'Tour ' + e.lap + '/' + LAPS, 'good'); break;
+    case 'bty': if (mine(e.c)) feed('Ta tête est mise à prix : tous sur toi !', 'bad'); else feed('Prime sur ' + carById(e.c).name + ' : +' + C.PTS_KILL + ' points à qui le détruit', ''); break;
+    case 'boost': if (mine(e.c)) feed(e.k === 'near' ? 'Frôlé ! Turbo +12 %' : e.k === 'draft' ? 'Aspiration : vitesse et turbo en hausse' : 'Belle glisse : le turbo se recharge', 'good'); break;
+    case 'cut': if (mine(e.c)) feed('Coupe hors piste : ' + e.m + ' m non comptés, reviens sur la route', 'bad'); break;
     case 'fin': if (mine(e.c)) feed('Drapeau à damier !', 'good'); else feed(carById(e.c).name + ' passe la ligne', ''); break;
   }
 }
@@ -5308,6 +5317,20 @@ function updateVisuals(dt, time) {
   trGeo.attributes.position.needsUpdate = true;
   for (const g of padGlows) g.material.opacity = 0.25 + 0.15 * Math.sin(time * 5);
   updatePads(time);
+  // the bounty: a pulsing red target over the leader's car
+  {
+    const bt = MODE === 'arena' && curSnap && mode === 'race' && curSnap.bt >= 0 ? curSnap.bt : -1, bc = bt >= 0 ? carById(bt) : null;
+    if (bc && !bountyMark) {
+      const [c, g] = cv(128, 160); g.strokeStyle = '#ff3b2a'; g.lineWidth = 9; g.beginPath(); g.arc(64, 60, 40, 0, TAU); g.stroke(); g.beginPath(); g.arc(64, 60, 14, 0, TAU); g.fillStyle = '#ff3b2a'; g.fill();
+      for (const [x0, y0, x1, y1] of [[64, 4, 64, 30], [64, 90, 64, 116], [8, 60, 34, 60], [94, 60, 120, 60]]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+      g.font = '700 30px "Saira Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.strokeText('PRIME', 64, 150); g.fillStyle = '#ff3b2a'; g.fillText('PRIME', 64, 150);
+      bountyMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false })); bountyMark.renderOrder = 5; scene.add(bountyMark);
+    }
+    if (bountyMark) {
+      bountyMark.visible = !!(bc && bc.st && bc.st.alive);
+      if (bountyMark.visible) { bountyMark.position.set(bc.g.position.x, bc.g.position.y + 6.2, bc.g.position.z); const k = 2.2 * (1 + 0.08 * Math.sin(time * 6)); bountyMark.scale.set(k, k * 1.25, 1); }
+    }
+  }
   const vt = MODE === 'arena' && curSnap && mode === 'race' ? curSnap.vt || 0 : 0;
   ventGlowMat.opacity = vt === 1 ? ((time * 4) % 1 < 0.5 ? 0.35 : 0.05) : vt === 2 ? 0.4 + 0.15 * Math.sin(time * 30) : 0;
   if (vt === 2) for (const v of MAP.vents) for (let k = 0; k < 3; k++) {
@@ -5527,6 +5550,7 @@ function drawArenaMap() {
     mg.fillStyle = c.st.alive ? hex(c.color) : '#444';
     mg.beginPath(); mg.arc(M.X(c.st.x), M.Y(c.st.z), c.human ? 7 : 6, 0, TAU); mg.fill();
     mg.strokeStyle = c.human ? '#ece6d6' : '#000'; mg.lineWidth = 2; mg.stroke();
+    if (curSnap && curSnap.bt === c.id && c.st.alive) { mg.strokeStyle = '#ff3b2a'; mg.lineWidth = 2.5; mg.beginPath(); mg.arc(M.X(c.st.x), M.Y(c.st.z), 12, 0, TAU); mg.stroke(); }
   }
   if (myCar && myCar.st) {
     const p = myCar.st;

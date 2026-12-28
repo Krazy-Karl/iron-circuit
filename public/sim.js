@@ -867,7 +867,7 @@ function carPhysics(T, c, ctl, dt, onWall) {
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
   else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
   const offK = !air && c.off ? c.off : 0;   // semi-open circuit: on the grass, gravel or sand
-  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK);
+  const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1.05 : 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK);
   if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
@@ -1018,11 +1018,15 @@ function carContact(a, b) {
   // normal points from a towards b
   return { nx: -qx / d, nz: -qz / d, pen: CAP_R * 2 - d, x: b.x + t * d2x + qx / 2, z: b.z + t * d2z + qz / 2 };
 }
+// mean distance between two samples of the main road (metres)
+function sampleLen(T) { if (!T.ds) { let L = 0; for (let i = 0; i < T.N; i++) { const j = (i + 1) % T.N; L += Math.hypot(T.PX[j] - T.PX[i], T.PZ[j] - T.PZ[i]); } T.ds = L / T.N; } return T.ds; }
 function updateProgress(T, c) {
   const N = T.N;
   let d = c.idx - c.prevIdx;
   if (d < -N / 2) d += N; else if (d > N / 2) d -= N;
-  if (T.open && c.off > 0.5) d = clamp(d, -2, 2);
+  // off the road a jump of the nearest sample is a cut across the grass: it does not count
+  // (the distance skipped is remembered, so the driver can be told)
+  if (T.open && c.off > 0.5) { const k = clamp(d, -2, 2); if (d > k) c.cutLost = (c.cutLost || 0) + d - k; d = k; }
   c.progress += d; c.prevIdx = c.idx;
 }
 
@@ -1032,6 +1036,8 @@ function createRace(T, opts) {
   const D = DIFFS[opts.diff] || DIFFS.detenu;
   const ARENA_MODE = T.kind === 'arena', ARM = ARENA_MODE ? C.ARENA_ARM : C.ARM_DELAY, BALL = !!T.ball;
   const HILL = ARENA_MODE && !BALL && opts.rules === 'hill', SURV = ARENA_MODE && !BALL && opts.rules === 'surv';
+  // free-for-all arena: a bounty on the leader's head, worth a second kill to whoever takes it
+  const BOUNTY = ARENA_MODE && !BALL && !HILL && !SURV;
   const ELIM = !ARENA_MODE && !!opts.elim, EVENTS = !ARENA_MODE && !!opts.events;
   const R = {
     mode: HILL ? 'hill' : SURV ? 'surv' : ARENA_MODE ? T.mode : 'race', over: false, warned: 0, vent: 0,
@@ -1299,6 +1305,8 @@ function createRace(T, opts) {
     c.vx += rnd(-4, 4); c.vz += rnd(-4, 4);
     const k = src && src !== c ? src : src !== c && c.lastHitBy && c.lastHitBy !== c && R.time - (c.lastHitT || 0) < CREDIT_T ? c.lastHitBy : null;
     if (k) k.kills++; else c.sui = (c.sui || 0) + 1;
+    const bty = BOUNTY && k && c.id === R.bty;
+    if (bty) { k.btyN = (k.btyN || 0) + 1; R.bty = -1; R.btyCd = 6; }
     const as = [];
     for (const id in c.hurt) {
       const h = c.hurt[id], a = R.cars[+id];
@@ -1311,9 +1319,9 @@ function createRace(T, opts) {
       else { c.respawnT = 9999; c.out = true; ev({ e: 'out', c: c.id }); }
     }
     ev({ e: 'boom', x: r2(c.x), y: r2(c.y || 0), z: r2(c.z), b: 1.25 });
-    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0, as });
+    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0, as, bty: bty ? 1 : 0 });
   }
-  const score = c => HILL ? Math.floor(c.hillT || 0) + (c.kills - (c.sui || 0)) * C.HILL_KILL : arenaScore(c.kills, c.assists, c.dmgOut, c.sui || 0);
+  const score = c => HILL ? Math.floor(c.hillT || 0) + (c.kills - (c.sui || 0)) * C.HILL_KILL : arenaScore(c.kills, c.assists, c.dmgOut, c.sui || 0) + (c.btyN || 0) * C.PTS_KILL;
   function respawn(c) {
     if (ARENA_MODE) {
       // reappear at the spawn point farthest from any living opponent
@@ -1380,6 +1388,29 @@ function createRace(T, opts) {
   }
   const stepCar = (c, ctl, dt) => carPhysics(T, c, ctl, dt, onWall);
   const crash = (c, amt, src, imp) => { if (opts.crashLog) opts.crashLog.push({ car: c.loadout.car, by: src.loadout.car, amt, imp }); damage(c, amt, src); };
+  // turbo earned by driving well: slipstream behind a car, a near miss when overtaking, a long drift
+  function driveBonuses(dt) {
+    const cars = R.cars;
+    for (const a of cars) {
+      a.draft = 0; if (a.nearT > 0) a.nearT -= dt; if (a.sayT > 0) a.sayT -= dt;
+      if (!a.alive) continue;
+      const sp = Math.hypot(a.vx, a.vz), fx = Math.sin(a.h), fz = Math.cos(a.h);
+      if (sp > 18) for (const b of cars) {
+        if (b === a || !b.alive || Math.abs((a.y || 0) - (b.y || 0)) > 2) continue;
+        const rx = b.x - a.x, rz = b.z - a.z, ahead = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
+        if (ahead > 4 && ahead < 16 && side < 1.8) a.draft = 1;
+        if (Math.abs(ahead) < 2.5 && side > 2.4 && side < 3.4 && sp - Math.hypot(b.vx, b.vz) > 6 && !(a.nearT > 0)) {
+          a.nitro = Math.min(1, a.nitro + 0.12); a.nearT = 2; ev({ e: 'boost', c: a.id, k: 'near' });
+        }
+      }
+      if (a.draft) { a.nitro = Math.min(1, a.nitro + dt * 0.09); a.draftT = (a.draftT || 0) + dt; } else a.draftT = 0;
+      a.driftT = a.drifting ? (a.driftT || 0) + dt : 0;
+      if (!(a.sayT > 0)) {
+        if (a.draftT > 1.2) { ev({ e: 'boost', c: a.id, k: 'draft' }); a.sayT = 8; }
+        else if (a.driftT > 1.2) { ev({ e: 'boost', c: a.id, k: 'drift' }); a.sayT = 8; }
+      }
+    }
+  }
   function carCollisions() {
     const cars = R.cars;
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
@@ -1523,7 +1554,7 @@ function createRace(T, opts) {
           if (o === c || !o.alive || o.finished || o.invuln > 0 || (SURV && o.side === c.side)) continue;
           const d = Math.hypot(o.x - c.x, o.z - c.z);
           if ((d > 58 && !SURV) || Math.abs((o.y || 0) - (c.y || 0)) > (SURV ? 8 : 5)) continue;   // survival: the waves hunt the players wherever they are
-          const score = d - (o.human ? 18 * D.aggr : 0);
+          const score = d - (o.human ? 18 * D.aggr : 0) - (BOUNTY && o.id === R.bty ? 20 : 0);
           if (score < best) { best = score; a.target = o; }
         }
       }
@@ -1938,6 +1969,16 @@ function createRace(T, opts) {
       if (c.alive && c.hazard && (c.hazard === 'water' || (c.y || 0) < -6)) { ev({ e: c.hazard === 'water' ? 'splash' : 'fall', x: r2(c.x), z: r2(c.z), c: c.id }); kill(c, null); }
     }
     carCollisions();
+    driveBonuses(dt);
+    if (BOUNTY && R.phase === 'race') {
+      // the target: the clear leader (30 points and 10 ahead of the next); it stays on them while they lead
+      if (R.btyCd > 0) R.btyCd -= dt;
+      let a = null, b = null; for (const c of R.cars) { const v = score(c); if (!a || v > a.v) { b = a; a = { c, v }; } else if (!b || v > b.v) b = { c, v }; }
+      const cur = R.bty >= 0 ? R.cars[R.bty] : null;
+      let nb = cur && a && a.c === cur ? R.bty : -1;
+      if (nb < 0 && !(R.btyCd > 0) && a && a.v >= 30 && a.v - (b ? b.v : 0) >= 10) nb = a.c.id;
+      if (nb !== R.bty) { R.bty = nb; if (nb >= 0) ev({ e: 'bty', c: nb }); }
+    }
     if (BALL && R.phase !== 'countdown') ballStep(dt);
     if (BALL && R.goalT > 0 && (R.goalT -= dt) <= 0 && !R.over) kickoff();
     for (const b of R.barrels) {
@@ -2112,6 +2153,7 @@ function createRace(T, opts) {
     if (!ARENA_MODE && R.phase === 'race') {
       for (const c of R.cars) {
         if (c.finished || c.out) continue;
+        if (c.cutLost > 20) { ev({ e: 'cut', c: c.id, m: Math.round(c.cutLost * sampleLen(T)) }); c.cutLost = 0; }
         if (!ELIM && c.progress >= T.laps * N) {
           c.finished = true; c.finishTime = R.raceTime;
           ev({ e: 'fin', c: c.id });
@@ -2243,7 +2285,7 @@ function createRace(T, opts) {
 
   function snapshot() {
     const out = {
-      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit,
+      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit, bt: BOUNTY ? R.bty : -1,
       c: R.cars.map(c => [
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),

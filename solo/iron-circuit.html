@@ -1489,7 +1489,7 @@ function carPhysics(T, c, ctl, dt, onWall) {
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
   else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
   const offK = !air && c.off ? c.off : 0;   // semi-open circuit: on the grass, gravel or sand
-  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK);
+  const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1.05 : 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK);
   if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
@@ -1640,11 +1640,15 @@ function carContact(a, b) {
   // normal points from a towards b
   return { nx: -qx / d, nz: -qz / d, pen: CAP_R * 2 - d, x: b.x + t * d2x + qx / 2, z: b.z + t * d2z + qz / 2 };
 }
+// mean distance between two samples of the main road (metres)
+function sampleLen(T) { if (!T.ds) { let L = 0; for (let i = 0; i < T.N; i++) { const j = (i + 1) % T.N; L += Math.hypot(T.PX[j] - T.PX[i], T.PZ[j] - T.PZ[i]); } T.ds = L / T.N; } return T.ds; }
 function updateProgress(T, c) {
   const N = T.N;
   let d = c.idx - c.prevIdx;
   if (d < -N / 2) d += N; else if (d > N / 2) d -= N;
-  if (T.open && c.off > 0.5) d = clamp(d, -2, 2);
+  // off the road a jump of the nearest sample is a cut across the grass: it does not count
+  // (the distance skipped is remembered, so the driver can be told)
+  if (T.open && c.off > 0.5) { const k = clamp(d, -2, 2); if (d > k) c.cutLost = (c.cutLost || 0) + d - k; d = k; }
   c.progress += d; c.prevIdx = c.idx;
 }
 
@@ -1654,6 +1658,8 @@ function createRace(T, opts) {
   const D = DIFFS[opts.diff] || DIFFS.detenu;
   const ARENA_MODE = T.kind === 'arena', ARM = ARENA_MODE ? C.ARENA_ARM : C.ARM_DELAY, BALL = !!T.ball;
   const HILL = ARENA_MODE && !BALL && opts.rules === 'hill', SURV = ARENA_MODE && !BALL && opts.rules === 'surv';
+  // free-for-all arena: a bounty on the leader's head, worth a second kill to whoever takes it
+  const BOUNTY = ARENA_MODE && !BALL && !HILL && !SURV;
   const ELIM = !ARENA_MODE && !!opts.elim, EVENTS = !ARENA_MODE && !!opts.events;
   const R = {
     mode: HILL ? 'hill' : SURV ? 'surv' : ARENA_MODE ? T.mode : 'race', over: false, warned: 0, vent: 0,
@@ -1921,6 +1927,8 @@ function createRace(T, opts) {
     c.vx += rnd(-4, 4); c.vz += rnd(-4, 4);
     const k = src && src !== c ? src : src !== c && c.lastHitBy && c.lastHitBy !== c && R.time - (c.lastHitT || 0) < CREDIT_T ? c.lastHitBy : null;
     if (k) k.kills++; else c.sui = (c.sui || 0) + 1;
+    const bty = BOUNTY && k && c.id === R.bty;
+    if (bty) { k.btyN = (k.btyN || 0) + 1; R.bty = -1; R.btyCd = 6; }
     const as = [];
     for (const id in c.hurt) {
       const h = c.hurt[id], a = R.cars[+id];
@@ -1933,9 +1941,9 @@ function createRace(T, opts) {
       else { c.respawnT = 9999; c.out = true; ev({ e: 'out', c: c.id }); }
     }
     ev({ e: 'boom', x: r2(c.x), y: r2(c.y || 0), z: r2(c.z), b: 1.25 });
-    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0, as });
+    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0, as, bty: bty ? 1 : 0 });
   }
-  const score = c => HILL ? Math.floor(c.hillT || 0) + (c.kills - (c.sui || 0)) * C.HILL_KILL : arenaScore(c.kills, c.assists, c.dmgOut, c.sui || 0);
+  const score = c => HILL ? Math.floor(c.hillT || 0) + (c.kills - (c.sui || 0)) * C.HILL_KILL : arenaScore(c.kills, c.assists, c.dmgOut, c.sui || 0) + (c.btyN || 0) * C.PTS_KILL;
   function respawn(c) {
     if (ARENA_MODE) {
       // reappear at the spawn point farthest from any living opponent
@@ -2002,6 +2010,29 @@ function createRace(T, opts) {
   }
   const stepCar = (c, ctl, dt) => carPhysics(T, c, ctl, dt, onWall);
   const crash = (c, amt, src, imp) => { if (opts.crashLog) opts.crashLog.push({ car: c.loadout.car, by: src.loadout.car, amt, imp }); damage(c, amt, src); };
+  // turbo earned by driving well: slipstream behind a car, a near miss when overtaking, a long drift
+  function driveBonuses(dt) {
+    const cars = R.cars;
+    for (const a of cars) {
+      a.draft = 0; if (a.nearT > 0) a.nearT -= dt; if (a.sayT > 0) a.sayT -= dt;
+      if (!a.alive) continue;
+      const sp = Math.hypot(a.vx, a.vz), fx = Math.sin(a.h), fz = Math.cos(a.h);
+      if (sp > 18) for (const b of cars) {
+        if (b === a || !b.alive || Math.abs((a.y || 0) - (b.y || 0)) > 2) continue;
+        const rx = b.x - a.x, rz = b.z - a.z, ahead = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
+        if (ahead > 4 && ahead < 16 && side < 1.8) a.draft = 1;
+        if (Math.abs(ahead) < 2.5 && side > 2.4 && side < 3.4 && sp - Math.hypot(b.vx, b.vz) > 6 && !(a.nearT > 0)) {
+          a.nitro = Math.min(1, a.nitro + 0.12); a.nearT = 2; ev({ e: 'boost', c: a.id, k: 'near' });
+        }
+      }
+      if (a.draft) { a.nitro = Math.min(1, a.nitro + dt * 0.09); a.draftT = (a.draftT || 0) + dt; } else a.draftT = 0;
+      a.driftT = a.drifting ? (a.driftT || 0) + dt : 0;
+      if (!(a.sayT > 0)) {
+        if (a.draftT > 1.2) { ev({ e: 'boost', c: a.id, k: 'draft' }); a.sayT = 8; }
+        else if (a.driftT > 1.2) { ev({ e: 'boost', c: a.id, k: 'drift' }); a.sayT = 8; }
+      }
+    }
+  }
   function carCollisions() {
     const cars = R.cars;
     for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
@@ -2145,7 +2176,7 @@ function createRace(T, opts) {
           if (o === c || !o.alive || o.finished || o.invuln > 0 || (SURV && o.side === c.side)) continue;
           const d = Math.hypot(o.x - c.x, o.z - c.z);
           if ((d > 58 && !SURV) || Math.abs((o.y || 0) - (c.y || 0)) > (SURV ? 8 : 5)) continue;   // survival: the waves hunt the players wherever they are
-          const score = d - (o.human ? 18 * D.aggr : 0);
+          const score = d - (o.human ? 18 * D.aggr : 0) - (BOUNTY && o.id === R.bty ? 20 : 0);
           if (score < best) { best = score; a.target = o; }
         }
       }
@@ -2560,6 +2591,16 @@ function createRace(T, opts) {
       if (c.alive && c.hazard && (c.hazard === 'water' || (c.y || 0) < -6)) { ev({ e: c.hazard === 'water' ? 'splash' : 'fall', x: r2(c.x), z: r2(c.z), c: c.id }); kill(c, null); }
     }
     carCollisions();
+    driveBonuses(dt);
+    if (BOUNTY && R.phase === 'race') {
+      // the target: the clear leader (30 points and 10 ahead of the next); it stays on them while they lead
+      if (R.btyCd > 0) R.btyCd -= dt;
+      let a = null, b = null; for (const c of R.cars) { const v = score(c); if (!a || v > a.v) { b = a; a = { c, v }; } else if (!b || v > b.v) b = { c, v }; }
+      const cur = R.bty >= 0 ? R.cars[R.bty] : null;
+      let nb = cur && a && a.c === cur ? R.bty : -1;
+      if (nb < 0 && !(R.btyCd > 0) && a && a.v >= 30 && a.v - (b ? b.v : 0) >= 10) nb = a.c.id;
+      if (nb !== R.bty) { R.bty = nb; if (nb >= 0) ev({ e: 'bty', c: nb }); }
+    }
     if (BALL && R.phase !== 'countdown') ballStep(dt);
     if (BALL && R.goalT > 0 && (R.goalT -= dt) <= 0 && !R.over) kickoff();
     for (const b of R.barrels) {
@@ -2734,6 +2775,7 @@ function createRace(T, opts) {
     if (!ARENA_MODE && R.phase === 'race') {
       for (const c of R.cars) {
         if (c.finished || c.out) continue;
+        if (c.cutLost > 20) { ev({ e: 'cut', c: c.id, m: Math.round(c.cutLost * sampleLen(T)) }); c.cutLost = 0; }
         if (!ELIM && c.progress >= T.laps * N) {
           c.finished = true; c.finishTime = R.raceTime;
           ev({ e: 'fin', c: c.id });
@@ -2865,7 +2907,7 @@ function createRace(T, opts) {
 
   function snapshot() {
     const out = {
-      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit,
+      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit, bt: BOUNTY ? R.bty : -1,
       c: R.cars.map(c => [
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),
@@ -4008,13 +4050,17 @@ if (Tk.H) buildRelief(Tk, trackRoot);
 const TH0 = buildTheme(Tk, trackRoot);
 {
   const a = tangAng(0);
-  const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, 3), new THREE.MeshBasicMaterial({ map: checkerTex }));
+  const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, 4.5), new THREE.MeshBasicMaterial({ map: checkerTex }));
   const h0 = TH ? TH[0] : 0;
   line.rotation.set(-PI / 2, 0, a); line.position.set(PX[0], h0 + 0.03, PZ[0]); trackRoot.add(line);
   const gan = new THREE.Group(); gan.position.set(PX[0], h0, PZ[0]); gan.rotation.y = a; trackRoot.add(gan);
   const steel = stdMat({ color: 0x3a3e45, roughness: 0.5, metalness: 0.7 });
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 9, 0.8), steel); p.position.set(s * (HALF_W + 2), 4.5, 0); gan.add(p); }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 5, 1.6, 0.9), steel); beam.position.y = 8.6; gan.add(beam);
+  // chequered boards on both verges and a chequered band under the sign: the line reads from far away
+  const chk = new THREE.MeshBasicMaterial({ map: checkerTex, side: THREE.DoubleSide });
+  for (const sx of [-1, 1]) { const bd = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.1), chk); bd.position.set(sx * (HALF_W + 1.2), 0.75, 0); bd.rotation.y = PI / 2; gan.add(bd); }
+  for (const sz of [-1, 1]) { const band = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2 + 4, 0.6), chk); band.position.set(0, 7.5, sz * 0.47); gan.add(band); }
   const [c, g] = cv(1024, 96);
   const signTex = new THREE.CanvasTexture(c);
   const drawSign = () => { g.fillStyle = '#121418'; g.fillRect(0, 0, 1024, 96); g.fillStyle = '#ffb22e'; g.font = '64px "Saira Stencil One", Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('IRON CIRCUIT  ·  ' + Tk.name.toUpperCase(), 512, 52); signTex.needsUpdate = true; };
@@ -5506,6 +5552,7 @@ function mergeColored(group, mat) {
   }
   if (geos.length) group.add(new THREE.Mesh(concatGeos(geos, colors), mat));
 }
+let bountyMark = null;
 function makeLabel(c) {
   const [cvs] = cv(256, 64), tex = new THREE.CanvasTexture(cvs);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
@@ -6116,7 +6163,8 @@ function handleEvent(e) {
       if (v.label) v.label.sp.visible = false;
       const pts = isArena() && MODE !== 'ball', pen = pts ? ' · −' + C.PTS_SUI + ' points' : '';
       if (mine(e.v)) feed(k ? k.name + ' t’a détruit' : (e.own ? 'Suicide : ta propre arme' : 'Suicide') + pen, 'bad');
-      else if (k && mine(e.k)) feed('Tu as détruit ' + v.name + (pts ? ' · +' + C.PTS_KILL : ''), 'good');
+      else if (k && mine(e.k)) feed('Tu as détruit ' + v.name + (pts ? ' · +' + C.PTS_KILL * (e.bty ? 2 : 1) : '') + (e.bty ? ' · prime encaissée !' : ''), 'good');
+      else if (e.bty && k) feed(k.name + ' encaisse la prime sur ' + v.name, '');
       else if (myCar && e.as && e.as.includes(myCar.id)) feed('Assistance sur ' + v.name + (pts ? ' · +' + C.PTS_ASSIST : ''), 'good');
       else feed(k ? k.name + ' a détruit ' + v.name : v.name + ' s’est suicidé' + pen, '');
       break;
@@ -6156,6 +6204,9 @@ function handleEvent(e) {
     case 'ot': feed('Égalité : prolongation, le prochain but gagne', 'bad'); break;
     case 'kick': ballS.have = false; break;
     case 'lap': if (mine(e.c)) feed(curSnap && curSnap.el ? 'Tour ' + e.lap : e.lap === LAPS ? 'Dernier tour' : 'Tour ' + e.lap + '/' + LAPS, 'good'); break;
+    case 'bty': if (mine(e.c)) feed('Ta tête est mise à prix : tous sur toi !', 'bad'); else feed('Prime sur ' + carById(e.c).name + ' : +' + C.PTS_KILL + ' points à qui le détruit', ''); break;
+    case 'boost': if (mine(e.c)) feed(e.k === 'near' ? 'Frôlé ! Turbo +12 %' : e.k === 'draft' ? 'Aspiration : vitesse et turbo en hausse' : 'Belle glisse : le turbo se recharge', 'good'); break;
+    case 'cut': if (mine(e.c)) feed('Coupe hors piste : ' + e.m + ' m non comptés, reviens sur la route', 'bad'); break;
     case 'fin': if (mine(e.c)) feed('Drapeau à damier !', 'good'); else feed(carById(e.c).name + ' passe la ligne', ''); break;
   }
 }
@@ -7611,6 +7662,20 @@ function updateVisuals(dt, time) {
   trGeo.attributes.position.needsUpdate = true;
   for (const g of padGlows) g.material.opacity = 0.25 + 0.15 * Math.sin(time * 5);
   updatePads(time);
+  // the bounty: a pulsing red target over the leader's car
+  {
+    const bt = MODE === 'arena' && curSnap && mode === 'race' && curSnap.bt >= 0 ? curSnap.bt : -1, bc = bt >= 0 ? carById(bt) : null;
+    if (bc && !bountyMark) {
+      const [c, g] = cv(128, 160); g.strokeStyle = '#ff3b2a'; g.lineWidth = 9; g.beginPath(); g.arc(64, 60, 40, 0, TAU); g.stroke(); g.beginPath(); g.arc(64, 60, 14, 0, TAU); g.fillStyle = '#ff3b2a'; g.fill();
+      for (const [x0, y0, x1, y1] of [[64, 4, 64, 30], [64, 90, 64, 116], [8, 60, 34, 60], [94, 60, 120, 60]]) { g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
+      g.font = '700 30px "Saira Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#000'; g.strokeText('PRIME', 64, 150); g.fillStyle = '#ff3b2a'; g.fillText('PRIME', 64, 150);
+      bountyMark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false })); bountyMark.renderOrder = 5; scene.add(bountyMark);
+    }
+    if (bountyMark) {
+      bountyMark.visible = !!(bc && bc.st && bc.st.alive);
+      if (bountyMark.visible) { bountyMark.position.set(bc.g.position.x, bc.g.position.y + 6.2, bc.g.position.z); const k = 2.2 * (1 + 0.08 * Math.sin(time * 6)); bountyMark.scale.set(k, k * 1.25, 1); }
+    }
+  }
   const vt = MODE === 'arena' && curSnap && mode === 'race' ? curSnap.vt || 0 : 0;
   ventGlowMat.opacity = vt === 1 ? ((time * 4) % 1 < 0.5 ? 0.35 : 0.05) : vt === 2 ? 0.4 + 0.15 * Math.sin(time * 30) : 0;
   if (vt === 2) for (const v of MAP.vents) for (let k = 0; k < 3; k++) {
@@ -7830,6 +7895,7 @@ function drawArenaMap() {
     mg.fillStyle = c.st.alive ? hex(c.color) : '#444';
     mg.beginPath(); mg.arc(M.X(c.st.x), M.Y(c.st.z), c.human ? 7 : 6, 0, TAU); mg.fill();
     mg.strokeStyle = c.human ? '#ece6d6' : '#000'; mg.lineWidth = 2; mg.stroke();
+    if (curSnap && curSnap.bt === c.id && c.st.alive) { mg.strokeStyle = '#ff3b2a'; mg.lineWidth = 2.5; mg.beginPath(); mg.arc(M.X(c.st.x), M.Y(c.st.z), 12, 0, TAU); mg.stroke(); }
   }
   if (myCar && myCar.st) {
     const p = myCar.st;
