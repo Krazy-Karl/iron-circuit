@@ -177,6 +177,17 @@ body.solo .lanOnly{display:none!important}
 .teams p em{font-style:normal;font-size:11px;letter-spacing:.12em;color:var(--dim);margin-left:6px}
 .kickish,.teams button{font:600 12px var(--f-ui);letter-spacing:.08em;background:transparent;color:var(--dim);border:1px solid var(--line);padding:4px 8px;cursor:pointer;white-space:nowrap}
 .kickish:hover,.teams button:hover{color:var(--bone);border-color:var(--bone)}
+.joinAddr{display:flex;gap:16px;align-items:center;justify-content:space-between}
+#qr{flex:none;width:132px;height:132px;background:#fff;image-rendering:pixelated}
+@media (max-width:560px){#qr{width:104px;height:104px}}
+.awards{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.awards:empty{display:none}
+.awards div{background:var(--plate-2);border-top:3px solid var(--c);padding:8px 10px;display:grid;gap:2px}
+.awards b{font:400 20px/1 var(--f-display);color:var(--sodium)}
+.awards span{font-size:16px;font-weight:700}
+.awards small{font-size:12px;color:var(--dim);letter-spacing:.04em}
+.season{display:grid;gap:8px}
+.season table{font-size:15px}.season td{padding:5px 8px}
 .pcards.compact{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.pcards.compact .pc-lo{display:none}.pcards.compact li{padding:6px 10px}
 .pcards .kick{font:600 12px var(--f-ui);letter-spacing:.1em;background:transparent;color:var(--dim);border:1px solid var(--line);padding:4px 8px;cursor:pointer}
 .pcards .kick:hover,.pcards .kick.arm{color:var(--blood);border-color:var(--blood)}
@@ -471,7 +482,10 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
       <p class="note" id="bestNote"></p>
     </section>
     <div class="lanOnly lobbyPlayers">
-      <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span></div>
+      <div class="joinAddr">
+        <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span><span class="note">Sur un téléphone, scanne le code avec l’appareil photo.</span></div>
+        <canvas id="qr" width="132" height="132" aria-label="QR code de l’adresse du jeu"></canvas>
+      </div>
       <ul id="players" class="pcards"></ul>
       <p class="note" id="slotsNote"></p>
       <label class="row" for="specInput" style="gap:10px;font-size:17px;cursor:pointer"><input type="checkbox" id="specInput" style="width:20px;height:20px;accent-color:var(--sodium)"> Je regarde seulement (sans piloter). Idéal sur le PC qui héberge.</label>
@@ -495,9 +509,15 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
       </table>
     </div>
     <p class="note c-arnote" id="resPts" hidden>Points : 10 par destruction (dernier coup), 5 par assistance, 1 par tranche de 50 dégâts, −10 par suicide.</p>
+    <div class="awards" id="resAwards"></div>
+    <section class="season" id="seasonBox" hidden>
+      <div class="row" style="justify-content:space-between"><span class="lbl">CLASSEMENT DE LA SOIRÉE</span><button type="button" class="kickish" id="seasonReset">Remettre à zéro</button></div>
+      <div class="tblwrap"><table id="seasonTable"><thead><tr><th>#</th><th>PILOTE</th><th class="num">PARTIES</th><th class="num">VICTOIRES</th><th class="num">CETTE PARTIE</th><th class="num">POINTS</th></tr></thead><tbody></tbody></table></div>
+      <p class="note">Points par partie : 10, 8, 6, 5, 4 et 3 selon la place ; en Balle 8 la victoire, 5 le nul, 3 la défaite, +1 par but. Les parties arrêtées par l’hôte ne comptent pas.</p>
+    </section>
     <ul class="pcards compact lanOnly" id="resPlayers"></ul>
     <p class="cdBig" id="resCd" hidden></p>
-    <div class="row">
+    <div class="row lnav">
       <button type="button" class="btn" id="nextRaceBtn">Course suivante</button>
       <button type="button" class="btn ghost" id="resGarageBtn">Garage</button>
       <button type="button" class="btn ghost" id="resSetupBtn">Changer de mode ou de carte</button>
@@ -575,6 +595,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
 
 <script src="three.min.js"></script>
 <script src="sim.js"></script>
+<script src="qrcode.js"></script>
 <script>
 // if the game script fails to start, say why in the menu instead of hanging on "Connexion au serveur…"
 addEventListener('error', e => {
@@ -2220,6 +2241,7 @@ function onMsg(m) {
   else if (m.t === 's') onSnap(m);
   else if (m.t === 'results') onResults(m);
   else if (m.t === 'paused') setServerPaused(m.on);
+  else if (m.t === 'season') renderSeason(m.rows);
   else if (m.t === 'deadline') feed('Fin de course dans ' + m.s + ' s', 'bad');
   else if (m.t === 'pong') { perf.ping = performance.now() - m.c; perf.sv = { tps: m.tps, busy: m.busy, q: m.q, iq: m.iq, qt: m.qt, st: m.st, dr: m.dr }; }
   else if (m.t === 'notice') { $('slotsNote').textContent = m.txt; $('gWait').textContent = m.txt; }
@@ -2402,6 +2424,16 @@ function playerCards(ul, m, isHost, showReady) {
     li.append(top, st, lo); ul.appendChild(li);
   }
 }
+// QR code of the game address (qrcode.js, MIT), so a phone can join by scanning it
+function drawQR(url) {
+  const cv = $('qr');
+  if (cv.dataset.u === url || typeof qrcode !== 'function') { if (typeof qrcode !== 'function') cv.hidden = true; return; }
+  cv.dataset.u = url;
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  const n = q.getModuleCount(), g = cv.getContext('2d'), px = Math.floor(cv.width / (n + 4)), off = Math.floor((cv.width - px * n) / 2);
+  g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(off + c * px, off + r * px, px, px);
+}
 function readyLine(m) {
   const ids = racerIds(m), r = m.players.filter(p => ids.has(p.id)), n = r.filter(p => p.ready).length;
   const waiting = r.filter(p => !p.ready).map(p => p.name);
@@ -2443,6 +2475,7 @@ function onLobby(m) {
   $('waitNote').textContent = isHost ? '' : m.step === 'mode' ? (vote ? 'Vote, puis l’hôte passe à la carte.' : 'L’hôte choisit le mode de jeu…') : 'L’hôte choisit la carte et les réglages…';
   if (!SOLO) {
     $('addr').textContent = m.addrs && m.addrs.length ? m.addrs.join('  ·  ') : location.origin;
+    drawQR(m.addrs && m.addrs.length ? m.addrs[0] : location.origin);
     playerCards($('players'), m, isHost, false);
     $('specInput').checked = !!(meP && meP.spec);
     const nR = ids.size, ai = m.ai === 'none' ? 0 : Math.max(0, C.MAX_CARS - nR), nSpec = m.players.length - nR;
@@ -2809,9 +2842,58 @@ function onResults(m) {
     if (!best || me.time < best) { store.set(key, String(me.time)); $('resEyebrow').textContent = 'Nouveau record : ' + fmtTime(me.time); }
   }
   if (m.stopped) $('resEyebrow').textContent = 'Partie arrêtée par l’hôte · ' + $('resEyebrow').textContent;
+  renderAwards(m.rows, md);
+  if (SOLO) { S.seasonAdd(soloSeason, m.rows, md, fsc); renderSeason(S.seasonRows(soloSeason)); }
+  else renderSeason(m.season);
   if (lastLobby) onLobby(lastLobby);
   showOnly('results');
 }
+// end-of-match titles, from the results table only (the same in solo and on the LAN)
+function awards(rows, md) {
+  const out = [], used = new Set();
+  const give = (title, r, detail) => { if (!r || out.length >= 5) return; out.push({ title, r, detail }); used.add(title); };
+  const top = (f, min) => { let b = null, bv = min; for (const r of rows) { const v = f(r); if (v > bv) { bv = v; b = r; } } return b ? [b, bv] : [null, 0]; };
+  const pl = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+  if (md === 'ball') {
+    let [r, v] = top(x => x.kills || 0, 0); if (r) give('Buteur', r, pl(v, 'but'));
+  } else {
+    let [r, v] = top(x => x.kills || 0, 0); if (r) give('Chasseur', r, pl(v, 'destruction'));
+  }
+  let [r, v] = top(x => x.dmg || 0, 0); if (r && md !== 'ball') give('Gros bras', r, v + ' dégâts infligés');
+  if (md !== 'race' && md !== 'ball') { [r, v] = top(x => x.assists || 0, 0); if (r) give('Roi des assistances', r, pl(v, 'assistance')); }
+  // kill thief: at least 2 kills, and the least damage per kill
+  [r, v] = top(x => (x.kills || 0) >= 2 ? -(x.dmg || 0) / x.kills : -1e9, -1e8);
+  if (r && (r.dmg || 0) / r.kills < 90) give('Voleur de kills', r, r.kills + ' destructions pour ' + (r.dmg || 0) + ' dégâts');
+  [r, v] = top(x => x.sui || 0, 0); if (r) give('Kamikaze', r, pl(v, 'suicide'));
+  [r, v] = top(x => x.deaths || 0, 1); if (r) give('Tôle froissée', r, 'détruit ' + v + ' fois');
+  return out;
+}
+function renderAwards(rows, md) {
+  const box = $('resAwards'); box.textContent = '';
+  for (const a of awards(rows, md)) {
+    const d = document.createElement('div'); d.style.setProperty('--c', hex(a.r.color));
+    const b = document.createElement('b'); b.textContent = a.title;
+    const n = document.createElement('span'); n.textContent = a.r.name;
+    const sm = document.createElement('small'); sm.textContent = a.detail;
+    d.append(b, n, sm); box.appendChild(d);
+  }
+}
+let soloSeason = {};
+function renderSeason(list) {
+  const body = $('seasonTable').querySelector('tbody'); body.textContent = '';
+  $('seasonBox').hidden = !list || !list.length;
+  $('seasonReset').hidden = !(SOLO || (myId !== null && myId === hostId));
+  (list || []).forEach((e, i) => {
+    const tr = document.createElement('tr');
+    const td = (t, c) => { const d = document.createElement('td'); d.textContent = t; if (c) d.className = c; return d; };
+    const nm = document.createElement('td'); const dot = document.createElement('span'); dot.className = 'dot'; dot.style.background = hex(e.color); nm.append(dot, document.createTextNode(e.name));
+    if (!e.human) { const em = document.createElement('em'); em.textContent = 'IA'; nm.appendChild(em); }
+    if (SOLO ? e.name === 'TOI' : myName && e.name === myName) tr.className = 'me';
+    tr.append(td(i + 1), nm, td(e.games, 'num'), td(e.wins, 'num'), td('+' + e.last, 'num'), td(e.pts, 'num'));
+    body.appendChild(tr);
+  });
+}
+$('seasonReset').addEventListener('click', () => { if (SOLO) { soloSeason = {}; renderSeason([]); } else wsSend({ t: 'seasonReset' }); });
 function endRaceView() {
   $('pause').hidden = true;
   $('hudRoot').hidden = true; $('cross').hidden = true; gunMark.hidden = true; $('countdown').hidden = true;

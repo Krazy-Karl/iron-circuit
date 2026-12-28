@@ -101,7 +101,8 @@ function currentMap(m) { return Sim.cleanMap(m, hostMaps[m]); }
 // lobby steps: 1 mode, 2 map and settings, 3 garage (everyone picks a car; the race starts when every driver is ready)
 let phase = 'lobby', step = 'mode', diff = 'detenu', race = null, results = null, finishDeadline = null, tick = 0, ending = false;
 const STEPS = ['mode', 'map', 'garage'], START_DELAY = 3000;
-let startAt = null;                       // Date.now() at which the countdown ends, once every driver is ready
+let startAt = null;
+let season = {};                          // evening standings, kept while the server runs                       // Date.now() at which the countdown ends, once every driver is ready
 const bans = new Map();                   // ip -> time until which a kicked player cannot come back
 const racersOf = () => players().filter(p => !p.spec).slice(0, Sim.C.MAX_CARS);
 function checkReady() {
@@ -181,6 +182,8 @@ function onMessage(cl, txt) {
     // ball teams: anyone picks their own; the host can also move someone else (m.id)
     const who = m.id !== undefined && isHost ? players().find(p => p.id === m.id) : cl;
     if (who && !(who.ready && who !== cl)) { who.team = m.v; broadcastLobby(); }
+  } else if (m.t === 'seasonReset' && isHost) {
+    season = {}; broadcast({ t: 'season', rows: [] });
   } else if (m.t === 'shuffle' && isHost && phase === 'lobby') {
     // random but balanced: shuffle the drivers, then alternate
     const r = racersOf().sort(() => Math.random() - 0.5);
@@ -249,7 +252,8 @@ function endRace(stopped) {
   phase = 'lobby'; step = 'garage'; race = null;
   for (const p of players()) p.ready = false;
   startAt = null;
-  broadcast({ t: 'results', rows: results, mode: md, score: race0score, stopped: !!stopped });
+  if (!stopped) Sim.seasonAdd(season, results, md, race0score);
+  broadcast({ t: 'results', rows: results, mode: md, score: race0score, stopped: !!stopped, season: Sim.seasonRows(season) });
   broadcastLobby();
   console.log('  < ' + (md !== 'race' ? 'Match' : 'Course') + ' terminé' + (md !== 'race' ? '' : 'e') + '. ' + (md === 'ball' ? 'Score : ' + race0score.join(' – ') : 'Vainqueur : ' + results[0].name));
 }

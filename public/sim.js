@@ -1902,9 +1902,25 @@ function createRace(T, opts) {
   return { step, snapshot, info, results, ranking, releaseHuman, cars: R.cars, mode: R.mode, get score() { return R.score.slice(); }, get over() { return R.over; }, get phase() { return R.phase; }, get raceTime() { return R.raceTime; } };
 }
 
+// Evening standings: points per match by finishing place (ball: by result, plus goals).
+// season: { name: { name, color, pts, games, wins, last } }, updated in place.
+const PLACE_PTS = [10, 8, 6, 5, 4, 3];
+function seasonAdd(season, rows, mode, score) {
+  const win = mode === 'ball' && score ? (score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1) : null;
+  for (const r of rows) {
+    const e = season[r.name] || (season[r.name] = { name: r.name, color: r.color, pts: 0, games: 0, wins: 0, human: r.human, last: 0 });
+    let p;
+    if (mode === 'ball') p = (win < 0 ? 5 : r.team === win ? 8 : 3) + (r.kills || 0);
+    else p = PLACE_PTS[r.rank - 1] || 1;
+    const won = mode === 'ball' ? r.team === win : r.rank === 1;
+    e.pts += p; e.games++; if (won) e.wins++; e.last = p; e.color = r.color; e.human = r.human || e.human;
+  }
+  return season;
+}
+function seasonRows(season) { return Object.values(season).sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.games - b.games); }
 function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST + Math.floor(dmg / C.PTS_DMG) - sui * C.PTS_SUI; }
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

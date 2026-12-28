@@ -166,6 +166,17 @@ tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suiv
 - **Garage** : pour changer de voiture ou d'armes avant la suivante ;
 - **Changer de mode ou de carte** (hôte) : retour à l'écran 1 pour tout le monde.
 
+**Titres et classement de la soirée** : sous les résultats, jusqu'à cinq titres pour rire
+(Chasseur, Gros bras, Roi des assistances, **Voleur de kills** — au moins 2 destructions avec
+peu de dégâts —, Kamikaze, Tôle froissée, Buteur en Balle). En dessous, le **classement de la
+soirée** additionne les parties tant que le serveur tourne (en solo : tant que la page est
+ouverte) : 10, 8, 6, 5, 4 et 3 points selon la place ; en Balle 8 la victoire, 5 le nul,
+3 la défaite, +1 par but. Les parties arrêtées par l'hôte ne comptent pas. L'hôte peut le
+remettre à zéro.
+
+**QR code** : l'écran 1 affiche un QR code de l'adresse du jeu ; sur un téléphone, il suffit
+de le scanner avec l'appareil photo (même Wi-Fi que le PC hôte).
+
 **Exclure un joueur** : l'hôte a un bouton **Exclure** sur chaque joueur (dans la liste des
 écrans 1 et 2, dans le garage et sous les résultats), deux clics pour confirmer. Le joueur
 exclu voit un message et ne peut pas revenir pendant **2 minutes** depuis son PC. Si la
@@ -508,6 +519,7 @@ iron-circuit/
 ├── solo/iron-circuit.html       version solo en un seul fichier
 └── public/
     ├── index.html               le jeu (affichage, sons, salon)
+    ├── qrcode.js                QR code de l'adresse (bibliothèque qrcode-generator, licence MIT)
     ├── sim.js                   la simulation de course, partagée avec le serveur
     └── three.min.js             moteur 3D (three.js r128, licence MIT)
 ```
