@@ -2299,7 +2299,7 @@ const sfx = (() => {
       const wh = ctx.createOscillator(), whG = ctx.createGain(); wh.type = 'sine'; whG.gain.value = 0; wh.connect(whG); whG.connect(master); wh.start();
       const wn = ctx.createBufferSource(), wind = ctx.createBiquadFilter(), windG = ctx.createGain(); wn.buffer = noiseBuf; wn.loop = true; wind.type = 'bandpass'; wind.Q.value = 0.6; windG.gain.value = 0;
       wn.connect(wind); wind.connect(windG); windG.connect(master); wn.start();
-      setTimeout(() => layersOf('six'), 30); setTimeout(() => layersOf('four'), 300); setTimeout(() => layersOf('v8'), 600);   // made ahead, a few at a time
+      setTimeout(warm, 30);
       eng = { bus, wh, whG, wind, windG, v: null, red: 8200, rpm: 900, va: 0, glide: 0, gear: 1, cut: 0, blip: 0, hold: 0, thr: 0, boost: 0, ov: {}, last: ctx.currentTime };
     } catch (e) { ctx = null; }
   }
@@ -2325,12 +2325,16 @@ const sfx = (() => {
      every cylinder's firing is a pressure pulse with its own slight unevenness and a burst of exhaust
      rasp, sent through the fixed resonances of the exhaust pipe, then saturated. The resonances don't
      move with the revs: that is what makes it sound like an engine and not a synthesiser. */
+  // red: redline; wh: turbo whistle; blow: turbo blow-off valve at an upshift; vol: loudness
   const ENG = {
-    six:  { cyl: 6, res: [[120, 3, 1], [380, 3, 0.8], [1050, 3, 0.55], [2500, 2, 0.3]], rasp: 0.75, drive: 2.6, low: 1.1 },   // a flat six: high, metallic wail
-    v8:   { cyl: 8, res: [[85, 3, 1], [260, 3, 0.85], [720, 3, 0.45], [1800, 2, 0.22]], rasp: 0.9, drive: 3.2, low: 1.4, uneven: 0.22 },   // cross-plane V8: deep, burbling
-    four: { cyl: 4, res: [[150, 3, 1], [480, 3, 0.75], [1400, 3, 0.6], [3200, 2, 0.32]], rasp: 0.85, drive: 2.8, low: 1, turbo: 1 }   // turbo four: raspy, whistles
+    six:    { cyl: 6, res: [[120, 3, 1], [380, 3, 0.8], [1050, 3, 0.55], [2500, 2, 0.3]], rasp: 0.75, drive: 2.6, low: 1.1, red: 8200, wh: 0.28, blow: 0.02 },   // Rôdeur: flat six, high metallic wail
+    v12:    { cyl: 12, res: [[140, 3, 0.8], [520, 3, 0.8], [1500, 3, 0.65], [3400, 2, 0.35]], rasp: 0.5, drive: 2.2, low: 0.8, red: 8800 },   // Faucon: V12, smooth and screaming at the top
+    four:   { cyl: 4, res: [[150, 3, 1], [480, 3, 0.75], [1400, 3, 0.6], [3200, 2, 0.32]], rasp: 0.85, drive: 2.8, low: 1, red: 8600, wh: 0.8, blow: 0.048 },   // Furet: turbo four, raspy, whistles
+    rotor:  { cyl: 4, res: [[170, 2.5, 0.9], [620, 3, 0.8], [1800, 2.5, 0.7], [4000, 2, 0.4]], rasp: 1.25, drive: 3.4, low: 0.8, red: 9200, pops: 1.6, vol: 0.85 },   // Anguille: twin rotary, buzzing "brap", pops a lot
+    diesel: { pops: 0.3, cyl: 6, res: [[70, 3, 1], [210, 3, 0.9], [600, 3, 0.5], [1500, 2, 0.35]], rasp: 1.15, drive: 3, low: 1.6, red: 4800, wh: 0.6, blow: 0.03, vol: 1.2 },   // Bélier: turbo diesel on tracks, clattering growl
+    v8:     { cyl: 8, res: [[75, 3, 1], [230, 3, 0.85], [650, 3, 0.45], [1600, 2, 0.22]], rasp: 0.95, drive: 3.3, low: 1.5, uneven: 0.3, red: 6400, vol: 1.3 }   // Mastodonte: big-block V8, deep burble
   };
-  const CAR_ENG = { prowler: 'six', interceptor: 'six', scout: 'four', drifter: 'four', ram: 'v8', heavy: 'v8' };
+  const CAR_ENG = { prowler: 'six', interceptor: 'v12', scout: 'four', drifter: 'rotor', ram: 'diesel', heavy: 'v8' };
   const LAYERS = [1100, 2300, 3900, 5900, 8400];
   const bufs = {};
   function biquad(x, type, f, q) {   // RBJ cookbook filter over a whole array
@@ -2372,7 +2376,9 @@ const sfx = (() => {
     }
     return buf;
   }
-  const layersOf = kind => bufs[kind] || (bufs[kind] = LAYERS.map(r => layer(kind, r)));
+  const layersOf = kind => { const b = bufs[kind] || (bufs[kind] = []); for (let i = 0; i < LAYERS.length; i++) if (!b[i]) b[i] = layer(kind, LAYERS[i]); return b; };
+  // made ahead, one loop at a time so the page never stalls for long
+  function warm() { for (const k of [CAR_ENG[(typeof myCar !== 'undefined' && myCar && myCar.loadout && myCar.loadout.car) || 'prowler'], ...Object.keys(ENG)]) { const b = bufs[k] || (bufs[k] = []); const i = LAYERS.findIndex((r, j) => !b[j]); if (i >= 0) { b[i] = layer(k, LAYERS[i]); setTimeout(warm, 40); return; } } }
   // a voice: the five layers cross-faded by revs, then a filter that opens with the throttle
   function voice(kind, out) {
     const lp = ctx.createBiquadFilter(), g = ctx.createGain(), srcs = [], gs = [];
@@ -2410,7 +2416,7 @@ const sfx = (() => {
       if (!eng) return;
       if (!on) dropOthers();
       const kind = CAR_ENG[car] || 'six';
-      if (!eng.v || eng.v.kind !== kind) { if (eng.v) eng.v.stop(); eng.v = voice(kind, eng.bus); eng.red = kind === 'v8' ? 6900 : kind === 'four' ? 8600 : 8200; }
+      if (!eng.v || eng.v.kind !== kind) { if (eng.v) eng.v.stop(); eng.v = voice(kind, eng.bus); eng.red = ENG[kind].red; }
       const t = ctx.currentTime, dt = Math.min(0.1, t - eng.last); eng.last = t;
       // The cars reach top speed in about 1.3 s (arcade): run through six gears that fast and it sounds
       // like a scale played on a piano. So the sound follows its own "heard" speed, which climbs like a
@@ -2425,7 +2431,7 @@ const sfx = (() => {
         if (eng.gear < 6 && inGear(eng.gear) > red * (thr ? 0.97 : 1.02) && eng.hold <= 0) {
           eng.gear++; eng.hold = 0.35; eng.cut = 0.075; eng.glide = 0.22 - eng.gear * 0.015;   // the revs slide down to the new gear: longer in the low gears
           pop(t + 0.01, 0.35 + eng.gear * 0.1); burst(t, 0.05, 2400, 2, 0.02 + eng.gear * 0.006);
-          if (ENG[kind].turbo || kind === 'six') burst(t + 0.02, 0.32, 3200, 0.7, ENG[kind].turbo ? 0.06 : 0.025, 'highpass');
+          if (ENG[kind].blow) burst(t + 0.02, 0.32, 3200, 0.7, ENG[kind].blow, 'highpass');
         } else if (eng.gear > 1 && inGear(eng.gear) < red * 0.5 && inGear(eng.gear - 1) < red * 0.95 && eng.hold <= 0) {
           eng.gear--; eng.hold = 0.3; eng.blip = 0.12;
           if (!thr) for (let k = 0; k < 3; k++) if (Math.random() < 0.7) pop(t + 0.05 + k * 0.07 + Math.random() * 0.04, 0.7);
@@ -2443,14 +2449,15 @@ const sfx = (() => {
       // load: on the throttle the exhaust opens up (brighter, louder); lifted, it goes dull and crackles
       const load = on ? (thr ? 1 : 0) * (eng.cut > 0 ? 0.55 : 1) : 0, r = eng.rpm / red;
       v.lp.frequency.setTargetAtTime(load ? 1800 + r * 5200 : 700 + r * 900, t, 0.04);
-      v.g.gain.setTargetAtTime(on ? (kind === 'v8' ? 1.25 : 1) * (load ? 0.11 + 0.07 * r : 0.05 + 0.03 * r) * (eng.cut > 0 ? 0.86 : 1) * (limit && Math.sin(t * 90) > 0.6 ? 0.8 : 1) : 0, t, 0.025);
-      if (eng.thr && !thr && on && eng.rpm > 3600) for (let k = 0, n = 2 + Math.floor(Math.random() * 4); k < n; k++) pop(t + 0.06 + Math.random() * 0.8, 0.6 + Math.random() * 0.5);
-      if (!thr && on && eng.rpm > 3200 && Math.random() < dt * 2.5) pop(t, 0.45);
+      v.g.gain.setTargetAtTime(on ? (ENG[kind].vol || 1) * (load ? 0.11 + 0.07 * r : 0.05 + 0.03 * r) * (eng.cut > 0 ? 0.86 : 1) * (limit && Math.sin(t * 90) > 0.6 ? 0.8 : 1) : 0, t, 0.025);
+      const pk = ENG[kind].pops || 1;
+      if (eng.thr && !thr && on && r > 0.45) for (let k = 0, n = Math.round((2 + Math.floor(Math.random() * 4)) * pk); k < n; k++) pop(t + 0.06 + Math.random() * 0.8, 0.6 + Math.random() * 0.5);
+      if (!thr && on && r > 0.4 && Math.random() < dt * 2.5 * pk) pop(t, 0.45);
       eng.thr = thr;
       // turbo spool: a whistle that rises with boost and lags the throttle
       eng.boost += ((thr && on ? r : 0) - eng.boost) * Math.min(1, dt * (thr ? 1.6 : 4));
-      const tk = ENG[kind].turbo ? 1 : kind === 'six' ? 0.35 : 0;
-      eng.wh.frequency.setTargetAtTime(2300 + eng.boost * 4200, t, 0.08); eng.whG.gain.setTargetAtTime(tk * eng.boost * eng.boost * 0.014 + (turbo ? 0.01 : 0), t, 0.1);
+      const tk = ENG[kind].wh || 0;
+      eng.wh.frequency.setTargetAtTime(2300 + eng.boost * 4200, t, 0.08); eng.whG.gain.setTargetAtTime(tk * eng.boost * eng.boost * 0.014 + (turbo ? 0.008 : 0), t, 0.1);
       // wind and tyre roar grow with the square of speed
       eng.windG.gain.setTargetAtTime(on || Math.abs(speed) > 1 ? Math.min(1.2, u * u) * 0.07 : 0, t, 0.2);
       eng.wind.frequency.setTargetAtTime(400 + u * 900, t, 0.2);
@@ -2464,7 +2471,7 @@ const sfx = (() => {
         const kind = CAR_ENG[o.car] || 'six';
         let ov = eng.ov[o.id];
         if (!ov) { const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null; if (pan) pan.connect(master); ov = eng.ov[o.id] = { pan, v: voice(kind, pan || master) }; }
-        const red = kind === 'v8' ? 6900 : kind === 'four' ? 8600 : 8200, u = Math.abs(o.spd) / o.vmax;
+        const red = ENG[kind].red, u = Math.abs(o.spd) / o.vmax;
         let g = 1; while (g < 6 && u > GEARS[g - 1] * 0.97) g++;
         const dx = o.x - lx, dz = o.z - lz, d = Math.max(1, Math.hypot(dx, dz));
         const vr = ((o.vx - lvx) * dx + (o.vz - lvz) * dz) / d, dop = clamp(343 / (343 + vr * 1.4), 0.7, 1.4);

@@ -338,9 +338,16 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 | **Bélier** | 98,5 % | 120 % | 115 | 95 % | 100 % | 125 % | Démarre fort, fait pour éperonner |
 | **Mastodonte** | 97 % | 90 % | 130 | 90 % | 105 % | 140 % | Le tank de l'arène |
 
-**Son des moteurs** : chaque voiture a son moteur. Rôdeur et Faucon ont un six cylindres aigu
-et métallique, Furet et Anguille un quatre cylindres turbo râpeux qui siffle, Bélier et Mastodonte
-un V8 grave qui gronde. Le son est fabriqué au chargement, sans fichier audio. Les explosions de
+**Son des moteurs** : chaque voiture a son propre moteur.
+
+| Voiture | Moteur | Caractère |
+|---|---|---|
+| **Rôdeur** | Six cylindres à plat | Aigu, métallique, léger sifflement |
+| **Faucon** | V12 atmosphérique | Doux, hurle dans les tours (zone rouge 8 800 tr/min) |
+| **Furet** | Quatre cylindres turbo | Râpeux, siffle, dump valve aux passages |
+| **Anguille** | Rotatif bi-rotor | Bourdonnement « brap », monte à 9 200 tr/min, pétarade beaucoup |
+| **Bélier** | Six cylindres turbo diesel | Grondement qui claque, zone rouge à 4 800 tr/min |
+| **Mastodonte** | Gros V8 | Très grave, glougloute | Le son est fabriqué au chargement, sans fichier audio. Les explosions de
 chaque cylindre, un peu inégales, passent par les résonances fixes de l'échappement, puis
 quelques boucles à différents régimes sont mélangées selon les tours/minute. La boîte a 6
 rapports serrés. Les voitures atteignent leur pointe en à peine plus d'une seconde, alors le son
