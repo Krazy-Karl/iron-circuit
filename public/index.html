@@ -2328,7 +2328,7 @@ const sfx = (() => {
   // red: redline; wh: turbo whistle; blow: turbo blow-off valve at an upshift; vol: loudness
   const ENG = {
     six:    { cyl: 6, res: [[120, 3, 1], [380, 3, 0.8], [1050, 3, 0.55], [2500, 2, 0.3]], rasp: 0.75, drive: 2.6, low: 1.1, red: 8200, wh: 0.28, blow: 0.02 },   // Rôdeur: flat six, high metallic wail
-    v12:    { cyl: 12, res: [[140, 3, 0.8], [520, 3, 0.8], [1500, 3, 0.65], [3400, 2, 0.35]], rasp: 0.5, drive: 2.2, low: 0.8, red: 8800 },   // Faucon: V12, smooth and screaming at the top
+    v12:    { cyl: 12, res: [[95, 3, 1], [300, 3, 0.85], [800, 3, 0.5], [2000, 2, 0.22]], rasp: 0.6, drive: 2.4, low: 1.4, red: 7000, vol: 1.2 },   // Faucon: V12, smooth, a deep roar that rises at the top
     four:   { cyl: 4, res: [[150, 3, 1], [480, 3, 0.75], [1400, 3, 0.6], [3200, 2, 0.32]], rasp: 0.85, drive: 2.8, low: 1, red: 8600, wh: 0.8, blow: 0.048 },   // Furet: turbo four, raspy, whistles
     rotor:  { cyl: 4, res: [[170, 2.5, 0.9], [620, 3, 0.8], [1800, 2.5, 0.7], [4000, 2, 0.4]], rasp: 1.25, drive: 3.4, low: 0.8, red: 9200, pops: 1.6, vol: 0.85 },   // Anguille: twin rotary, buzzing "brap", pops a lot
     diesel: { pops: 0.3, cyl: 6, res: [[70, 3, 1], [210, 3, 0.9], [600, 3, 0.5], [1500, 2, 0.35]], rasp: 1.15, drive: 3, low: 1.6, red: 4800, wh: 0.6, blow: 0.03, vol: 1.2 },   // Bélier: turbo diesel on tracks, clattering growl

@@ -343,7 +343,7 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 | Voiture | Moteur | Caractère |
 |---|---|---|
 | **Rôdeur** | Six cylindres à plat | Aigu, métallique, léger sifflement |
-| **Faucon** | V12 atmosphérique | Doux, hurle dans les tours (zone rouge 8 800 tr/min) |
+| **Faucon** | V12 atmosphérique | Doux, grondement plein qui monte dans les tours (zone rouge 7 000 tr/min) |
 | **Furet** | Quatre cylindres turbo | Râpeux, siffle, dump valve aux passages |
 | **Anguille** | Rotatif bi-rotor | Bourdonnement « brap », monte à 9 200 tr/min, pétarade beaucoup |
 | **Bélier** | Six cylindres turbo diesel | Grondement qui claque, zone rouge à 4 800 tr/min |
