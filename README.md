@@ -3,16 +3,19 @@
 Course de combat en 3D façon *Death Race*, jouable directement dans le navigateur :
 voitures blindées, 7 armes principales (mitrailleuse, laser, lance-flammes, Gatling…),
 8 armes secondaires (roquettes, harpon, EMP, mini trou noir…), objets largués (huile,
-mines, fumée, flash) et plaques au sol. Quatre modes :
+mines, fumée, flash) et plaques au sol. Six modes :
 
 - **Course** : 3 tours d'un circuit de pénitencier de nuit, le premier sous le drapeau gagne.
-  Quatre circuits :
+  Six circuits :
   - **Fort-Ardoise** : le circuit d'origine, équilibré (≈ 1,4 km) ;
   - **Les Docks** : longues lignes droites et épingles serrées, la vitesse de pointe compte (≈ 1,8 km) ;
   - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km) ;
-  - **Les Hauts-Fourneaux** : un circuit en 8 dans une aciérie, avec du relief (≈ 2 km), voir plus bas.
+  - **Les Hauts-Fourneaux** : un circuit en 8 dans une aciérie, avec du relief (≈ 2 km), voir plus bas ;
+  - **La Raffinerie** : plat et rapide, de grandes courbes, une chicane serrée et un seul raccourci, entre les cuves (≈ 1,5 km) ;
+  - **La Carrière** : départ sur un plateau à 6 m, longue descente au fond de la carrière, une bosse
+    qui fait décoller, un tunnel dans la roche, puis une côte jusqu'à une crête à 9 m (≈ 1,4 km, pas de raccourci).
 
-  Chaque circuit a **deux raccourcis** signalés par un portique « RACCOURCI » : une voie
+  Les quatre premiers circuits ont **deux raccourcis** (un seul pour les Hauts-Fourneaux et la Raffinerie) signalés par un portique « RACCOURCI » : une voie
   bitumée étroite (9 m) qui coupe un enchaînement de virages, sans perte de vitesse ni
   d'adhérence. La difficulté, c'est le slalom entre des piliers en béton : une trajectoire
   propre fait gagner environ 1,5 s par passage, un pilier touché en coûte plus. Pas de plaques
@@ -55,6 +58,11 @@ mines, fumée, flash) et plaques au sol. Quatre modes :
   Le ballon roule surtout au sol : pour le lober, saute ou tire-lui une roquette dessous.
   Après chaque but, engagement au centre.
   À égalité à la fin du temps : **prolongation**, le prochain but gagne.
+- **Roi de la colline** : sur les cartes d'arène, tenir seul une zone qui se déplace (voir « Pendant la course »).
+- **Survie** : tous les joueurs ensemble contre des vagues d'IA, avec des vies partagées (voir « Pendant la course »).
+
+En course, deux **variantes** se cochent à l'étape Carte : **Élimination** (le dernier saute toutes les 25 s)
+et **Événements** (pluie, piste en feu, caisse spéciale).
 
 - **Solo** contre 5 pilotes IA, ou seul pour s'entraîner : ouvre `solo/iron-circuit.html` dans un navigateur
   (connexion Internet nécessaire pour charger le moteur 3D).
