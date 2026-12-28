@@ -11,7 +11,9 @@ mines, fumée, flash) et plaques au sol. Six modes :
   - **Les Docks** : longues lignes droites et épingles serrées, la vitesse de pointe compte (≈ 1,8 km) ;
   - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km) ;
   - **Les Hauts-Fourneaux** : un circuit en 8 dans une aciérie, avec du relief (≈ 2 km), voir plus bas ;
-  - **La Raffinerie** : plat et rapide, de grandes courbes, une chicane serrée et un seul raccourci, entre les cuves (≈ 1,5 km) ;
+  - **La Raffinerie** : rapide, avec du relief (≈ 1,5 km) : une bosse juste après le départ (on
+    décolle), une montée dans la grande courbe jusqu'à une chicane perchée à 7 m sur les cuves, une
+    descente raide où l'on décolle encore, un tunnel sous les tuyaux et un raccourci ;
   - **La Carrière** : départ sur un plateau à 6 m, longue descente au fond de la carrière, une bosse
     qui fait décoller, un tunnel dans la roche, puis une côte jusqu'à une crête à 9 m (≈ 1,4 km, pas de raccourci).
 
