@@ -37,7 +37,12 @@ const TRACKS = {
   docks:   { name: 'Les Docks',    desc: 'Longues lignes droites et épingles serrées : la vitesse de pointe compte.',
     ctrl: [[-80,0],[80,0],[200,0],[260,30],[270,90],[230,130],[150,130],[100,160],[100,215],[150,245],[230,250],[270,300],[240,360],[140,370],[30,360],[-60,330],[-110,280],[-180,270],[-240,230],[-250,150],[-210,100],[-222,45],[-180,5]] },
   canyon:  { name: 'Le Canyon',    desc: 'Sinueux et technique : l’adhérence et la maniabilité paient.',
-    ctrl: [[-90,0],[30,0],[110,-15],[165,20],[170,85],[120,115],[70,110],[30,150],[50,200],[115,205],[175,230],[200,290],[160,345],[85,335],[45,280],[-15,275],[-60,320],[-130,315],[-170,255],[-140,190],[-180,140],[-200,75],[-160,20]] }
+    ctrl: [[-90,0],[30,0],[110,-15],[165,20],[170,85],[120,115],[70,110],[30,150],[50,200],[115,205],[175,230],[200,290],[160,345],[85,335],[45,280],[-15,275],[-60,320],[-130,315],[-170,255],[-140,190],[-180,140],[-200,75],[-160,20]] },
+  fourneaux: { name: 'Les Hauts-Fourneaux', desc: 'Du relief : une bosse, des montées et des descentes, un pont au-dessus de la piste, un tunnel et un raccourci qui saute la colline.',
+    ctrl: [[51,-280],[-51,-280],[-136,-280],[-191,-255],[-212,-200],[-196,-144],[-153,-102],[-94,-68],[-42,-34],[0,0],[51,42],[110,94],[149,153],[140,212],[100,250],[45,268],[0,300],[-40,345],[-100,350],[-150,310],[-160,240],[-136,170],[-94,102],[-47,47],[0,0],[51,-47],[110,-102],[149,-166],[140,-230],[102,-268]],
+    // height along the track: [sample, metres], eased between keys (a tight one makes a hump you take off from)
+    hills: [[0, 0], [276, 0], [284, 0.4], [296, 2.6, 'l'], [310, 0.4, 'l'], [318, 0], [420, 0], [465, 3.2], [515, 0], [790, 0], [835, 5.5], [860, 5.5], [880, 4], [930, 10], [985, 10], [1075, 0]],
+    tunnel: [160, 240], drums: [[44, 4], [62, -4], [80, 4]], pads: [130, 345, 470, 600, 945, 1110] }
 };
 const CTRL = [[-60,0],[60,0],[150,0],[200,20],[220,70],[200,120],[150,135],[110,170],[120,220],[170,250],[190,300],[150,345],[80,350],[20,320],[-10,260],[-60,230],[-120,250],[-170,220],[-190,160],[-160,100],[-180,50],[-150,5]];
 const COLORS = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8];
@@ -138,8 +143,22 @@ TRACKS.ardoise.ctrl = CTRL;
 TRACKS.ardoise.cuts = [[320, 490, 1.2], [820, 990, 1.2]];
 TRACKS.docks.cuts = [[190, 350, 1.2], [915, 1060, 0.8]];
 TRACKS.canyon.cuts = [[170, 330, 1.2], [805, 970, 1.2]];
+// over the hill: a steel ramp up, a crest you fly off, and a ramp down (prof: [lane fraction, height, 's' eased | 'l' straight])
+TRACKS.fourneaux.cuts = [[640, 790, 0.8, { prof: [[0.18, 0], [0.3, 1, 's'], [0.44, 4.3, 'l'], [0.48, 6, 'l'], [0.66, 1.2, 'l'], [0.8, 0, 's']], posts: [0.24, 0.76] }]];
+const TUNNEL_H = 8, DRUM_R = 1.7, SLOPE_G = 11, GRAV_T = 25;
+// eased profile through keys [x, h(, 'l' straight)]
+function profile(keys, x, wrap) {
+  if (x <= keys[0][0]) return keys[0][1];
+  for (let k = 1; k < keys.length; k++) {
+    const a = keys[k - 1], b = keys[k];
+    if (x <= b[0]) { const t = (x - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * (b[2] === 'l' ? t : 0.5 - 0.5 * Math.cos(Math.PI * t)); }
+  }
+  const l = keys[keys.length - 1];
+  if (!wrap) return l[1];
+  const t = (x - l[0]) / (wrap - l[0] || 1); return l[1] + (keys[0][1] - l[1]) * (0.5 - 0.5 * Math.cos(Math.PI * t));
+}
 const CUT_HALF = 4.5, CUT_STEP = 1.5, POST_R = 0.9, POST_LAT = 2.4;   // a pillar leaves a clear 3 m corridor on its other side
-function buildCut(T, a, b, k) {
+function buildCut(T, a, b, k, spec) {
   const ax = T.PX[a], az = T.PZ[a], bx = T.PX[b], bz = T.PZ[b], m = Math.hypot(bx - ax, bz - az) * k;
   const dense = [];
   for (let i = 0; i <= 600; i++) {
@@ -175,16 +194,22 @@ function buildCut(T, a, b, k) {
   // main-track sample that stands for a point of the shortcut (keeps lap progress counting)
   sc.mapIdx = j => (a + Math.round((b - a) * j / (M - 1))) % T.N;
   // pillars, alternating sides, spread over the middle of the lane; aiLat: the line that misses them
-  const nP = Math.max(2, Math.round(sc.len / 55));
+  const nP = spec && spec.posts ? spec.posts.length : Math.max(2, Math.round(sc.len / 55));
   sc.posts = [];
   for (let p = 0; p < nP; p++) {
-    const j = Math.round(M * (0.25 + 0.5 * (nP === 1 ? 0.5 : p / (nP - 1)))), side = p % 2 ? -1 : 1;
+    const j = Math.round(M * (spec && spec.posts ? spec.posts[p] : 0.25 + 0.5 * (nP === 1 ? 0.5 : p / (nP - 1)))), side = p % 2 ? -1 : 1;
     sc.posts.push({ j, x: sc.PX[j] + sc.NX[j] * side * POST_LAT, z: sc.PZ[j] + sc.NZ[j] * side * POST_LAT, side, r: POST_R });
   }
   // the line: the far side of the next pillar, smoothed so the car weaves rather than jerks
   const raw = new Float32Array(M), aiLat = sc.aiLat = new Float32Array(M);
   for (let j = 0; j < M; j++) { const p = sc.posts.find(p => p.j + 3 >= j); raw[j] = p ? -p.side * 1.5 : 0; }
   for (let j = 0; j < M; j++) { let v = 0, n = 0; for (let q = Math.max(0, j - 8); q <= Math.min(M - 1, j + 8); q++) { v += raw[q]; n++; } aiLat[j] = v / n; }
+  // height: from one end's to the other's, plus the lane's own hill
+  if (T.H) {
+    sc.H = new Float32Array(M);
+    for (let j = 0; j < M; j++) { const f = j / (M - 1); sc.H[j] = T.H[a] + (T.H[b] - T.H[a]) * f + (spec && spec.prof ? profile(spec.prof, f) : 0); }
+    for (const p of sc.posts) p.y = sc.H[p.j];
+  }
   return sc;
 }
 function buildTrack(THREE, id) {
@@ -198,25 +223,51 @@ function buildTrack(THREE, id) {
     NX[i] = -TZ[i]; NZ[i] = TX[i];
   }
   const T = { N, PX, PZ, TX, TZ, NX, NZ, SEG: curve.getLength() / N };
+  const def = TRACKS[tid];
+  // relief (only some tracks): road height per sample, its slope, tunnel roof
+  const H = T.H = def.hills ? new Float32Array(N) : null;
+  if (H) {
+    for (let i = 0; i < N; i++) H[i] = profile(def.hills, i, N);
+    T.roof = new Uint8Array(N);
+    if (def.tunnel) for (let i = def.tunnel[0]; i <= def.tunnel[1]; i++) T.roof[i % N] = 1;
+    // bridge: the raised road where its embankment would bury a road below (a deck on piers there instead)
+    T.deck = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      if (H[i] < 3) continue;
+      const w = C.HALF_W + 1.1 + 2 * H[i];
+      for (let j = 0; j < N && !T.deck[i]; j++) {
+        const k = Math.abs(i - j); if (Math.min(k, N - k) < 60 || H[i] - H[j] < 3) continue;
+        const t = clamp((PX[j] - PX[i]) * NX[i] + (PZ[j] - PZ[i]) * NZ[i], -w, w);
+        if (Math.hypot(PX[j] - PX[i] - NX[i] * t, PZ[j] - PZ[i] - NZ[i] * t) < C.HALF_W + 3) T.deck[i] = 1;
+      }
+    }
+    T.deckList = []; for (let i = 0; i < N; i++) if (T.deck[i]) T.deckList.push(i);
+  }
   T.tangAng = i => Math.atan2(TX[i], TZ[i]);
-  T.nearest = (x, z, hint) => {
+  T.nearest = (x, z, hint, y) => {
     let best = hint, bd = Infinity;
     for (let k = -26; k <= 26; k++) {
       const i = (hint + k + N) % N, dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz;
       if (d < bd) { bd = d; best = i; }
     }
     // the hint was stale (a respawn, a shortcut, reversing out of one): look along the whole track
-    if (bd > (C.HALF_W + 6) ** 2) for (let i = 0; i < N; i++) { const dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = i; } }
+    // (with relief, the level counts too: on the bridge or under it)
+    if (bd > (C.HALF_W + 6) ** 2) {
+      bd = Infinity;
+      const wy = H && y !== undefined ? 4 : 0;
+      for (let i = 0; i < N; i++) { const dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz + (wy ? wy * (y - H[i]) ** 2 : 0); if (d < bd) { bd = d; best = i; } }
+    }
     return best;
   };
   T.lateral = (x, z, i) => (x - PX[i]) * NX[i] + (z - PZ[i]) * NZ[i];
+  // (raised road: its embankment widens the footprint, EMB metres out per metre of height)
+  T.EMB = 2;
   T.isClear = (x, z, margin) => {
-    const m2 = margin * margin;
-    for (let i = 0; i < N; i += 3) { const dx = x - PX[i], dz = z - PZ[i]; if (dx * dx + dz * dz < m2) return false; }
+    for (let i = 0; i < N; i += 3) { const dx = x - PX[i], dz = z - PZ[i], m = margin + (H ? H[i] * T.EMB : 0); if (dx * dx + dz * dz < m * m) return false; }
     return true;
   };
   T.kind = 'track'; T.id = tid; T.name = TRACKS[tid].name;
-  T.cuts = (TRACKS[tid].cuts || []).map(([a, b, k]) => buildCut(T, a, b, k));
+  T.cuts = (TRACKS[tid].cuts || []).map(([a, b, k, spec]) => buildCut(T, a, b, k, spec));
   // which shortcut (if any) holds this point: the one it overflows least
   T.inCut = (x, z, slack) => {
     let best = null;
@@ -263,22 +314,60 @@ function buildTrack(THREE, id) {
     for (const sc of T.cuts) for (let j = 0; j < sc.M; j += 2) { const dx = x - sc.PX[j], dz = z - sc.PZ[j]; if (dx * dx + dz * dz < m2) return false; }
     return true;
   };
-  T.collide = (c, onWall) => { collideWalls(T, c, onWall); updateProgress(T, c); };
+  // concrete-and-steel drums standing on the road (a chicane): round obstacles
+  T.drums = (def.drums || []).map(([i, lat]) => ({ i, lat, x: PX[i] + NX[i] * lat, z: PZ[i] + NZ[i] * lat, r: DRUM_R, y: H ? H[i] : 0 }));
+  if (H) {
+    // road height under a point: the main road, eased between samples, or a raised shortcut lane
+    const hAt = (x, z, i) => {
+      const f = clamp(((x - PX[i]) * TX[i] + (z - PZ[i]) * TZ[i]) / T.SEG, -1, 1), k = (i + (f < 0 ? -1 : 1) + N) % N;
+      return H[i] + (H[k] - H[i]) * Math.abs(f);
+    };
+    const laneH = (sc, x, z, j) => {
+      const f = clamp(((x - sc.PX[j]) * sc.TX[j] + (z - sc.PZ[j]) * sc.TZ[j]) / CUT_STEP, -1, 1), k = clamp(j + (f < 0 ? -1 : 1), 0, sc.M - 1);
+      return sc.H[j] + (sc.H[k] - sc.H[j]) * Math.abs(f);
+    };
+    T.groundAt = (x, z, i) => {
+      if (T.cuts.length) {
+        const h = T.inCut(x, z, 0);
+        if (h && h.o <= 0.3 && Math.abs(T.lateral(x, z, T.nearest(x, z, i))) > C.HALF_W + 0.4) return laneH(h.sc, x, z, h.j);
+      }
+      return hAt(x, z, i);
+    };
+    // slope along the car's heading (rise per metre)
+    T.gradAt = c => {
+      const fx = Math.sin(c.h) * 1.5, fz = Math.cos(c.h) * 1.5;
+      return (T.groundAt(c.x + fx, c.z + fz, c.idx) - T.groundAt(c.x - fx, c.z - fz, c.idx)) / 3;
+    };
+  }
+  T.collide = (c, onWall, dt) => { collideWalls(T, c, onWall); updateProgress(T, c); if (H) trackVertical(T, c, onWall, dt); };
+  // floor under a projectile (o.idx: its nearest-sample hint)
+  T.floor = H ? o => T.groundAt(o.x, o.z, o.idx = T.nearest(o.x, o.z, o.idx, o.y)) : () => 0;
   // projectile vs walls; o carries a nearest-sample hint in o.idx
   T.blocked = (o, y) => {
-    o.idx = T.nearest(o.x, o.z, o.idx);
+    o.idx = T.nearest(o.x, o.z, o.idx, y);
+    const g = H ? T.groundAt(o.x, o.z, o.idx) : 0;
+    if (H) {
+      if (y < g - 0.05) return true;                                    // into the road or the hillside
+      if (T.roof[o.idx] && y > H[o.idx] + TUNNEL_H) return true;          // tunnel roof
+      if (y > g + 5) for (const k of T.deckList) {                       // the bridge deck, from below
+        if (y < H[k] - 2.6 || y > H[k] + 0.05) continue;
+        const dx = o.x - PX[k], dz = o.z - PZ[k];
+        if (Math.abs(dx * TX[k] + dz * TZ[k]) < T.SEG * 0.6 && Math.abs(dx * NX[k] + dz * NZ[k]) < C.HALF_W + 1.1) return true;
+      }
+    }
+    for (const d of T.drums) if (y < d.y + 2.6 && (o.x - d.x) ** 2 + (o.z - d.z) ** 2 < d.r * d.r) return true;
     if (Math.abs(T.lateral(o.x, o.z, o.idx)) <= C.HALF_W + 0.4) return false;
     const h = T.cuts.length ? T.inCut(o.x, o.z, -0.4) : null;
     if (h && h.o <= 0) {   // on a shortcut: only its pillars (2.6 m tall) stop shots
-      o.idx = h.sc.mapIdx(h.j);
-      if (y < 2.6) for (const p of h.sc.posts) if (Math.abs(h.j - p.j) < 4 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < p.r * p.r) return true;
+      const py = h.sc.H ? h.sc.H[h.j] : 0;
+      if (y < py + 2.6) for (const p of h.sc.posts) if (Math.abs(h.j - p.j) < 4 && (o.x - p.x) ** 2 + (o.z - p.z) ** 2 < p.r * p.r) return true;
       return false;
     }
-    return y < 1.4;   // walls are 1.3 m tall
+    return y < (H ? H[o.idx] : 0) + 1.4;   // walls are 1.3 m tall
   };
   T.pads = [];
-  PAD_GROUPS.forEach((gi, g) => PAD_LAT.forEach((lat, k) => {
-    T.pads.push({ type: PAD_ORDER[g % 3][k], gi, lat, x: PX[gi] + NX[gi] * lat, z: PZ[gi] + NZ[gi] * lat });
+  (def.pads || PAD_GROUPS).forEach((gi, g) => PAD_LAT.forEach((lat, k) => {
+    T.pads.push({ type: PAD_ORDER[g % 3][k], gi, lat, x: PX[gi] + NX[gi] * lat, z: PZ[gi] + NZ[gi] * lat, y: H ? H[gi] : 0 });
   }));
   return T;
 }
@@ -569,6 +658,7 @@ function carPhysics(T, c, ctl, dt, onWall) {
   if (ctl.drift) vF -= vF * 0.2 * dt;
   if (c.oil > 0) grip = 0.45;
   if (air) grip = 0.3;
+  else if (T.gradAt) vF -= SLOPE_G * T.gradAt(c) * dt;   // slower up the hill, faster down
   vL *= Math.exp(-grip * dt);
   c.vx = fx * vF + sx * vL; c.vz = fz * vF + sz * vL;
   c.px = c.x; c.pz = c.z;
@@ -577,6 +667,25 @@ function carPhysics(T, c, ctl, dt, onWall) {
   c.vF = vF; c.vL = vL; c.turboOn = turbo;
   c.drifting = Math.abs(vL) > 3.5 && Math.abs(vF) > 9;
   T.collide(c, onWall, dt);
+}
+// relief: the car follows the road, and leaves it where the road drops away faster than gravity pulls
+// (over a hump, off the shortcut's ramp); it lands later, hard if it falls far
+function trackVertical(T, c, onWall, dt) {
+  if (!(dt > 0)) return;
+  const g = T.groundAt(c.x, c.z, c.idx), y = c.y || 0, vy = c.vy || 0;
+  const gv = c.gLast !== undefined ? clamp((g - c.gLast) / dt, -30, 30) : 0; c.gLast = g;
+  if (!c.air) {
+    const pred = y + vy * dt - 0.5 * GRAV_T * dt * dt;
+    if (g < pred - 0.04 && vy > gv + 0.2) { c.air = true; c.vy = vy - GRAV_T * dt; c.y = pred; }
+    else { c.vy = clamp((g - y) / dt, -30, 30); c.y = g; }
+    return;
+  }
+  c.vy = vy - GRAV_T * dt; c.y = y + c.vy * dt;
+  if (c.y <= g) {
+    const impact = gv - c.vy;
+    c.y = g; c.vy = gv; c.air = false;
+    if (onWall && impact > 14) onWall(c, impact - 8, c.x, c.z);
+  }
 }
 // near a shortcut: the car (a circle) against the wall segments that are drawn there, and the pillars
 // how close the car's centre gets to a wall's inner face (the body is about 1.2–1.5 m wide each side of it)
@@ -607,6 +716,7 @@ function collideWalls(T, c, onWall) {
   const i = T.nearest(c.x, c.z, c.idx); c.idx = i;
   const d = T.lateral(c.x, c.z, i), lim = C.HALF_W + 0.4 - WALL_REACH;
   c.dirt = false;
+  for (const p of T.drums) { let k = Math.abs(p.i - i); if (k > T.N / 2) k = T.N - k; if (k < 12 && Math.abs((c.y || 0) - p.y) < 2.5) pushOff(p, c, onWall, 0.85); }
   if (Math.abs(d) <= lim) return;
   let s = Math.sign(d), pen = Math.abs(d) - lim, NX = T.NX[i], NZ = T.NZ[i];
   // off the main road: maybe on a shortcut (then its own walls hold the car)
@@ -627,17 +737,17 @@ function collideWalls(T, c, onWall) {
 }
 // concrete pillars on a shortcut: round obstacles, a hit is like hitting a wall
 function hitPosts(sc, j, c, onWall) {
-  for (const p of sc.posts) {
-    if (Math.abs(j - p.j) > 8) continue;
-    const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz), lim = p.r + C.CAR_R;
-    if (d >= lim || d < 1e-6) continue;
-    const nx = dx / d, nz = dz / d;
-    c.x += nx * (lim - d); c.z += nz * (lim - d);
-    const vn = -(c.vx * nx + c.vz * nz);
-    if (vn > 0) {
-      c.vx += nx * vn * 1.4; c.vz += nz * vn * 1.4; c.vx *= 0.9; c.vz *= 0.9;
-      if (onWall) onWall(c, vn, p.x + nx * p.r, p.z + nz * p.r);
-    }
+  for (const p of sc.posts) if (Math.abs(j - p.j) <= 8) pushOff(p, c, onWall, 0.9);
+}
+function pushOff(p, c, onWall, keep) {
+  const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz), lim = p.r + C.CAR_R;
+  if (d >= lim || d < 1e-6) return;
+  const nx = dx / d, nz = dz / d;
+  c.x += nx * (lim - d); c.z += nz * (lim - d);
+  const vn = -(c.vx * nx + c.vz * nz);
+  if (vn > 0) {
+    c.vx += nx * vn * 1.4; c.vz += nz * vn * 1.4; c.vx *= keep; c.vz *= keep;
+    if (onWall) onWall(c, vn, p.x + nx * p.r, p.z + nz * p.r);
   }
 }
 // Cars collide as capsules: a segment along the car's length with a rounded edge,
@@ -727,7 +837,7 @@ function createRace(T, opts) {
     const i = (N - 12 - row * 9 - (slot % 2) * 3 + N) % N;
     Object.assign(c, {
       idx: i, prevIdx: i, x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i),
-      vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
+      vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: T.H ? T.H[i] : 0, vy: 0, air: false, gLast: undefined, shield: 0, shieldT: 0, finished: false, finishTime: 0,
       progress: i - N, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
       fireCd: 0, rocketCd: 0, kills: 0, sui: 0, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
       smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
@@ -781,7 +891,8 @@ function createRace(T, opts) {
       if (qx * qx + qz * qz < 2.7 && ry > 0 && ry < 2.6) { best = o; bt = t; bgap = gap; }
     }
     // walls and cover stop the ray
-    for (let t = 1.5; t < bt; t += 1.5) { const q = { x: mz.x + dx * t, z: mz.z + dz * t }, y = mz.y + dy * t; if (y < 0.05 || T.blocked(q, y)) return { car: null, t, gap: 0 }; }
+    let hint = c.idx;
+    for (let t = 1.5; t < bt; t += 1.5) { const q = { x: mz.x + dx * t, z: mz.z + dz * t, idx: hint }, y = mz.y + dy * t; if (y < 0.05 || T.blocked(q, y)) return { car: null, t, gap: 0 }; hint = q.idx; }
     return { car: best, t: bt, gap: bgap };
   }
   const rewK = gap => clamp(1 - 0.5 * (gap - REW_FULL) / (REW_HALF - REW_FULL), 0.5, 1);
@@ -804,7 +915,7 @@ function createRace(T, opts) {
     if (g.kind === 'grenade') {
       // lobbed: the turret pitch sets the range (about 20 to 60 m)
       const yaw = c.turretYaw + rnd(-sp, sp), th = grenTheta(c.turretPitch), cp = Math.cos(th);
-      R.proj.push({ id: R.nextId++, type: 'gren', x: mz.x, y: mz.y, z: mz.z, vx: Math.sin(yaw) * cp * g.speed + c.vx * 0.5, vy: Math.sin(th) * g.speed, vz: Math.cos(yaw) * cp * g.speed + c.vz * 0.5, life: g.life, owner: c, dmg: g.dmg * dmgMul, radius: g.radius, age: 0 });
+      R.proj.push({ id: R.nextId++, type: 'gren', idx: c.idx, x: mz.x, y: mz.y, z: mz.z, vx: Math.sin(yaw) * cp * g.speed + c.vx * 0.5, vy: Math.sin(th) * g.speed, vz: Math.cos(yaw) * cp * g.speed + c.vz * 0.5, life: g.life, owner: c, dmg: g.dmg * dmgMul, radius: g.radius, age: 0 });
       ev({ e: 'gl', c: c.id, x: r2(mz.x), y: r2(mz.y), z: r2(mz.z) });
       return;
     }
@@ -828,7 +939,7 @@ function createRace(T, opts) {
     if (k.kind) {
       // aimed with the turret, like the gun
       const yaw = c.turretYaw, sp = k.speed, mz = muzzle(c);
-      R.proj.push({ id: R.nextId++, type: k.kind, x: mz.x, y: mz.y, z: mz.z, vx: Math.sin(yaw) * sp + c.vx * 0.6, vy: k.kind === 'sticky' ? 2 : 0, vz: Math.cos(yaw) * sp + c.vz * 0.6,
+      R.proj.push({ id: R.nextId++, type: k.kind, idx: c.idx, hov: mz.y - (c.y || 0), x: mz.x, y: mz.y, z: mz.z, vx: Math.sin(yaw) * sp + c.vx * 0.6, vy: k.kind === 'sticky' ? 2 : 0, vz: Math.cos(yaw) * sp + c.vz * 0.6,
         life: k.kind === 'harpoon' ? k.range / k.speed : k.kind === 'vortex' ? 1.0 : 1.2, owner: c, k, age: 0, on: null });
       ev({ e: 'sec', c: c.id, k: c.loadout.rocket, x: r2(mz.x), y: r2(mz.y), z: r2(mz.z) });
       return;
@@ -883,7 +994,7 @@ function createRace(T, opts) {
     const by = c.y || 0;
     if (c.rear === 'oil') R.slicks.push({ id: R.nextId++, x: bx, y: by, z: bz, life: 20, owner: c, safe: 1 });
     else if (c.rear === 'mines') R.mines.push({ id: R.nextId++, x: bx, y: by, z: bz, arm: 0.7, life: 45, owner: c });
-    else if (c.rear === 'flash') R.proj.push({ id: R.nextId++, type: 'flash', x: bx, y: by + 1, z: bz, vx: c.vx * 0.3 - fx * 6, vy: 3, vz: c.vz * 0.3 - fz * 6, life: 0.45, owner: c, age: 0 });
+    else if (c.rear === 'flash') R.proj.push({ id: R.nextId++, type: 'flash', idx: c.idx, x: bx, y: by + 1, z: bz, vx: c.vx * 0.3 - fx * 6, vy: 3, vz: c.vz * 0.3 - fz * 6, life: 0.45, owner: c, age: 0 });
     else c.smokeT = 5;
     c.rearN--;
     ev({ e: 'drop', c: c.id });
@@ -942,11 +1053,12 @@ function createRace(T, opts) {
     let lane = 0;
     for (const l of [0, -5, 5, -8, 8]) {
       const x = T.PX[i] + T.NX[i] * l, z = T.PZ[i] + T.NZ[i] * l;
+      if (T.drums.some(d => (d.x - x) ** 2 + (d.z - z) ** 2 < 16)) continue;
       if (R.cars.every(o => o === c || (o.x - x) ** 2 + (o.z - z) ** 2 > 20)) { lane = l; break; }
     }
     Object.assign(c, {
       x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i), idx: i, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0,
-      armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, Math.min(2, ammoStart(c.rkt) + c.ammoB)), stunT: 0, burnT: 0, blindT: 0, teth: null, beamL: 0
+      armor: c.maxArmor, alive: true, y: T.H ? T.H[i] : 0, vy: 0, air: false, gLast: undefined, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, Math.min(2, ammoStart(c.rkt) + c.ammoB)), stunT: 0, burnT: 0, blindT: 0, teth: null, beamL: 0
     });
     c.turretYaw = c.aimYaw = c.h; c.turretPitch = c.aimPitch = 0;
     ev({ e: 'respawn', c: c.id });
@@ -1046,7 +1158,13 @@ function createRace(T, opts) {
       }
     }
     if (a.laneT <= 0) { a.laneT = rnd(2, 5); a.laneTarget = rnd(-6.5, 6.5); }
-    a.lane += (a.laneTarget - a.lane) * Math.min(1, dt * 1.1);
+    // drums ahead: line up on the open side of the next one
+    let weave = false;
+    for (const d of T.drums) {
+      let ahead = d.i - c.idx; if (ahead < -N / 2) ahead += N;
+      if (ahead > -2 && ahead < 26) { a.laneTarget = d.lat > 0 ? d.lat - 5.6 : d.lat + 5.6; a.laneT = 0.6; weave = true; break; }
+    }
+    a.lane += (a.laneTarget - a.lane) * Math.min(1, dt * (weave ? 3 : 1.1));
     for (const s of R.slicks) {
       const dx = s.x - c.x, dz = s.z - c.z;
       if (dx * dx + dz * dz < 900 && s.owner !== c && dx * Math.sin(c.h) + dz * Math.cos(c.h) > 0) a.laneTarget = clamp(a.lane + (T.lateral(s.x, s.z, c.idx) > a.lane ? -5 : 5), -7, 7);
@@ -1123,7 +1241,7 @@ function createRace(T, opts) {
         for (const o of R.cars) {
           if (o === c || !o.alive || o.finished || o.invuln > 0) continue;
           const d = Math.hypot(o.x - c.x, o.z - c.z);
-          if (d > 58) continue;
+          if (d > 58 || Math.abs((o.y || 0) - (c.y || 0)) > 5) continue;
           const score = d - (o.human ? 18 * D.aggr : 0);
           if (score < best) { best = score; a.target = o; }
         }
@@ -1403,6 +1521,9 @@ function createRace(T, opts) {
     }
     ev({ e: 'flash', x: r2(q.x), y: r2(q.y), z: r2(q.z) });
   }
+  // ground under a projectile (0 off relief tracks); flat-flying ones follow the slopes at their height
+  const FLOOR = q => T.H ? T.floor(q) : 0;
+  function hug(q, hov, dt) { if (T.H && hov !== undefined) q.y += clamp(FLOOR(q) + hov - q.y, -16 * dt, 16 * dt); }
   function stepProj(dt) {
     for (let i = R.proj.length - 1; i >= 0; i--) {
       const q = R.proj[i];
@@ -1412,8 +1533,8 @@ function createRace(T, opts) {
         q.vy -= GREN_G * dt;
         const ox = q.x, oz = q.z;
         q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
-        const landed = q.y < 0.25 && q.vy < 0;   // impact fuse: it goes off where it lands
-        if (landed) q.y = 0.25;
+        const fl = FLOOR(q), landed = q.y < fl + 0.25 && q.vy < 0;   // impact fuse: it goes off where it lands
+        if (landed) q.y = fl + 0.25;
         if (T.blocked(q, q.y)) { q.x = ox; q.z = oz; q.vx *= -0.5; q.vz *= -0.5; }
         const o = hitCar(q, 7);
         if (o || landed || q.life <= 0) { explode(q.x, q.z, q.owner, q.dmg, q.radius, o, q.y - 0.5, true); done = true; }
@@ -1426,10 +1547,10 @@ function createRace(T, opts) {
           q.vy -= 6 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
           const o = hitCar(q, 4.4);
           if (o) { q.on = o; q.ox = (q.x - o.x) * 0.5; q.oz = (q.z - o.z) * 0.5; q.fuse = q.k.fuse; ev({ e: 'stuck', c: o.id, by: q.owner.id }); }
-          else if (q.y < 0.2 || T.blocked(q, q.y) || q.life <= 0) { q.ground = true; q.y = Math.max(0.2, q.y); q.fuse = q.k.fuse; }
+          else if (q.y < FLOOR(q) + 0.2 || T.blocked(q, q.y) || q.life <= 0) { q.ground = true; q.y = Math.max(FLOOR(q) + 0.2, q.y); q.fuse = q.k.fuse; }
         }
       } else if (q.type === 'harpoon') {
-        q.x += q.vx * dt; q.z += q.vz * dt;
+        q.x += q.vx * dt; q.z += q.vz * dt; hug(q, q.hov, dt);
         const o = hitCar(q, 4.4);
         if (o) {
           damage(o, q.k.dmg, q.owner);
@@ -1437,11 +1558,11 @@ function createRace(T, opts) {
           done = true;
         } else if (q.life <= 0 || T.blocked(q, q.y)) done = true;
       } else if (q.type === 'emp') {
-        q.x += q.vx * dt; q.z += q.vz * dt;
+        q.x += q.vx * dt; q.z += q.vz * dt; hug(q, q.hov, dt);
         if (hitCar(q, 5) || q.life <= 0 || T.blocked(q, q.y)) { empBurst(q); done = true; }
       } else if (q.type === 'vortex') {
         if (!q.deployed) {
-          q.x += q.vx * dt; q.z += q.vz * dt;
+          q.x += q.vx * dt; q.z += q.vz * dt; hug(q, q.hov, dt);
           if (hitCar(q, 5) || q.life <= 0 || T.blocked(q, q.y)) { if (T.blocked(q, q.y)) { q.x -= q.vx * dt * 2; q.z -= q.vz * dt * 2; } q.deployed = true; q.life = 3.5; ev({ e: 'vortex', x: r2(q.x), y: r2(q.y), z: r2(q.z) }); }
         } else {
           const k = q.k;
@@ -1458,7 +1579,7 @@ function createRace(T, opts) {
         }
       } else if (q.type === 'flash') {
         q.vy -= 18 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
-        if (q.y < 0.3) { q.y = 0.3; q.vy = Math.abs(q.vy) * 0.3; }
+        const fl = FLOOR(q); if (q.y < fl + 0.3) { q.y = fl + 0.3; q.vy = Math.abs(q.vy) * 0.3; }
         if (q.life <= 0) { flashBurst(q); done = true; }
       }
       if (done) R.proj.splice(i, 1);
@@ -1608,6 +1729,7 @@ function createRace(T, opts) {
         }
       }
       r.x += r.vx * dt; r.z += r.vz * dt; r.life -= dt;
+      if (!r.target) hug(r, 1.5, dt);
       let boom = r.life <= 0, direct = null;
       for (const c of R.cars) { if (c === r.owner) continue; if ((c.x - r.x) ** 2 + (c.z - r.z) ** 2 < 4.4 && Math.abs((c.y || 0) + 1 - r.y) < 1.8) { boom = true; direct = c; break; } }
       if (!boom) for (const br of R.barrels) if (br.alive && Math.abs(br.y + 0.7 - r.y) < 1.2 && (r.x - br.x) ** 2 + (r.z - br.z) ** 2 < 1.5) { boom = true; break; }

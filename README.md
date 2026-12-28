@@ -6,10 +6,11 @@ voitures blindées, 7 armes principales (mitrailleuse, laser, lance-flammes, Gat
 mines, fumée, flash) et plaques au sol. Quatre modes :
 
 - **Course** : 3 tours d'un circuit de pénitencier de nuit, le premier sous le drapeau gagne.
-  Trois circuits :
+  Quatre circuits :
   - **Fort-Ardoise** : le circuit d'origine, équilibré (≈ 1,4 km) ;
   - **Les Docks** : longues lignes droites et épingles serrées, la vitesse de pointe compte (≈ 1,8 km) ;
-  - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km).
+  - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km) ;
+  - **Les Hauts-Fourneaux** : un circuit en 8 dans une aciérie, avec du relief (≈ 2 km), voir plus bas.
 
   Chaque circuit a **deux raccourcis** signalés par un portique « RACCOURCI » : une voie
   bitumée étroite (9 m) qui coupe un enchaînement de virages, sans perte de vitesse ni
@@ -18,7 +19,22 @@ mines, fumée, flash) et plaques au sol. Quatre modes :
   dedans. Les IA les
   prennent aussi, une fois sur deux environ. Autour des raccourcis, la voiture se cogne contre
   les murs exactement tels qu'ils sont dessinés (pas de mur invisible aux jonctions, même en
-  revenant en marche arrière). Le choix de la carte affiche un **aperçu du
+  revenant en marche arrière).
+
+  **Les Hauts-Fourneaux** a du relief :
+  - une **bosse** sur la ligne droite qui mène au croisement : à pleine vitesse on décolle
+    (≈ 0,7 s en l'air au turbo) ;
+  - le tracé en 8 passe **sous un pont métallique** puis, au second passage, **dessus**, après une
+    longue montée en lacets (montées, petite descente, plateau à 10 m) et une descente rapide ;
+  - un **tunnel** éclairé traverse une colline ; des **poches de fonte** posées sur la route forment
+    une chicane juste après le départ ;
+  - le **raccourci** passe par-dessus la colline : une rampe en acier sur piliers, un tremplin au
+    sommet (≈ 1 s de vol, 30 m) et une descente ; plus court de 60 m que la route, mais la montée freine.
+
+  La pente compte : on ralentit en montée et on accélère en descente. La voiture décolle là où la route
+  plonge plus vite que la gravité ne la retient, et une réception très dure abîme un peu. Les tirs,
+  roquettes, harpons et grenades suivent le relief ; on ne vise pas à travers le pont, et une voiture sur
+  le pont ne percute pas celle qui passe dessous. Le choix de la carte affiche un **aperçu du
   tracé**, raccourcis compris.
 - **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi, sur deux cartes.
   **La Cour** : grande cour à reliefs (deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline

@@ -336,7 +336,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   <div class="panel">
     <p class="eyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
     <h1>IRON CIRCUIT</h1>
-    <p class="lede">Six voitures blindées, aucune règle. <b>Course</b> : trois tours sur l’un des trois circuits, le premier sous le drapeau à damier gagne. <b>Arène</b> : match à mort dans la Cour ou le Dépôt, le premier à 10 destructions gagne. <b>Arène ronde</b> : la même chose dans un grand cercle sans obstacle, pour esquiver. <b>Balle</b> : deux équipes, un ballon géant, des buts ; tes tirs et tes roquettes poussent le ballon, <kbd>Espace</kbd> pour sauter.</p>
+    <p class="lede">Six voitures blindées, aucune règle. <b>Course</b> : trois tours sur l’un des quatre circuits, le premier sous le drapeau à damier gagne. <b>Arène</b> : match à mort dans la Cour ou le Dépôt, le premier à 10 destructions gagne. <b>Arène ronde</b> : la même chose dans un grand cercle sans obstacle, pour esquiver. <b>Balle</b> : deux équipes, un ballon géant, des buts ; tes tirs et tes roquettes poussent le ballon, <kbd>Espace</kbd> pour sauter.</p>
     <div class="row" id="soloRow" hidden>
       <div class="diff">
         <span class="lbl">MODE</span>
@@ -570,9 +570,9 @@ const MODE_NAME = { race: 'Course', arena: 'Arène', ring: 'Arène ronde', ball:
 let MAP = T, MODE = 'race', MAPID = 'ardoise';
 const isArena = () => MODE !== 'race';
 const armDelay = () => isArena() ? C.ARENA_ARM : C.ARM_DELAY;
-let PX, PZ, TX, TZ, NX, NZ, SEG, tangAng, MM;
+let PX, PZ, TX, TZ, NX, NZ, SEG, tangAng, MM, TH = null;
 function useTrack(Tk) {
-  ({ PX, PZ, TX, TZ, NX, NZ, SEG } = Tk); tangAng = Tk.tangAng;
+  ({ PX, PZ, TX, TZ, NX, NZ, SEG } = Tk); tangAng = Tk.tangAng; TH = Tk.H || null;
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (let i = 0; i < N; i++) { x0 = Math.min(x0, PX[i]); x1 = Math.max(x1, PX[i]); z0 = Math.min(z0, PZ[i]); z1 = Math.max(z1, PZ[i]); }
   const sc = 300 / Math.max(x1 - x0, z1 - z0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -707,10 +707,10 @@ const beamTex = (() => {
 /* ================= Track ================= */
 // a strip along a path L (PX/PZ/NX/NZ): closed loop of n samples, or open; skip(i) drops the quad i→i+1
 function ribbonOn(L, n, closed, seg, offA, offB, yA, yB, vScale, skip) {
-  const pos = [], uv = [], idx = [], last = closed ? n : n - 1;
+  const pos = [], uv = [], idx = [], last = closed ? n : n - 1, PY = L.PY || L.H;   // (heights along the path, on relief tracks)
   for (let i = 0; i <= last; i++) {
-    const k = i % n, v = i * seg / vScale;
-    pos.push(L.PX[k] + L.NX[k] * offA, yA, L.PZ[k] + L.NZ[k] * offA, L.PX[k] + L.NX[k] * offB, yB, L.PZ[k] + L.NZ[k] * offB);
+    const k = i % n, v = i * seg / vScale, h = PY ? PY[k] : 0;
+    pos.push(L.PX[k] + L.NX[k] * offA, yA + h, L.PZ[k] + L.NZ[k] * offA, L.PX[k] + L.NX[k] * offB, yB + h, L.PZ[k] + L.NZ[k] * offB);
     uv.push(0, v, 1, v);
     if (i < last && !(skip && skip(k))) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   }
@@ -719,7 +719,36 @@ function ribbonOn(L, n, closed, seg, offA, offB, yA, yB, vScale, skip) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-function ribbon(offA, offB, yA, yB, vScale, skip) { return ribbonOn({ PX, PZ, NX, NZ }, N, true, SEG, offA, offB, yA, yB, vScale, skip); }
+function ribbon(offA, offB, yA, yB, vScale, skip) { return ribbonOn({ PX, PZ, NX, NZ, PY: TH }, N, true, SEG, offA, offB, yA, yB, vScale, skip); }
+// a surface swept along a path: prof(k) gives the cross-section at sample k as [[lateral, height], ...]
+// (the same number of points everywhere); skip(k) leaves out the strip k → k+1
+function loftOn(L, n, closed, seg, prof, skip, uScale = 6, vScale = 6) {
+  const pos = [], uv = [], idx = [], last = closed ? n : n - 1;
+  let m = 0;
+  for (let i = 0; i <= last; i++) {
+    const k = i % n, P = prof(k); m = P.length;
+    let u = 0;
+    for (let q = 0; q < m; q++) {
+      const o = P[q][0], y = P[q][1];
+      if (q) u += Math.hypot(o - P[q - 1][0], y - P[q - 1][1]);
+      pos.push(L.PX[k] + L.NX[k] * o, y, L.PZ[k] + L.NZ[k] * o); uv.push(u / uScale, i * seg / vScale);
+    }
+    if (i < last && !(skip && skip(k))) for (let q = 0; q < m - 1; q++) { const a = i * m + q, b = a + m; idx.push(a, b, a + 1, a + 1, b, b + 1); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// a flat polygon standing across the path at sample k: outline (and holes) in [lateral, height]
+function crossShape(L, k, outline, holes, push = 0) {
+  const sh = new THREE.Shape(outline.map(([u, v]) => new THREE.Vector2(u, v)));
+  for (const h of holes || []) sh.holes.push(new THREE.Path(h.map(([u, v]) => new THREE.Vector2(u, v))));
+  const g = new THREE.ShapeGeometry(sh), a = g.attributes.position;
+  const tx = L.TX[k], tz = L.TZ[k];
+  for (let i = 0; i < a.count; i++) { const u = a.getX(i), v = a.getY(i); a.setXYZ(i, L.PX[k] + L.NX[k] * u + tx * push, v, L.PZ[k] + L.NZ[k] * u + tz * push); }
+  g.computeVertexNormals(); return g;
+}
 // shortcut lane: fresher, darker asphalt with amber edge lines and chevrons, so it reads as "fast way"
 const dirtTex = (() => { const [c, g] = cv(128, 256); g.fillStyle = '#1d1f23'; g.fillRect(0, 0, 128, 256); speckle(g, 128, 256, 1800, ['#25282d', '#17181b', '#2c2f35', '#141517']);
   g.fillStyle = '#ffb22e'; g.fillRect(5, 0, 5, 256); g.fillRect(118, 0, 5, 256);
@@ -738,6 +767,139 @@ const cutSignTex = (() => {
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600), stdMat({ map: groundTex, roughness: 1, metalness: 0 }));
 ground.rotation.x = -PI / 2; ground.position.set(20, -0.03, 170); scene.add(ground);
 // each map's scenery lives in its own group; only the current map is shown
+// relief tracks: embankments under raised road, a steel bridge where it passes over the track, a tunnel
+// through a hill, the shortcut's ramp on piers, molten-iron drums on the road, and steelworks around
+const hillTex = (() => { const [c, g] = cv(256, 256); g.fillStyle = '#4a4238'; g.fillRect(0, 0, 256, 256); speckle(g, 256, 256, 7000, ['#564c40', '#3a342d', '#5f5446', '#2e2a25', '#6b5d4a']);
+  for (let i = 0; i < 60; i++) { g.fillStyle = i % 3 ? 'rgba(110,96,78,.4)' : 'rgba(30,26,22,.45)'; g.fillRect(rnd(0, 256), rnd(0, 256), rnd(6, 26), rnd(2, 5)); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+const darkMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+darkMat.userData.inkHide = true;
+function buildRelief(Tk, root) {
+  const H = Tk.H, W = HALF_W + 1.1, L = { PX, PZ, NX, NZ, TX, TZ };
+  const earth = stdMat({ map: hillTex, roughness: 1, metalness: 0, side: THREE.DoubleSide });
+  const concrete = stdMat({ map: concreteTex, roughness: 0.95, side: THREE.DoubleSide });
+  const steel = stdMat({ color: 0x4a4f57, roughness: 0.45, metalness: 0.75 });
+  const rust = stdMat({ color: 0x6b3b22, roughness: 0.8, metalness: 0.45 });
+  const hazard = stdMat({ map: hazardTex, roughness: 0.7 });
+  const add = (g, m) => { const o = new THREE.Mesh(g, m); o.receiveShadow = true; root.add(o); return o; };
+  const box = (w, h, d, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; root.add(o); return o; };
+  // embankment width each side: 2 m out per metre of height, narrower on the inside of a bend (no fold)
+  const emb = [new Float32Array(N), new Float32Array(N)];
+  for (let i = 0; i < N; i++) [-1, 1].forEach((s, si) => {
+    let w = Tk.EMB * H[i];
+    for (let d = 2; d < w; d += 2) {
+      const x = PX[i] + NX[i] * s * (W + d), z = PZ[i] + NZ[i] * s * (W + d), j = Tk.nearest(x, z, i);
+      if (Math.abs(Math.abs(Tk.lateral(x, z, j)) - (W + d)) > 1.5) { w = d - 2; break; }
+    }
+    emb[si][i] = Math.max(0, w);
+  });
+  const raised = i => H[i] > 0.05 || H[(i + 1) % N] > 0.05;
+  const open = i => Tk.deck[i] || Tk.deck[(i + 1) % N] || Tk.roof[i];
+  for (const [s, si] of [[-1, 0], [1, 1]]) {
+    add(loftOn(L, N, true, SEG, k => { const w = emb[si][k], h = H[k]; return [[s * W, h], [s * (W + w * 0.8), h * 0.18], [s * (W + w * 1.1 + 0.6), -0.05]]; }, i => !raised(i) || open(i), 6, 6), earth);
+    // under the parapet, down to the embankment: a concrete face
+    add(loftOn(L, N, true, SEG, k => [[s * W, H[k]], [s * W, H[k] - 0.6]], i => !raised(i) || Tk.deck[i] || Tk.deck[(i + 1) % N], 4, 4), concrete);
+  }
+  // bridge: deck slab, steel side trusses, and the abutments at both ends
+  const deckRuns = [];
+  for (let i = 0; i < N; i++) if (Tk.deck[i] && !Tk.deck[(i - 1 + N) % N]) { let j = i; while (Tk.deck[(j + 1) % N]) j = (j + 1) % N; deckRuns.push([i, j]); }
+  for (const [a, b] of deckRuns) {
+    const inRun = k => { const d = (k - a + N) % N; return d <= (b - a + N) % N + 1; };
+    const sk = k => !inRun(k) || !inRun((k + 1) % N);
+    add(loftOn(L, N, true, SEG, k => [[-W, H[k]], [-W, H[k] - 1.6], [W, H[k] - 1.6], [W, H[k]]], sk, 4, 4), concrete);
+    // trusses: bottom and top chords, posts and diagonals
+    for (const s of [-1, 1]) {
+      const o = s * (W + 0.45);
+      add(loftOn(L, N, true, SEG, k => [[o - 0.25, H[k] + 4.6], [o + 0.25, H[k] + 4.6], [o + 0.25, H[k] + 4.1], [o - 0.25, H[k] + 4.1], [o - 0.25, H[k] + 4.6]], sk, 2, 2), steel);
+      const n = (b - a + N) % N, step = 4;
+      for (let q = 0; q <= n; q += step) {
+        const k = (a + q) % N, k2 = (a + Math.min(n, q + step)) % N;
+        const x = PX[k] + NX[k] * o, z = PZ[k] + NZ[k] * o, y = H[k];
+        box(0.4, 4.6, 0.4, steel, x, y + 2.3, z);
+        if (k2 !== k) {
+          const x2 = PX[k2] + NX[k2] * o, z2 = PZ[k2] + NZ[k2] * o, len = Math.hypot(x2 - x, z2 - z, 4.4);
+          const d = box(0.28, 0.28, len, steel, (x + x2) / 2, y + 2.3, (z + z2) / 2); d.lookAt(x2, y + (q / step % 2 ? 4.4 : 0.2), z2);
+        }
+      }
+    }
+    // girders seen from below
+    for (const u of [-7, 0, 7]) add(loftOn(L, N, true, SEG, k => [[u - 0.4, H[k] - 1.6], [u - 0.4, H[k] - 2.4], [u + 0.4, H[k] - 2.4], [u + 0.4, H[k] - 1.6]], sk, 2, 2), rust);
+    // abutments: the embankment's cross-section, closed with a concrete face; a pier under each deck end
+    for (const [k, dir] of [[a, -1], [(b + 1) % N, 1]]) {
+      const wl = emb[0][k], wr = emb[1][k], h = H[k];
+      root.add(new THREE.Mesh(crossShape(L, k, [[-(W + wl * 1.1 + 0.6), -0.05], [-W, h - 0.6], [-W, h], [W, h], [W, h - 0.6], [W + wr * 1.1 + 0.6, -0.05]], null, 0), concrete));
+      const p = new THREE.Mesh(new THREE.BoxGeometry(2 * W + 2, h, 1.6), concrete);
+      p.position.set(PX[k] + TX[k] * dir * 0.8, h / 2 - 0.6, PZ[k] + TZ[k] * dir * 0.8); p.rotation.y = Tk.tangAng(k); p.castShadow = true; root.add(p);
+    }
+  }
+  // tunnel through a hill: arched concrete shell, the hill over it, portals, lamps, a darker road inside
+  const t0 = Tk.roof.indexOf(1);
+  if (t0 >= 0) {
+    let t1 = t0; while (Tk.roof[(t1 + 1) % N]) t1++;
+    const TH_ = 8, R0 = W + 0.3;
+    const arch = h => [[-R0, h], [-R0, h + 5], [-R0 + 3.2, h + 7.3], [0, h + TH_], [R0 - 3.2, h + 7.3], [R0, h + 5], [R0, h]];
+    const hill = h => [[-(W + 24), h - 0.3], [-(W + 13), h + 5], [-(W + 4), h + 9.2], [0, h + 10.6], [W + 4, h + 9.2], [W + 13, h + 5], [W + 24, h - 0.3]];
+    const sk = k => k < t0 || k >= t1;
+    add(loftOn(L, N, true, SEG, k => arch(H[k]), sk, 4, 4), concrete);
+    add(loftOn(L, N, true, SEG, k => hill(H[k]), sk, 8, 8), earth);
+    add(ribbon(-W, W, 0.035, 0.035, 10, sk), darkMat);
+    for (const k of [t0, t1]) {
+      const push = k === t0 ? -0.05 : 0.05;
+      root.add(new THREE.Mesh(crossShape(L, k, hill(H[k]), [arch(H[k]).slice().reverse()], push), earth));
+      // portal: a thick concrete frame with hazard stripes over the opening
+      const fr = arch(H[k]).map(([u, v]) => [u * 1.12, H[k] + (v - H[k]) * 1.1]);
+      root.add(new THREE.Mesh(crossShape(L, k, fr, [arch(H[k]).slice().reverse()], push * 6), concrete));
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(12, 1.1), hazard); sign.position.set(PX[k] + TX[k] * push * 8, H[k] + TH_ + 0.7, PZ[k] + TZ[k] * push * 8); sign.rotation.y = Tk.tangAng(k) + (k === t0 ? PI : 0); root.add(sign);
+    }
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 }); lampMat.userData.hqGlow = true;
+    // strip lights along the vault, and their glow on the road
+    const pool = new THREE.MeshBasicMaterial({ map: radialTex, color: 0xffc070, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }); pool.userData.inkHide = true;
+    for (let k = t0 + 3; k < t1; k += 6) {
+      for (const u of [-5.5, 5.5]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.3, 3.4), lampMat); l.position.set(PX[k] + NX[k] * u, H[k] + 6.9, PZ[k] + NZ[k] * u); l.rotation.y = Tk.tangAng(k); root.add(l); }
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(16, 10), pool); p.rotation.set(-PI / 2, 0, Tk.tangAng(k)); p.position.set(PX[k], H[k] + 0.06, PZ[k]); root.add(p);
+    }
+  }
+  // the shortcut's raised part: a deck on piers, with hazard paint where it kicks up
+  for (const sc of Tk.cuts) {
+    if (!sc.H) continue;
+    const hw = sc.half + 1.1, up = j => sc.H[j] > 0.2 || sc.H[Math.min(sc.M - 1, j + 1)] > 0.2;
+    add(loftOn(sc, sc.M, false, 1.5, j => { const h = sc.H[j], b = h > 1.4 ? h - 0.9 : -0.05; return [[-hw, h], [-hw, b], [hw, b], [hw, h]]; }, j => !up(j), 4, 4), concrete);
+    let top = 0; for (let j = 1; j < sc.M; j++) if (sc.H[j] > sc.H[top]) top = j;
+    add(ribbonOn(sc, sc.M, false, 1.5, -sc.half, sc.half, 0.02, 0.02, 3, j => j < top - 6 || j >= top), hazard);
+    for (let j = 4; j < sc.M; j += 6) {
+      const h = sc.H[j]; if (h < 1.6) continue;
+      for (const u of [-sc.half + 0.6, sc.half - 0.6]) box(0.9, h - 0.9, 0.9, steel, sc.PX[j] + sc.NX[j] * u, (h - 0.9) / 2, sc.PZ[j] + sc.NZ[j] * u);
+      box(2 * hw, 0.6, 0.8, rust, sc.PX[j], h - 1.2, sc.PZ[j], Math.atan2(sc.TX[j], sc.TZ[j]));
+    }
+  }
+  // drums of molten iron on the road (the chicane)
+  const glow = new THREE.MeshBasicMaterial({ color: 0xff7a1a }); glow.userData.hqGlow = true;
+  for (const d of Tk.drums) {
+    const g = new THREE.Group(); g.position.set(d.x, d.y, d.z); root.add(g);
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(d.r, d.r * 0.88, 2.4, 18), rust); body.position.y = 1.2; body.castShadow = true; g.add(body);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(d.r + 0.08, d.r + 0.08, 0.25, 18), steel); rim.position.y = 2.35; g.add(rim);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(d.r * 0.96 + 0.03, d.r * 0.96 + 0.03, 0.5, 18, 1, true), hazard); band.position.y = 0.9; g.add(band);
+    const top = new THREE.Mesh(new THREE.CircleGeometry(d.r - 0.12, 18), glow); top.rotation.x = -PI / 2; top.position.y = 2.3; g.add(top);
+    for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.5), steel); ear.position.set(s * (d.r + 0.1), 1.9, 0); g.add(ear); }
+  }
+  // steelworks around the track: blast furnaces with their stoves, chimneys
+  const furn = [], tries = [[-60, -150], [60, 180], [-260, 60], [230, -40], [-40, 420], [200, 330], [-300, -330], [260, -330]];
+  for (const [x, z] of tries) if (Tk.isClear(x, z, HALF_W + 30)) furn.push([x, z]);
+  furn.forEach(([x, z], n) => {
+    const f = new THREE.Group(); f.position.set(x, 0, z); f.rotation.y = n * 1.3; root.add(f);
+    const c = (r0, r1, h, y, m, px = 0, pz = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 20), m); o.position.set(px, y + h / 2, pz); o.castShadow = true; f.add(o); return o; };
+    c(9, 8, 6, 0, concrete); c(7, 6, 18, 6, rust); c(6, 3.5, 10, 24, rust); c(2.4, 2.4, 14, 34, steel);
+    for (let k = 0; k < 3; k++) c(4, 4, 30, 0, steel, -16 + k * 0, 10 + k * 9.5);   // hot-blast stoves
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 26, 10), steel); pipe.rotation.x = PI / 2; pipe.position.set(-8, 26, 19); f.add(pipe);
+    const hot = new THREE.Mesh(new THREE.CylinderGeometry(7.05, 7.05, 1.2, 20, 1, true), glow); hot.position.y = 9; f.add(hot);
+  });
+  for (let k = 0, n = 0; k < 60 && n < 6; k++) {
+    const x = srnd(-320, 320), z = srnd(-380, 450); if (!Tk.isClear(x, z, HALF_W + 16)) continue; n++;
+    const ch = new THREE.Group(); ch.position.set(x, 0, z); root.add(ch);
+    for (let b = 0; b < 6; b++) { const o = new THREE.Mesh(new THREE.CylinderGeometry(2.1 - b * 0.12, 2.2 - b * 0.12, 9, 14), b % 2 ? concrete : rust); o.position.y = 4.5 + b * 9; o.castShadow = true; ch.add(o); }
+    const lip = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.6, 14, 1, true), glow); lip.position.y = 54.3; ch.add(lip);
+  }
+}
 let trackRoot = null, arenaRoot = null;
 const allRoots = [];
 function buildTrackScenery(Tk, trackRoot) {
@@ -772,24 +934,27 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
       trackRoot.add(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, s * (sc.half + 0.4), s * (sc.half + 1.1), 1.3, 1.3, 5, skip), capMat));
     }
     for (const p of sc.posts || []) {
-      const pil = new THREE.Mesh(pillarGeo, pillarMat); pil.position.set(p.x, 1.4, p.z); pil.castShadow = pil.receiveShadow = true; trackRoot.add(pil);
-      for (const y of [0.45, 1.6]) { const b = new THREE.Mesh(bandGeo, bandMat); b.position.set(p.x, y, p.z); trackRoot.add(b); }
-      const l = new THREE.Mesh(capGeo, lampMat); l.position.set(p.x, 2.9, p.z); trackRoot.add(l);
+      const py = p.y || 0;
+      const pil = new THREE.Mesh(pillarGeo, pillarMat); pil.position.set(p.x, py + 1.4, p.z); pil.castShadow = pil.receiveShadow = true; trackRoot.add(pil);
+      for (const y of [0.45, 1.6]) { const b = new THREE.Mesh(bandGeo, bandMat); b.position.set(p.x, py + y, p.z); trackRoot.add(b); }
+      const l = new THREE.Mesh(capGeo, lampMat); l.position.set(p.x, py + 2.9, p.z); trackRoot.add(l);
     }
     // sign just past the point where the lane leaves the main road
     let j0 = 0; while (j0 < sc.M - 1 && Math.abs(Tk.lateral(sc.PX[j0], sc.PZ[j0], Tk.nearest(sc.PX[j0], sc.PZ[j0], sc.mapIdx(j0)))) < HALF_W + sc.half + 2) j0++;
-    const gan = new THREE.Group(); gan.position.set(sc.PX[j0], 0, sc.PZ[j0]); gan.rotation.y = Math.atan2(sc.TX[j0], sc.TZ[j0]); trackRoot.add(gan);
+    const gan = new THREE.Group(); gan.position.set(sc.PX[j0], sc.H ? sc.H[j0] : 0, sc.PZ[j0]); gan.rotation.y = Math.atan2(sc.TX[j0], sc.TZ[j0]); trackRoot.add(gan);
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.6), steel); p.position.set(s * (sc.half + 1.8), 3, 0); gan.add(p); }
     const beam = new THREE.Mesh(new THREE.BoxGeometry(sc.half * 2 + 4, 1.4, 0.6), steel); beam.position.y = 5.6; gan.add(beam);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(sc.half * 2 + 3.4, 1.2), new THREE.MeshBasicMaterial({ map: cutSignTex, side: THREE.DoubleSide }));
     sign.position.set(0, 5.6, -0.32); sign.rotation.y = PI; gan.add(sign);
   }
 }
+if (Tk.H) buildRelief(Tk, trackRoot);
 {
   const a = tangAng(0);
   const line = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, 3), new THREE.MeshBasicMaterial({ map: checkerTex }));
-  line.rotation.set(-PI / 2, 0, a); line.position.set(PX[0], 0.03, PZ[0]); trackRoot.add(line);
-  const gan = new THREE.Group(); gan.position.set(PX[0], 0, PZ[0]); gan.rotation.y = a; trackRoot.add(gan);
+  const h0 = TH ? TH[0] : 0;
+  line.rotation.set(-PI / 2, 0, a); line.position.set(PX[0], h0 + 0.03, PZ[0]); trackRoot.add(line);
+  const gan = new THREE.Group(); gan.position.set(PX[0], h0, PZ[0]); gan.rotation.y = a; trackRoot.add(gan);
   const steel = stdMat({ color: 0x3a3e45, roughness: 0.5, metalness: 0.7 });
   for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.8, 9, 0.8), steel); p.position.set(s * (HALF_W + 2), 4.5, 0); gan.add(p); }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(HALF_W * 2 + 5, 1.6, 0.9), steel); beam.position.y = 8.6; gan.add(beam);
@@ -808,17 +973,20 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
   const poolMat = new THREE.MeshBasicMaterial({ map: radialTex, color: 0xffa040, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending });
   coneMat.userData.inkHide = poolMat.userData.inkHide = true;
   for (let k = 0; k < 14; k++) {
-    const i = Math.floor(k * N / 14 + 40) % N;
+    let i = Math.floor(k * N / 14 + 40) % N;
+    // relief: not inside the tunnel nor on the bridge
+    if (TH) while (Tk.roof[i] || Tk.deck[i]) i = (i + 7) % N;
+    const hy = TH ? TH[i] : 0, by = Math.max(0, hy - 2);
     let side = k % 2 ? 1 : -1;
     const off = HALF_W + 5;
     let x = PX[i] + NX[i] * side * off, z = PZ[i] + NZ[i] * side * off;
     if (!Tk.isClear(x, z, HALF_W + 3)) { side = -side; x = PX[i] + NX[i] * side * off; z = PZ[i] + NZ[i] * side * off; }
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 15, 8), poleMat); pole.position.set(x, 7.5, z); trackRoot.add(pole);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 15 + hy - by, 8), poleMat); pole.position.set(x, (15 + hy + by) / 2, z); trackRoot.add(pole);
     const hx = PX[i] + NX[i] * side * (HALF_W + 2), hz = PZ[i] + NZ[i] * side * (HALF_W + 2);
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 3.4), poleMat); arm.position.set((x + hx) / 2, 15, (z + hz) / 2); arm.lookAt(hx, 15, hz); trackRoot.add(arm);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 1.2), headMat); head.position.set(hx, 14.8, hz); trackRoot.add(head);
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(9, 14.5, 20, 1, true), coneMat); cone.position.set(hx, 7.5, hz); if (Q.cones) trackRoot.add(cone);
-    const pool = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), poolMat); pool.rotation.x = -PI / 2; pool.position.set(hx, 0.05, hz); if (Q.pools) trackRoot.add(pool);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 3.4), poleMat); arm.position.set((x + hx) / 2, hy + 15, (z + hz) / 2); arm.lookAt(hx, hy + 15, hz); trackRoot.add(arm);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.5, 1.2), headMat); head.position.set(hx, hy + 14.8, hz); trackRoot.add(head);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(9, 14.5, 20, 1, true), coneMat); cone.position.set(hx, hy + 7.5, hz); if (Q.cones) trackRoot.add(cone);
+    const pool = new THREE.Mesh(new THREE.PlaneGeometry(22, 22), poolMat); pool.rotation.x = -PI / 2; pool.position.set(hx, hy + 0.05, hz); if (Q.pools && !TH) trackRoot.add(pool);
   }
 }
 {
@@ -920,10 +1088,18 @@ function updatePads(time) {
   if (pads.holos) for (const h of pads.holos) h.instanceMatrix.needsUpdate = true;
 }
 const trackSet = {};
+// relief tracks: what the crosshair ray meets on the way (road, shortcut deck, hill); kept out of the scene
+function aimProxy(Tk) {
+  useTrack(Tk);
+  const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), out = [new THREE.Mesh(ribbon(-(HALF_W + 1.1), HALF_W + 1.1, 0, 0, 10), m)];
+  for (const sc of Tk.cuts) out.push(new THREE.Mesh(ribbonOn(sc, sc.M, false, 1.5, -(sc.half + 1.1), sc.half + 1.1, 0, 0, 8), m));
+  for (const o of out) o.updateMatrixWorld(true);
+  return out;
+}
 for (const id in TRK) {
   const root = new THREE.Group(); root.visible = id === 'ardoise'; scene.add(root); allRoots.push(root);
   buildTrackScenery(TRK[id], root);
-  trackSet[id] = { root, pads: buildPads(TRK[id].pads, root, p => TRK[id].tangAng(p.gi) + PI) };
+  trackSet[id] = { root, pads: buildPads(TRK[id].pads, root, p => TRK[id].tangAng(p.gi) + PI), aimMeshes: TRK[id].H ? aimProxy(TRK[id]) : [] };
 }
 useTrack(T); trackRoot = trackSet.ardoise.root;
 const trackPads = trackSet.ardoise.pads;
@@ -2740,9 +2916,9 @@ const groundLines = (() => {
   // nearest track sample, searched around the previous one (full scan the first time)
   const nearIdx = (x, z) => {
     let best = 0, bd = Infinity;
-    const span = carIdx < 0 ? N : 40;
+    const span = carIdx < 0 ? N : 40, py = TH && myCar && myCar.st ? myCar.st.y || 0 : 0;
     for (let k = 0; k < (carIdx < 0 ? N : span * 2 + 1); k++) {
-      const i = carIdx < 0 ? k : (carIdx + k - span + N) % N, dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz;
+      const i = carIdx < 0 ? k : (carIdx + k - span + N) % N, dx = x - PX[i], dz = z - PZ[i], d = dx * dx + dz * dz + (TH ? 4 * (TH[i] - py) ** 2 : 0);
       if (d < bd) { bd = d; best = i; }
     }
     return best;
@@ -2758,7 +2934,7 @@ const groundLines = (() => {
       // on the track: a sample ahead along the racing line, lying along the track's direction
       const dir = TX[carIdx] * fx + TZ[carIdx] * fz >= 0 ? 1 : -1;
       const k = (carIdx + dir * Math.round((ahead ? rnd(18, 65) : rnd(-4, 65)) / SEG) + N * 4) % N, lat = rnd(-(HALF_W - 1), HALF_W - 1);
-      q.x = PX[k] + NX[k] * lat; q.z = PZ[k] + NZ[k] * lat; q.y = 0.03; q.dx = TX[k] * dir; q.dz = TZ[k] * dir; q.live = true;
+      q.x = PX[k] + NX[k] * lat; q.z = PZ[k] + NZ[k] * lat; q.y = (TH ? TH[k] : 0) + 0.03; q.k = k; q.dir = dir; q.dx = TX[k] * dir; q.dz = TZ[k] * dir; q.live = true;
       return;
     }
     for (let k = 0; k < 4; k++) {
@@ -2784,10 +2960,12 @@ const groundLines = (() => {
       if (grow <= 0) { pos.fill(0, o, o + 18); return; }
       // a thin kite: sharp tail, widest a third of the way, sharp head
       const len = base * (0.6 + q.h * 0.8) * grow, w = q.w * grow, y = q.y;
+      // on a slope the tail sits lower or higher than the head
+      const yt = TH && q.k !== undefined && !isArena() ? TH[(q.k - q.dir * Math.round(len / SEG) + N * 4) % N] + 0.03 : y, ym = y + (yt - y) * 0.35;
       const dx = q.dx, dz = q.dz;
       const tx = q.x - dx * len, tz = q.z - dz * len, mx = q.x - dx * len * 0.35, mz = q.z - dz * len * 0.35;
       const lx = mx - dz * w, lz = mz + dx * w, rx2 = mx + dz * w, rz2 = mz - dx * w;
-      pos.set([tx, y, tz, lx, y, lz, rx2, y, rz2, lx, y, lz, q.x, y, q.z, rx2, y, rz2], o);
+      pos.set([tx, yt, tz, lx, ym, lz, rx2, ym, rz2, lx, ym, lz, q.x, y, q.z, rx2, ym, rz2], o);
     });
     geo.attributes.position.needsUpdate = true;
   };
@@ -3546,9 +3724,10 @@ function updateAim() {
   let best = 220;
   aimTarget.copy(ray.ray.direction).multiplyScalar(best).add(o);
   if (ray.ray.intersectPlane(groundPlane, hitV)) { const d = hitV.distanceTo(o); if (d > minD && d < best) { best = d; aimTarget.copy(hitV); } }
-  if (MODE === 'arena') {
+  const solids = MODE === 'arena' ? arenaSolidMeshes : MODE === 'race' && trackSet[MAPID] ? trackSet[MAPID].aimMeshes : null;
+  if (solids && solids.length) {
     ray.far = best;
-    for (const h of ray.intersectObjects(arenaSolidMeshes, false)) if (h.distance > minD) { best = h.distance; aimTarget.copy(h.point); break; }
+    for (const h of ray.intersectObjects(solids, false)) if (h.distance > minD) { best = h.distance; aimTarget.copy(h.point); break; }
     ray.far = Infinity;
   }
   for (const c of cars) {
@@ -3735,7 +3914,11 @@ function ceilingAt(x, z, y) {
   for (const sd of MAP.solids) if (sd.b > y + 0.5 && x >= sd.x0 && x <= sd.x1 && z >= sd.z0 && z <= sd.z1) c = Math.min(c, sd.b);
   return c;
 }
+// (test hook: screenshots can place the camera)
+let camOverride = null;
+window.ironDebug = { map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; } };
 function updateCamera(dt, time) {
+  if (camOverride) { camOverride(camera); return; }
   let focus = null;
   if (mode === 'race' && myCar && myCar.st) {
     const p = myCar.st;
@@ -3757,6 +3940,7 @@ function updateCamera(dt, time) {
     const Y = camY, dist = p.alive ? 8.5 + sp * 1.4 : 18, pivY = 3.6 + Y - sp * 0.35;
     camPos.set(p.x - dx * dist, Math.max(Y + 1.9, pivY - dy * dist), p.z - dz * dist);
     if (isArena()) camPos.y = Math.min(camPos.y, ceilingAt(p.x, p.z, Y) - 0.4, ceilingAt(camPos.x, camPos.z, Y) - 0.4);
+    else if (MAP.roof) { const ci = MAP.nearest(camPos.x, camPos.z, ((p.progress % N) + N) % N, Y); if (MAP.roof[ci] || MAP.roof[((p.progress % N) + N) % N]) camPos.y = Math.min(camPos.y, MAP.H[ci] + 7.2); }
     camera.position.copy(camPos);
     camLook.set(p.x + dx * 12, pivY + dy * 12, p.z + dz * 12);
     aimO.copy(camPos); aimD.subVectors(camLook, camPos).normalize(); aimReady = true;
@@ -3829,6 +4013,15 @@ function drawMapPreview(cvs, M) {
     for (const sc of M.cuts || []) { g.beginPath(); for (let i = 0; i < sc.M; i++) g[i ? 'lineTo' : 'moveTo'](X(sc.PX[i]), Y(sc.PZ[i])); g.strokeStyle = '#3a3d44'; g.lineWidth = sc.half * 2 * s; g.setLineDash([]); g.stroke(); g.strokeStyle = '#ffb22e'; g.lineWidth = 2; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]); }
     path(M); g.strokeStyle = '#3a3f47'; g.lineWidth = (C.HALF_W * 2 + 2) * s; g.stroke();
     g.strokeStyle = '#8a8f96'; g.lineWidth = 2; g.stroke();
+    // relief: the tunnel darker, the bridge drawn over the road it crosses
+    if (M.H) {
+      const run = (a, b, col, w, dash) => { g.beginPath(); for (let i = a; i <= b; i++) { const k = (i + M.N) % M.N; g[i === a ? 'moveTo' : 'lineTo'](X(M.PX[k]), Y(M.PZ[k])); } g.strokeStyle = col; g.lineWidth = w; g.setLineDash(dash || []); g.stroke(); g.setLineDash([]); };
+      const t0 = M.roof.indexOf(1); if (t0 >= 0) { let t1 = t0; while (M.roof[(t1 + 1) % M.N]) t1++; run(t0, t1, '#1a1c21', (C.HALF_W * 2 + 2) * s); run(t0, t1, '#8a8f96', 2, [4, 5]); }
+      for (let i = 0; i < M.N; i++) if (M.deck[i] && !M.deck[(i - 1 + M.N) % M.N]) {
+        let j = i; while (M.deck[(j + 1) % M.N]) j++;
+        run(i - 8, j + 8, '#0c0d10', (C.HALF_W * 2 + 8) * s); run(i - 10, j + 10, '#3a3f47', (C.HALF_W * 2 + 2) * s); run(i - 10, j + 10, '#8a8f96', 2);
+      }
+    }
     // start line and direction
     const a = 0, b = 14;
     g.strokeStyle = '#eee'; g.lineWidth = 4;
