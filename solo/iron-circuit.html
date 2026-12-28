@@ -833,7 +833,10 @@ function buildCut(T, a, b, k, spec) {
   const Q = [[ax, az]].concat(spec && spec.via || [], [[bx, bz]]), nQ = Q.length;
   const tan = Q.map((q, i) => {
     if (i === 0 || i === nQ - 1) { const L = Math.hypot(Q[i === 0 ? 1 : i][0] - Q[i === 0 ? 0 : i - 1][0], Q[i === 0 ? 1 : i][1] - Q[i === 0 ? 0 : i - 1][1]) * k, t = i === 0 ? a : b; return [T.TX[t] * L, T.TZ[t] * L]; }
-    return [(Q[i + 1][0] - Q[i - 1][0]) / 2, (Q[i + 1][1] - Q[i - 1][1]) / 2];
+    // direction through the point, length kept to the shorter leg so a bend never overshoots into a loop
+    const dx = Q[i + 1][0] - Q[i - 1][0], dz = Q[i + 1][1] - Q[i - 1][1], dl = Math.hypot(dx, dz) || 1;
+    const L = Math.min(Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]), Math.hypot(Q[i + 1][0] - Q[i][0], Q[i + 1][1] - Q[i][1]));
+    return [dx / dl * L, dz / dl * L];
   });
   const dense = [];
   for (let q = 0; q < nQ - 1; q++) for (let i = q ? 1 : 0; i <= 600; i++) {
@@ -884,6 +887,21 @@ function buildCut(T, a, b, k, spec) {
   if (T.H) {
     sc.H = new Float32Array(M);
     for (let j = 0; j < M; j++) { const f = j / (M - 1); sc.H[j] = T.H[a] + (T.H[b] - T.H[a]) * f + (spec && spec.prof ? profile(spec.prof, f) : 0); }
+    // where the lane still overlaps the road at a fork it must lie exactly on that road (a step there throws the
+    // car into the air), then ease into its own line over the next 30 m
+    const N = T.N, Hm = new Float32Array(M), ov = new Uint8Array(M);
+    for (let j = 0; j < M; j++) {
+      const x = sc.PX[j], z = sc.PZ[j], i = T.nearest(x, z, sc.mapIdx(j)), f = clamp(((x - T.PX[i]) * T.TX[i] + (z - T.PZ[i]) * T.TZ[i]) / T.SEG, -1, 1), k = (i + (f < 0 ? -1 : 1) + N) % N;
+      Hm[j] = T.H[i] + (T.H[k] - T.H[i]) * Math.abs(f);
+      ov[j] = Math.abs(T.lateral(x, z, i)) < C.HALF_W + sc.half + 1.5 ? 1 : 0;
+    }
+    let j0 = 0; while (j0 < M - 1 && ov[j0 + 1]) j0++;
+    let j1 = M - 1; while (j1 > 0 && ov[j1 - 1]) j1--;
+    const BL = 20, ease = u => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
+    for (let j = 0; j < M; j++) {
+      const w = Math.min(ease((j - j0) / BL), ease((j1 - j) / BL));
+      sc.H[j] = Hm[j] + (sc.H[j] - Hm[j]) * w;
+    }
     for (const p of sc.posts) p.y = sc.H[p.j];
   }
   return sc;
@@ -1004,7 +1022,10 @@ function buildTrack(THREE, id) {
     T.groundAt = (x, z, i) => {
       if (T.cuts.length) {
         const h = T.inCut(x, z, 0);
-        if (h && h.o <= 0.3 && Math.abs(T.lateral(x, z, T.nearest(x, z, i))) > C.HALF_W + 0.4) return laneH(h.sc, x, z, h.j);
+        // (i may be a car's progress index on a lane, not the sample under it: use the nearest one)
+        const ni = T.nearest(x, z, i);
+        if (h && h.o <= 0.3 && Math.abs(T.lateral(x, z, ni)) > C.HALF_W + 0.4) return laneH(h.sc, x, z, h.j);
+        return hAt(x, z, ni);
       }
       return hAt(x, z, i);
     };
@@ -1354,13 +1375,14 @@ function trackVertical(T, c, onWall, dt) {
   if (!c.air) {
     const pred = y + vy * dt - 0.5 * GRAV_T * dt * dt;
     if (g < pred - 0.04 && vy > gv + 0.2) { c.air = true; c.vy = vy - GRAV_T * dt; c.y = pred; }
-    else { c.vy = clamp((g - y) / dt, -30, 30); c.y = g; }
+    // following the road: climb no faster than the car's speed up a steep slope, so a glitch in the ground can't launch it
+    else { c.vy = clamp((g - y) / dt, -30, Math.min(30, Math.hypot(c.vx || 0, c.vz || 0) * 0.7 + 2)); c.y = g; }
     return;
   }
   c.vy = vy - GRAV_T * dt; c.y = y + c.vy * dt;
   if (c.y <= g) {
     const impact = gv - c.vy;
-    c.y = g; c.vy = gv; c.air = false;
+    c.y = g; c.vy = Math.min(gv, Math.hypot(c.vx || 0, c.vz || 0) * 0.7 + 2); c.air = false;
     if (onWall && impact > 14) onWall(c, impact - 8, c.x, c.z);
   }
 }
