@@ -598,7 +598,8 @@ Si F3 affiche environ 30 images/s très régulières, c'est le navigateur ou Win
   l'affichage, du réseau ou du PC hôte, et quoi faire.
 - La **Qualité graphique** est sur **Auto** par défaut : quand les images/s chutent, les ombres
   sautent d'abord, puis la résolution baisse (jamais sous 75 % sur téléphone, où l'image
-  deviendrait floue et pixelisée ; un téléphone démarre directement sans ombres).
+  deviendrait floue et pixelisée ; un téléphone démarre directement sans ombres). Une ombre de contact douce reste toujours sous chaque
+  voiture, plus marquée quand les ombres sont coupées, pour qu'elle ne paraisse pas flotter.
 - **Images / s** (réglages) : *Auto* = 30 sur téléphone ou tablette, 60 ailleurs. À 30, le jeu
   fait deux fois moins de travail : le téléphone chauffe et se vide beaucoup moins, et l'image est
   plus nette (1,25 pixel par point au lieu de 1). Le jeu ne dépasse jamais 60, même sur un écran

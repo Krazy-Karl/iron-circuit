@@ -4828,6 +4828,20 @@ function grime(mat) {
   mat.customProgramCacheKey = () => 'grime';
   return mat;
 }
+// contact shade: a soft dark patch on the road under every car, so it sits on the ground. It matters most
+// where real shadows are off (phones, Low quality): without it the cars seem to hover.
+let blobTex = null;
+function contactBlob(g) {
+  if (!blobTex) {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const x = cv.getContext('2d');
+    const gr = x.createRadialGradient(32, 64, 4, 32, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.75)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = gr; x.fillRect(0, 0, 64, 128); blobTex = new THREE.CanvasTexture(cv);
+  }
+  const b = new THREE.Box3().setFromObject(g), w = b.max.x - b.min.x, l = b.max.z - b.min.z;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w * 1.25, l * 1.15), new THREE.MeshBasicMaterial({ map: blobTex, color: 0x000000, transparent: true, depthWrite: false, opacity: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  m.rotation.x = -PI / 2; m.position.set((b.max.x + b.min.x) / 2, 0.05, (b.max.z + b.min.z) / 2); m.renderOrder = 1; g.add(m);
+  return m;
+}
 function buildCar(def) {
   const g = new THREE.Group(), mats = [];
   const M = (color, o = {}) => { const m = stdMat(Object.assign({ color, roughness: 0.6, metalness: 0.35 }, o)); mats.push({ m, c: color, e: o.emissive || 0 }); return m; };
@@ -5126,7 +5140,8 @@ function buildCar(def) {
   g.traverse(o => { if (o.isMesh && !o.material.transparent) o.material.opacity = 0; });
   g.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
   scene.add(g);
-  return { g, body, tur, gun, wheels, mats, bubble, spin, glow, track };
+  const blob = contactBlob(body);
+  return { g, body, tur, gun, wheels, mats, bubble, spin, glow, track, blob };
 }
 // Geometry merging: many small meshes become one draw call.
 function bake(mesh, matrix) { return (mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()).applyMatrix4(matrix); }
@@ -7227,6 +7242,7 @@ function updateVisuals(dt, time) {
     const s = c.st; if (!s) continue;
     const Y = s.y || 0;
     c.g.position.set(s.x, Y, s.z); c.g.rotation.y = s.h;
+    if (c.blob) { c.air = s.air ? Math.min(1, (c.air || 0) + dt * 4) : 0; c.blob.material.opacity = (shadowOff ? 0.62 : 0.34) * (1 - c.air); c.blob.visible = s.alive && c.air < 1; }
     c.body.rotation.x = clamp(-Math.atan2(s.vy || 0, Math.max(4, Math.abs(s.vF))), -0.45, 0.45);
     c.tur.rotation.y = s.tur - s.h;
     c.gun.rotation.x = -s.tp;
