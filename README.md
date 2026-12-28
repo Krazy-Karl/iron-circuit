@@ -200,6 +200,40 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
   on passe directement aux résultats, avec le classement du moment. Ça marche aussi
   quand l'hôte regarde en spectateur.
 
+**Variantes de course** (étape Carte, l'hôte coche l'une, l'autre ou les deux)
+- **Élimination** : pas de ligne d'arrivée. Toutes les **25 s**, la voiture la plus en
+  retard explose et sort de la course ; le dernier survivant gagne. Un bandeau en haut
+  donne le décompte et le nom du dernier (en rouge si c'est toi). Si tous les joueurs sont
+  éliminés, le reste du classement est réglé tout de suite, dans l'ordre de la course.
+- **Événements** : une fois toutes les 25 à 50 s, un événement au hasard (jamais deux fois
+  le même à la suite) :
+  - **pluie** (35 s) : la piste glisse (adhérence −28 %), des gouttes tombent autour de la
+    caméra (moins nombreuses en qualité Basse) ;
+  - **piste en feu** (25 s) : une portion devant le premier brûle (flammes et bande orange
+    au sol) et fait 9 dégâts par seconde aux voitures qui roulent dedans, sauf en l'air ;
+  - **caisse spéciale** (40 s) : une caisse verte avec un faisceau, plus loin devant le
+    premier. La première voiture qui passe dessus fait le plein de roquettes, gagne un
+    bouclier et répare tout.
+
+**Roi de la colline** (sur la Cour, le Dépôt ou l'Arène ronde)
+- Une **zone** lumineuse (13 m de rayon) commence au centre, puis change de place toutes
+  les **40 s** (le bandeau donne le temps restant ; elle clignote 5 s avant de bouger).
+- **1 point par seconde** quand tu es **seul** dans la zone : si deux voitures ou plus y
+  sont, elle devient rouge et personne ne marque. Elle prend la couleur de celui qui la
+  tient. **5 points** par destruction, −5 par suicide. Premier à **100**, sinon le meilleur
+  score à la fin du temps.
+- Les IA foncent vers la zone et tournent dedans ; elles vont d'abord réparer si elles sont très abîmées.
+
+**Survie** (coopératif, sur la Cour, le Dépôt ou l'Arène ronde)
+- Tous les joueurs sont dans la même équipe, sans tir ami, contre des **vagues d'IA** :
+  vague 1 = 2 ennemis, puis un de plus à chaque vague (jusqu'à remplir les 6 places), avec
+  12 % de blindage en plus par vague. Les ennemis chassent les joueurs où qu'ils soient.
+- **Vies partagées** : 3 au départ. Chaque destruction d'un joueur en coûte une ; sans
+  vie, le joueur détruit est hors jeu. Une vague repoussée rend **une vie**, répare les
+  survivants, recharge leurs roquettes et ramène les joueurs hors jeu. 6 s de pause entre deux vagues.
+- La partie s'arrête quand tous les joueurs sont hors jeu. Le score, c'est la vague
+  atteinte (2 points par vague au classement de la soirée). Pas de limite de temps.
+
 **En mode Arène**
 - Match de **3 minutes** par défaut (réglable), chacun pour soi. Le premier à **100 points** gagne ; sinon,
   le meilleur score à la fin du temps (à égalité, celui qui a été le moins détruit).

@@ -12,7 +12,7 @@ const Sim = require(path.join(PUB, 'sim.js'));
 const MAP_CACHE = {};
 function mapFor(mode, id) { id = Sim.cleanMap(mode, id); const k = mode + ':' + id; return MAP_CACHE[k] || (MAP_CACHE[k] = Sim.buildMap(THREE, mode, id)); }
 const MODES = Sim.MODES;
-const MODE_FR = { race: 'course', arena: 'arène', ring: 'arène ronde', ball: 'balle' };
+const MODE_FR = { race: 'course', arena: 'arène', ring: 'arène ronde', ball: 'balle', hill: 'roi de la colline', surv: 'survie' };
 const PORT = parseInt(process.argv[2] || process.env.PORT || '3000', 10);
 const MAX_CLIENTS = 16;
 
@@ -95,7 +95,7 @@ function drop(cl) {
 /* ---------------- Salon & course ---------------- */
 // mode: decided by the host, or by a vote of everyone in the lobby (ties go to the host's vote)
 let raceMap = 'ardoise';
-let decide = 'host', hostMode = 'race', aiFill = true, matchTime = 180, paused = false;
+let decide = 'host', hostMode = 'race', aiFill = true, matchTime = 180, paused = false, elim = false, events = false;
 const hostMaps = {};
 function currentMap(m) { return Sim.cleanMap(m, hostMaps[m]); }
 // lobby steps: 1 mode, 2 map and settings, 3 garage (everyone picks a car; the race starts when every driver is ready)
@@ -134,7 +134,7 @@ function currentMode() {
 function lobbyState() {
   const h = host();
   return { t: 'lobby', phase, step, cd: startAt === null ? null : Math.max(0, startAt - Date.now()), diff, addrs: lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, vote: p.vote, ready: p.ready, team: p.team })), results,
-    mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime, map: currentMap(currentMode()) };
+    mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime, map: currentMap(currentMode()), elim, events };
 }
 function broadcastLobby() { broadcast(lobbyState()); }
 
@@ -212,6 +212,9 @@ function onMessage(cl, txt) {
     matchTime = +m.s; broadcastLobby();
   } else if (m.t === 'decide' && isHost && phase !== 'race' && (m.d === 'host' || m.d === 'vote')) {
     decide = m.d; broadcastLobby();
+  } else if (m.t === 'ropt' && isHost && phase !== 'race') {
+    if (m.k === 'elim') elim = !!m.on; else if (m.k === 'events') events = !!m.on;
+    broadcastLobby();
   } else if (m.t === 'ai' && isHost && phase !== 'race') {
     aiFill = !!m.on; broadcastLobby();
   } else if (m.t === 'diff' && isHost && phase === 'lobby' && Sim.DIFFS[m.d]) {
@@ -237,7 +240,7 @@ function startRace() {
   if (!racers.length) { send(host(), { t: 'notice', txt: 'Il faut au moins un pilote pour lancer la course.' }); return; }
   const mode = currentMode();
   raceMap = currentMap(mode);
-  race = Sim.createRace(mapFor(mode, raceMap), { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout, team: p.team })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime });
+  race = Sim.createRace(mapFor(mode, raceMap), { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout, team: p.team })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime, rules: mode, elim: mode === 'race' && elim, events: mode === 'race' && events });
   for (const p of players()) { p.input = {}; p.queue = []; p.ack = 0; p.nextSq = undefined; p.starving = false; p.starveAt = []; p.wantRocket = p.wantRear = false; }
   phase = 'race'; finishDeadline = null; results = null; ending = false; paused = false;
   broadcastLobby();
@@ -354,7 +357,7 @@ function checkEnd() {
     ending = true; setTimeout(() => { if (race && phase === 'race') endRace(); }, 1500);
     return false;
   }
-  if (finishDeadline === null && humans.some(c => c.finished)) {
+  if (finishDeadline === null && humans.some(c => c.finished && !c.out)) {
     finishDeadline = race.raceTime + Sim.C.FINISH_GRACE;
     broadcast({ t: 'deadline', s: Sim.C.FINISH_GRACE });
   }

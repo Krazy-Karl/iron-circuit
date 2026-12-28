@@ -24,6 +24,12 @@ const C = {
   ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_PTS: 100, ARENA_ARM: 0,
   // arena points: the fatal blow takes the kill; anyone else who did real damage in the 10 s before gets an assist
   PTS_KILL: 10, PTS_ASSIST: 5, PTS_DMG: 50, PTS_SUI: 10, ASSIST_MIN: 20, ASSIST_T: 10,
+  // king of the hill: 1 point per second alone in the zone (nobody scores while it is contested), 5 per kill
+  HILL_PTS: 100, HILL_KILL: 5, HILL_R: 13, HILL_MOVE: 40,
+  // survival: shared lives, one more per wave cleared; waves grow by one car and get tougher
+  SURV_LIVES: 3, SURV_BREAK: 6,
+  // elimination race: the last car is eliminated every ELIM_T seconds; race events: rain, fire, crate
+  ELIM_T: 25, EV_RAIN: 35, EV_FIRE: 25, EV_CRATE: 40, RAIN_GRIP: 0.72, FIRE_DPS: 9,
   OVERHEAT: 1.5, ROCKETS_START: 4, ROCKETS_MAX: 8, ROCKETS_PAD: 3,
   BALL_TIME: 180, BALL_R: 2,
   CRASH_K: 0.0625, CRASH_MAX: 40   // crash damage per unit of impact energy, and its cap per car per crash
@@ -129,7 +135,7 @@ function cleanLoadout(l) {
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const BALL_GUN = 'mg';
-const MODES = ['race', 'arena', 'ring', 'ball'];
+const MODES = ['race', 'arena', 'ring', 'ball', 'hill', 'surv'];
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
 // Ball teams (0 orange, 1 blue). prefs: one entry per human, 0, 1 or -1 (no preference).
@@ -147,7 +153,7 @@ const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
 const PAD_ORDER = [['rocket', 'item', 'repair'], ['item', 'repair', 'rocket'], ['repair', 'rocket', 'item']];
 const REAR_KEYS = ['oil', 'mines', 'smoke', 'flash'], REAR_N = { oil: 2, mines: 3, smoke: 1, flash: 2 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3, flash: 4 };
 // snapshot layout of one car
-const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28, sui: 29, stun: 30, burn: 31, blind: 32, teth: 33, beam: 34, assists: 35, dmgOut: 36 };
+const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28, sui: 29, stun: 30, burn: 31, blind: 32, teth: 33, beam: 34, assists: 35, dmgOut: 36, score: 37, st2: 38 };
 const FL = { alive: 1, finished: 2, turbo: 4, drifting: 8, oil: 16, air: 32 };
 
 TRACKS.ardoise.ctrl = CTRL;
@@ -498,14 +504,16 @@ const DEPOT = {
 };
 const ARENAS = { cour: { name: 'La Cour', desc: 'Plateformes aux grilles brûlantes, bunkers à tunnels, colline centrale.' }, depot: { name: 'Le Dépôt', desc: 'Murs de conteneurs en moulinet, passerelle centrale, murets où l’on tire par-dessus.' } };
 // which maps each mode offers (the first is the default)
-const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ring: ['ring'], ball: ['stadium'] };
+const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ring: ['ring'], ball: ['stadium'], hill: Object.keys(ARENAS).concat('ring'), surv: Object.keys(ARENAS).concat('ring') };
+// king of the hill and survival are played on the arena maps: which map family a mode/map pair uses
+const mapMode = (mode, id) => mode === 'hill' || mode === 'surv' ? (id === 'ring' ? 'ring' : 'arena') : mode;
 const MAP_NAMES = { ring: 'Arène ronde', stadium: 'Stade' };
 for (const k in TRACKS) MAP_NAMES[k] = TRACKS[k].name;
 for (const k in ARENAS) MAP_NAMES[k] = ARENAS[k].name;
 const cleanMap = (mode, id) => (MAP_LIST[mode] || MAP_LIST.race).includes(id) ? id : (MAP_LIST[mode] || MAP_LIST.race)[0];
 // one builder for every map of every mode
 function buildMap(THREE, mode, id) {
-  id = cleanMap(mode, id);
+  id = cleanMap(mode, id); mode = mapMode(mode, id);
   if (mode === 'race') return buildTrack(THREE, id);
   if (mode === 'ring') return buildRing();
   if (mode === 'ball') return buildStadium();
@@ -795,8 +803,11 @@ function createRace(T, opts) {
   const N = T.N, HALF_W = C.HALF_W, CAR_R = C.CAR_R;
   const D = DIFFS[opts.diff] || DIFFS.detenu;
   const ARENA_MODE = T.kind === 'arena', ARM = ARENA_MODE ? C.ARENA_ARM : C.ARM_DELAY, BALL = !!T.ball;
+  const HILL = ARENA_MODE && !BALL && opts.rules === 'hill', SURV = ARENA_MODE && !BALL && opts.rules === 'surv';
+  const ELIM = !ARENA_MODE && !!opts.elim, EVENTS = !ARENA_MODE && !!opts.events;
   const R = {
-    mode: ARENA_MODE ? T.mode : 'race', over: false, warned: 0, vent: 0,
+    mode: HILL ? 'hill' : SURV ? 'surv' : ARENA_MODE ? T.mode : 'race', over: false, warned: 0, vent: 0,
+    elim: ELIM, events: EVENTS, zone: null, wave: 0, lives: C.SURV_LIVES, waveT: 3, elimNext: C.ARM_DELAY + C.ELIM_T, elimN: 0, rx: null, rxNext: C.ARM_DELAY + 20 + Math.random() * 20, rxLast: '',
     timeLimit: TIMES.includes(+opts.time) ? +opts.time : BALL ? C.BALL_TIME : C.ARENA_TIME,
     ball: BALL ? { x: 0, y: C.BALL_R, z: 0, vx: 0, vy: 0, vz: 0, last: null } : null, score: [0, 0], goalT: 0, ot: false,
     barrels: ARENA_MODE ? T.barrels.map(b => ({ x: b[0], z: b[1], y: b[2] || 0, hp: 20, alive: true, t: 0, by: null })) : [],
@@ -817,7 +828,7 @@ function createRace(T, opts) {
   const pick = o => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
   let aiN = 0;
   // opts.ai: how many AI cars may fill the grid (0 = humans only)
-  const total = Math.max(1, Math.min(C.MAX_CARS, humans.length + (opts.ai === undefined ? C.MAX_CARS : opts.ai)));
+  const total = SURV ? C.MAX_CARS : Math.max(1, Math.min(C.MAX_CARS, humans.length + (opts.ai === undefined ? C.MAX_CARS : opts.ai)));
   const teams = ballTeams(humans.map(h => h.team), total - humans.length), tkN = [0, 0];
   for (let k = 0; k < total; k++) {
     const h = humans[k];
@@ -833,9 +844,12 @@ function createRace(T, opts) {
     };
     if (!h) aiN++;
     if (BALL) { car.color = TEAM_COLORS[car.team]; car.tk = tkN[car.team]++; }
+    car.side = SURV ? (h ? 0 : 1) : -1; car.baseArmor = car.maxArmor; car.baseGrip = car.gripK;
     placeCar(car);
     R.cars.push(car);
   }
+  // survival: the enemies wait in reserve (out of sight, under the floor) until their wave
+  if (SURV) for (const c of R.cars) if (c.side === 1) Object.assign(c, { alive: false, res: true, respawnT: 9999, y: -60, wreckT: 0 });
 
   // kick-off spot: three per team; a 4th or 5th car on one side lines up 12 m further back
   function kickSpot(c) { const k = T.kick[c.team][c.tk % 3], back = Math.floor(c.tk / 3) * 12 * (c.team ? 1 : -1); return [k[0] + back, k[1]]; }
@@ -1031,6 +1045,7 @@ function createRace(T, opts) {
   function damage(c, amt, src) {
     if (BALL) return;
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
+    if (SURV && src && src !== c && src.side === c.side) return;   // survival: humans together against the AI
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
     const had = Math.max(0, c.armor) + (c.shield || 0);
     if (c.shield > 0) { const a = Math.min(c.shield, amt); c.shield -= a; amt -= a; }
@@ -1062,10 +1077,15 @@ function createRace(T, opts) {
       if (a && a !== k && a !== c && R.time - h.t < C.ASSIST_T && h.d >= C.ASSIST_MIN) { a.assists++; as.push(a.id); }
     }
     c.hurt = {}; c.lastHitBy = null;
+    if (SURV) {
+      if (c.side === 1) c.respawnT = 9999;                   // enemies stay down until the next wave
+      else if (R.lives > 0) { R.lives--; ev({ e: 'life', n: R.lives }); }
+      else { c.respawnT = 9999; c.out = true; ev({ e: 'out', c: c.id }); }
+    }
     ev({ e: 'boom', x: r2(c.x), y: r2(c.y || 0), z: r2(c.z), b: 1.25 });
     ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0, as });
   }
-  const score = c => arenaScore(c.kills, c.assists, c.dmgOut, c.sui || 0);
+  const score = c => HILL ? Math.floor(c.hillT || 0) + (c.kills - (c.sui || 0)) * C.HILL_KILL : arenaScore(c.kills, c.assists, c.dmgOut, c.sui || 0);
   function respawn(c) {
     if (ARENA_MODE) {
       // reappear at the spawn point farthest from any living opponent
@@ -1271,9 +1291,9 @@ function createRace(T, opts) {
       if (a.blind <= 0) {
         let best = Infinity;
         for (const o of R.cars) {
-          if (o === c || !o.alive || o.finished || o.invuln > 0) continue;
+          if (o === c || !o.alive || o.finished || o.invuln > 0 || (SURV && o.side === c.side)) continue;
           const d = Math.hypot(o.x - c.x, o.z - c.z);
-          if (d > 58 || Math.abs((o.y || 0) - (c.y || 0)) > 5) continue;
+          if ((d > 58 && !SURV) || Math.abs((o.y || 0) - (c.y || 0)) > (SURV ? 8 : 5)) continue;   // survival: the waves hunt the players wherever they are
           const score = d - (o.human ? 18 * D.aggr : 0);
           if (score < best) { best = score; a.target = o; }
         }
@@ -1353,18 +1373,25 @@ function createRace(T, opts) {
       }
     }
     if (a.route && a.routeDeck && R.vent && (c.y || 0) < 2.5) a.route = null;
-    if (a.route && (pad || (t && Math.hypot(t.x - c.x, t.z - c.z) < 25))) a.route = null;
+    if (a.route && (pad || (t && (SURV || Math.hypot(t.x - c.x, t.z - c.z) < 25)))) a.route = null;
     if (a.route) {
       const wp = a.route[a.ri];
       if (Math.hypot(wp[0] - c.x, wp[1] - c.z) < 5) { a.ri++; if (a.ri >= a.route.length) a.route = null; }
     }
-    if (!a.route && !pad && a.wt <= 0 && Math.random() < 0.5) {
+    if (!a.route && !pad && a.wt <= 0 && !(SURV && t) && Math.random() < 0.5) {
       // start a run over the deck, through the tunnel or over a jump, from the nearest end
       let best = null, bd = Infinity;
       for (const rt of T.routes) { if (rt.deck && R.vent) continue; const d = Math.hypot(rt.pts[0][0] - c.x, rt.pts[0][1] - c.z); if (d < bd) { bd = d; best = rt; } }
       if (best && bd < 60) { a.route = best.pts; a.routeDeck = !!best.deck; a.ri = 0; a.wt = 12; }
     }
-    if (a.route) { dx = a.route[a.ri][0]; dz = a.route[a.ri][1]; }
+    const Z = HILL && R.zone, zd = Z ? Math.hypot(Z.x - c.x, Z.z - c.z) : 0;
+    if (Z && !(pad && c.armor < 0.4 * c.maxArmor) && (zd > Z.r - 2 || !t)) {
+      // king of the hill: go to the zone, then circle inside it
+      a.route = null;
+      const ang = R.time * 0.5 + a.seed * 7, rr = zd > Z.r ? 0 : 6;
+      dx = Z.x + Math.sin(ang) * rr; dz = Z.z + Math.cos(ang) * rr;
+    }
+    else if (a.route) { dx = a.route[a.ri][0]; dz = a.route[a.ri][1]; }
     else if (pad) { dx = pad.x; dz = pad.z; }
     else if (t && c.gun.mount === 'fixed' && Math.hypot(t.x - c.x, t.z - c.z) > 9) { dx = t.x + t.vx * 0.3; dz = t.z + t.vz * 0.3; }
     else if (t) {
@@ -1836,21 +1863,25 @@ function createRace(T, opts) {
     // arena: time limit or kill target
     if (ARENA_MODE && R.phase === 'race' && !R.over && !(R.goalT > 0)) {
       const left = R.timeLimit - R.raceTime;
-      if (left <= 30 && R.warned < 1) { R.warned = 1; ev({ e: 'left', s: 30 }); }
-      if (left <= 10 && R.warned < 2) { R.warned = 2; ev({ e: 'left', s: 10 }); }
+      if (left <= 30 && R.warned < 1 && !SURV) { R.warned = 1; ev({ e: 'left', s: 30 }); }
+      if (left <= 10 && R.warned < 2 && !SURV) { R.warned = 2; ev({ e: 'left', s: 10 }); }
       if (BALL) {
         if (left <= 0 && R.score[0] !== R.score[1]) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
         else if (left <= 0 && !R.ot) { R.ot = true; ev({ e: 'ot' }); }
+      } else if (SURV) {
+        survStep(dt);
       } else {
         const top = R.cars.reduce((m, c) => Math.max(m, score(c)), -1e9);
-        if (left <= 0 || top >= C.ARENA_PTS) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
+        if (HILL) hillStep(dt);
+        if (left <= 0 || top >= (HILL ? C.HILL_PTS : C.ARENA_PTS)) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
       }
     }
+    if (!ARENA_MODE && R.phase === 'race' && !R.over) { if (ELIM) elimStep(); if (EVENTS) eventStep(dt); }
     // laps & finish
     if (!ARENA_MODE && R.phase === 'race') {
       for (const c of R.cars) {
-        if (c.finished) continue;
-        if (c.progress >= C.LAPS * N) {
+        if (c.finished || c.out) continue;
+        if (!ELIM && c.progress >= C.LAPS * N) {
           c.finished = true; c.finishTime = R.raceTime;
           ev({ e: 'fin', c: c.id });
         } else {
@@ -1862,10 +1893,117 @@ function createRace(T, opts) {
     }
   }
 
+  /* ---- king of the hill ---- */
+  const zoneSpots = ARENA_MODE ? [[0, 0]].concat(T.spawns.filter((sp, i) => i % 2 === 0)) : [];
+  function hillStep(dt) {
+    if (!R.zone) { R.zone = { x: 0, z: 0, r: C.HILL_R, t: C.HILL_MOVE, own: -1, i: 0, warned: false }; ev({ e: 'zone', x: 0, z: 0 }); }
+    const Z = R.zone;
+    Z.t -= dt;
+    if (Z.t <= 5 && !Z.warned) { Z.warned = true; ev({ e: 'zonewarn' }); }
+    if (Z.t <= 0) {
+      let i = Z.i; while (i === Z.i && zoneSpots.length > 1) i = Math.floor(Math.random() * zoneSpots.length);
+      Object.assign(Z, { i, x: zoneSpots[i][0], z: zoneSpots[i][1], t: C.HILL_MOVE, warned: false });
+      ev({ e: 'zone', x: Z.x, z: Z.z });
+    }
+    const inZ = R.cars.filter(c => c.alive && Math.hypot(c.x - Z.x, c.z - Z.z) < Z.r);
+    const own = inZ.length === 1 ? inZ[0].id : inZ.length ? -2 : -1;
+    if (own !== Z.own && own >= 0) ev({ e: 'zoneown', c: own });
+    Z.own = own;
+    if (own >= 0) inZ[0].hillT = (inZ[0].hillT || 0) + dt;
+  }
+  /* ---- survival ---- */
+  function survStep(dt) {
+    const humans = R.cars.filter(c => c.side === 0), foes = R.cars.filter(c => c.side === 1);
+    if (humans.length && humans.every(c => c.out && !c.alive)) { R.score[0] = R.wave; R.over = true; R.phase = 'done'; ev({ e: 'over' }); return; }
+    if (R.waveT > 0) {
+      R.waveT -= dt;
+      if (R.waveT <= 0) {
+        R.wave++; R.score[0] = R.wave;
+        const n = Math.min(foes.length, R.wave + 1), tough = 1 + 0.12 * (R.wave - 1);
+        foes.forEach((c, k) => {
+          if (k >= n) { Object.assign(c, { res: true, y: -60, wreckT: 0 }); return; }
+          c.res = false; c.maxArmor = Math.round(c.baseArmor * tough); c.respawnT = 0;
+          respawn(c); c.invuln = 1;
+        });
+        ev({ e: 'swave', n: R.wave, k: n });
+      }
+      return;
+    }
+    if (R.wave > 0 && foes.every(c => !c.alive)) {
+      R.lives = Math.min(9, R.lives + 1); R.waveT = C.SURV_BREAK;
+      for (const h of humans) {
+        if (h.alive) { h.armor = h.maxArmor; h.rockets = Math.max(h.rockets, Math.max(1, ammoStart(h.rkt) + h.ammoB)); }
+        else if (h.out) { h.out = false; h.respawnT = 1; }     // a cleared wave brings the fallen back
+      }
+      ev({ e: 'cleared', n: R.wave, lives: R.lives });
+    }
+  }
+  /* ---- elimination race ---- */
+  function elimLast() {
+    let last = null;
+    for (const c of R.cars) if (!c.out && !c.finished && (!last || c.progress < last.progress)) last = c;
+    return last;
+  }
+  function elimStep() {
+    const left = R.cars.filter(c => !c.out && !c.finished), hs = R.cars.filter(c => c.human);
+    // every player is out: settle the rest of the field at once, in race order
+    if (hs.length && hs.every(c => c.out) && left.length > 1) { R.elimNext = R.raceTime; elimOut(); return; }
+    if (left.length === 1 && !R.cars.some(c => c.finished && !c.out)) {
+      const w = left[0]; w.finished = true; w.finishTime = R.raceTime; ev({ e: 'fin', c: w.id }); return;
+    }
+    if (R.raceTime < R.elimNext || left.length < 2) return;
+    R.elimNext += C.ELIM_T;
+    elimOut();
+  }
+  function elimOut() {
+    const left = R.cars.filter(c => !c.out && !c.finished), c = elimLast();
+    c.out = true; c.finished = true; c.elimOrder = ++R.elimN; c.finishTime = 0;
+    c.armor = 0; c.alive = false; c.respawnT = 9999; c.wreckT = C.RESPAWN_DELAY; c.turboOn = false;
+    ev({ e: 'boom', x: r2(c.x), y: r2(c.y || 0), z: r2(c.z), b: 1.25 });
+    ev({ e: 'elim', c: c.id, n: left.length - 1 });
+  }
+  /* ---- race events: rain, a burning stretch of track, a supply crate ---- */
+  function leadIdx() { let b = null; for (const c of R.cars) if (!c.out && (!b || c.progress > b.progress)) b = c; return b ? ((Math.round(b.progress) % N) + N) % N : 0; }
+  function eventStep(dt) {
+    const X = R.rx;
+    if (X) {
+      X.t -= dt;
+      if (X.k === 2) {
+        for (const c of R.cars) {
+          if (!c.alive || c.finished || c.air) continue;
+          const d = ((c.idx - X.a) % N + N) % N;
+          if (d < X.b - X.a + (X.b < X.a ? N : 0) && Math.abs(T.lateral(c.x, c.z, c.idx)) < C.HALF_W) damage(c, C.FIRE_DPS * dt, null);
+        }
+      } else if (X.k === 3) {
+        const cx = T.PX[X.a], cz = T.PZ[X.a];
+        for (const c of R.cars) if (c.alive && !c.finished && Math.hypot(c.x - cx, c.z - cz) < 4.5 && Math.abs((c.y || 0) - (T.H ? T.H[X.a] : 0)) < 3) {
+          c.rockets = Math.max(c.rockets, ammoMax(c.rkt) + c.ammoB); c.shield = 50; c.shieldT = 15; c.armor = c.maxArmor;
+          ev({ e: 'crate', c: c.id }); X.t = 0; break;
+        }
+      }
+      if (X.t <= 0) {
+        if (X.k === 1) for (const c of R.cars) c.gripK = c.baseGrip;
+        ev({ e: 'rxend', k: X.k }); R.rx = null; R.rxNext = R.raceTime + 25 + Math.random() * 25;
+      }
+      return;
+    }
+    if (R.raceTime < R.rxNext) return;
+    const kinds = ['rain', 'fire', 'crate'].filter(k => k !== R.rxLast), k = kinds[Math.floor(Math.random() * kinds.length)];
+    R.rxLast = k;
+    const li = leadIdx();
+    if (k === 'rain') { R.rx = { k: 1, a: 0, b: 0, t: C.EV_RAIN }; for (const c of R.cars) c.gripK = c.baseGrip * C.RAIN_GRIP; }
+    else if (k === 'fire') { const a = (li + 140) % N; R.rx = { k: 2, a, b: (a + 45) % N, t: C.EV_FIRE }; }
+    else R.rx = { k: 3, a: (li + 200) % N, b: 0, t: C.EV_CRATE };
+    ev({ e: 'rx', k: R.rx.k, a: R.rx.a });
+  }
+
   function ranking() {
     if (BALL) { const win = R.score[0] === R.score[1] ? -1 : R.score[0] > R.score[1] ? 0 : 1; return R.cars.slice().sort((a, b) => (b.team === win) - (a.team === win) || b.kills - a.kills || a.id - b.id); }
+    if (SURV) return R.cars.slice().sort((a, b) => (b.side === 0) - (a.side === 0) || score(b) - score(a) || a.deaths - b.deaths || a.id - b.id);
     if (ARENA_MODE) return R.cars.slice().sort((a, b) => score(b) - score(a) || a.deaths - b.deaths || a.id - b.id);
     return R.cars.slice().sort((a, b) => {
+      if (!!a.out !== !!b.out) return a.out ? 1 : -1;
+      if (a.out) return b.elimOrder - a.elimOrder;
       if (a.finished !== b.finished) return a.finished ? -1 : 1;
       if (a.finished) return a.finishTime - b.finishTime;
       return b.progress - a.progress;
@@ -1879,7 +2017,7 @@ function createRace(T, opts) {
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),
         r2(c.steerSm), r2(c.nitro), c.rockets, c.rear ? REAR_CODE[c.rear] : 0, c.rearN, r2(c.heat), r2(c.overheat), Math.round(c.progress),
-        r2(c.finishTime), c.kills, c.deaths, r2(c.respawnT), r2(c.smokeT), r2(c.invuln), r3(c.turretPitch), r2(Math.max(0, c.oil)), r2(c.oilSpin), r2(c.y || 0), r2(c.vy || 0), Math.ceil(c.shield || 0), r2(Math.max(0, c.shieldT || 0)), c.sui || 0, r2(Math.max(0, c.stunT)), r2(Math.max(0, c.burnT)), r2(Math.max(0, c.blindT)), c.teth ? c.teth.b.id + 1 : 0, r2(c.beamL), c.assists, Math.floor(c.dmgOut)
+        r2(c.finishTime), c.kills, c.deaths, r2(c.respawnT), r2(c.smokeT), r2(c.invuln), r3(c.turretPitch), r2(Math.max(0, c.oil)), r2(c.oilSpin), r2(c.y || 0), r2(c.vy || 0), Math.ceil(c.shield || 0), r2(Math.max(0, c.shieldT || 0)), c.sui || 0, r2(Math.max(0, c.stunT)), r2(Math.max(0, c.burnT)), r2(Math.max(0, c.blindT)), c.teth ? c.teth.b.id + 1 : 0, r2(c.beamL), c.assists, Math.floor(c.dmgOut), score(c), (c.out ? 1 : 0) | (c.res ? 2 : 0)
       ]),
       r: R.rockets.map(r => [r.id, r2(r.x), r2(r.z), r3(r.h), r2(r.y), r.mini ? 1 : 0, r.target ? r.target.id : -1, r.owner.id]),
       q: R.proj.map(q => [q.id, PROJ_CODE[q.type], r2(q.x), r2(q.y), r2(q.z), q.deployed || q.on || q.ground ? 1 : 0, q.owner.id]),
@@ -1889,13 +2027,17 @@ function createRace(T, opts) {
       b: R.barrels.map(b => b.alive ? 1 : 0).join(''),
       ev: R.events
     };
+    if (HILL && R.zone) { const Z = R.zone; out.zn = [r2(Z.x), r2(Z.z), Z.r, Math.ceil(Z.t), Z.own]; }
+    if (SURV) out.sv = [R.wave, R.lives, R.waveT > 0 ? Math.ceil(R.waveT) : 0, R.cars.filter(c => c.side === 1 && c.alive).length];
+    if (ELIM) { const l = elimLast(); out.el = [Math.max(0, Math.ceil(R.elimNext - R.raceTime)), l ? l.id : -1]; }
+    if (R.rx) { const X = R.rx; out.rx = [X.k, X.a, X.b, Math.ceil(X.t)]; }
     if (BALL) { const B = R.ball; out.bl = [r2(B.x), r2(B.y), r2(B.z), r2(B.vx), r2(B.vy), r2(B.vz)]; out.sc = R.score.slice(); out.ot = R.ot ? 1 : 0; out.gt = R.goalT > 0 ? 1 : 0; }
     R.events = [];
     return out;
   }
-  function info() { return R.cars.map(c => ({ id: c.id, name: c.name, color: c.color, human: c.human, pid: c.pid, loadout: c.loadout, maxArmor: c.maxArmor, team: c.team })); }
+  function info() { return R.cars.map(c => ({ id: c.id, name: c.name, color: c.color, human: c.human, pid: c.pid, loadout: c.loadout, maxArmor: c.maxArmor, team: c.team, side: c.side })); }
   function results() {
-    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, sui: c.sui || 0, assists: c.assists, dmg: Math.round(c.dmgOut), score: score(c), team: c.team }));
+    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, sui: c.sui || 0, assists: c.assists, dmg: Math.round(c.dmgOut), score: score(c), team: c.team, out: c.elimOrder || 0, side: c.side }));
   }
   function releaseHuman(pid) { for (const c of R.cars) if (c.pid === pid) { c.human = false; c.speedMul = D.speed; } }
 
@@ -1908,11 +2050,13 @@ const PLACE_PTS = [10, 8, 6, 5, 4, 3];
 function seasonAdd(season, rows, mode, score) {
   const win = mode === 'ball' && score ? (score[0] === score[1] ? -1 : score[0] > score[1] ? 0 : 1) : null;
   for (const r of rows) {
+    if (mode === 'surv' && r.side !== 0) continue;    // survival: only the team of humans, scored by the wave reached
     const e = season[r.name] || (season[r.name] = { name: r.name, color: r.color, pts: 0, games: 0, wins: 0, human: r.human, last: 0 });
     let p;
     if (mode === 'ball') p = (win < 0 ? 5 : r.team === win ? 8 : 3) + (r.kills || 0);
+    else if (mode === 'surv') p = 2 * ((score && score[0]) || 0);
     else p = PLACE_PTS[r.rank - 1] || 1;
-    const won = mode === 'ball' ? r.team === win : r.rank === 1;
+    const won = mode === 'ball' ? r.team === win : mode === 'surv' ? false : r.rank === 1;
     e.pts += p; e.games++; if (won) e.wins++; e.last = p; e.color = r.color; e.human = r.human || e.human;
   }
   return season;
@@ -1922,5 +2066,5 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { mapMode, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
