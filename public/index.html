@@ -928,16 +928,16 @@ function groundTexOf(kind) {
 // grade: shadow and highlight tints and saturation (Ultra), cloud: cover 0..1, night: stars, dust: fine haze
 const THEMES = {
   arena:      { sky: [0x04060a, 0x0a0e16, 0x161b25], sun: [0xb6c3dc, 0.55, 220, 52], hemi: [0x7486a6, 0x1d1913, 0.8], fog: [0x090b10, 80, 320], lamp: [0xffa640, 1.3], ground: 'night', lit: true, night: true, wet: 1, cloud: 0.2, earth: 0xffffff, road: 0xffffff, grade: [[0.95, 1, 1.1], [1.08, 1.02, 0.94], 1.08] },
-  ardoise:    { kind: 'prison', sky: [0x03050a, 0x0b101c, 0x2a2622], sun: [0xa8b8d8, 0.5, 135, 48], hemi: [0x6f7f9c, 0x1c1915, 0.75], fog: [0x15161a, 70, 330], lamp: [0xffa640, 1.4], ground: 'yard', lit: true, night: true, wet: 1, cloud: 0.35, earth: 0x8a8070, road: 0xffffff, grade: [[0.92, 1, 1.12], [1.1, 1.02, 0.9], 0.95] },
-  docks:      { kind: 'docks', sky: [0x05080d, 0x101820, 0x26313a], sun: [0x9fb4c8, 0.42, 300, 40], hemi: [0x7a92a6, 0x22262a, 1.05], fog: [0x1d252c, 50, 290], lamp: [0xffb060, 1.45], ground: 'asphalt', lit: true, night: true, wet: 1, cloud: 0.6, earth: 0x6a6a68, road: 0xe8ecf0, grade: [[0.88, 1, 1.12], [1.08, 1.02, 0.92], 0.9] },
-  canyon:     { kind: 'desert', sky: [0x2f68b8, 0x78aee0, 0xead0a8], sun: [0xfff0d6, 1.25, 225, 58], hemi: [0xbcd4f0, 0x9a6a40, 0.85], fog: [0xe2c9a4, 120, 720], lamp: [0xffc080, 0], ground: 'sand', lit: false, wet: 0, cloud: 0.15, earth: 0xc9764a, road: 0xf2e2cc, dust: 1, grade: [[1.02, 0.97, 0.92], [1.1, 1.0, 0.86], 1.05] },
-  fourneaux:  { kind: 'steel', sky: [0x15142a, 0x45293a, 0xc3623a], sun: [0xff9a5a, 0.8, 255, 9], hemi: [0x9a8ab0, 0x3a2a20, 0.8], fog: [0x553830, 60, 390], lamp: [0xff8a3a, 1.15], ground: 'slag', lit: true, wet: 0.4, cloud: 0.5, earth: 0x806c5c, road: 0xf0e6e0, grade: [[0.92, 0.96, 1.08], [1.16, 1.0, 0.84], 1.0] },
-  raffinerie: { kind: 'refinery', sky: [0x24345e, 0xc07658, 0xffb46e], sun: [0xffb070, 1.0, 282, 7], hemi: [0xd0b0b8, 0x4a3a2c, 0.95], fog: [0xd38e6c, 90, 520], lamp: [0xffa050, 0.9], ground: 'dirt', lit: true, wet: 0.2, cloud: 0.45, earth: 0xb08868, road: 0xf6e8dc, grade: [[0.92, 0.95, 1.08], [1.14, 1.0, 0.86], 1.05] },
-  carriere:   { kind: 'quarry', sky: [0x7c838c, 0xa9adb0, 0xcac2b2], sun: [0xf2ece0, 0.6, 160, 45], hemi: [0xc8ccd0, 0x7a6a58, 1.0], fog: [0xbfb6a6, 60, 430], lamp: [0xffc080, 0], ground: 'gravel', lit: false, wet: 0, cloud: 0.95, earth: 0xa49480, road: 0xe6e0d6, dust: 1, grade: [[0.98, 0.98, 1.0], [1.05, 1.0, 0.92], 0.85] },
-  aerodrome:  { kind: 'airfield', sky: [0x46689a, 0xd09ea0, 0xffcf9e], sun: [0xffc890, 1.05, 92, 12], hemi: [0xb0c0e0, 0x4a4030, 0.8], fog: [0xdcb49e, 100, 660], lamp: [0xffc080, 0], ground: 'grass', lit: false, wet: 0.3, cloud: 0.4, earth: 0x8a8058, road: 0xf0ece6, grade: [[0.95, 0.97, 1.06], [1.1, 1.0, 0.9], 1.0] },
-  port:       { kind: 'harbour', sky: [0x3768b0, 0x8eb6d8, 0xf0d6ae], sun: [0xffe0b0, 1.15, 240, 22], hemi: [0xb8d0f0, 0x5a4a3a, 0.85], fog: [0xd6c5ad, 110, 660], lamp: [0xffc080, 0], ground: 'asphalt', lit: false, wet: 0.3, cloud: 0.3, earth: 0x9a8a72, road: 0xf4eee6, grade: [[0.94, 0.98, 1.06], [1.1, 1.02, 0.9], 1.05] },
-  plateau:    { kind: 'mesa', sky: [0x2a6ac6, 0x74ace8, 0xf0dec4], sun: [0xfff6e8, 1.4, 200, 70], hemi: [0xc0d8f8, 0xa07850, 0.8], fog: [0xe6d6bc, 150, 760], lamp: [0xffc080, 0], ground: 'earth', lit: false, wet: 0, cloud: 0.1, earth: 0xb37444, road: 0xf4e6d2, dust: 1, grade: [[1.02, 0.98, 0.94], [1.1, 1.02, 0.86], 1.0] },
-  karting:    { kind: 'warehouse', sky: [0x030409, 0x0b0916, 0x231934], sun: [0xa0a8d0, 0.4, 60, 40], hemi: [0x6a5a90, 0x141018, 0.72], fog: [0x130f1d, 60, 300], lamp: [0xffa640, 1.25], ground: 'asphalt', lit: true, night: true, wet: 1, cloud: 0.4, earth: 0x5a5660, road: 0xffffff, grade: [[0.9, 0.95, 1.14], [1.1, 1.0, 1.0], 1.05] }
+  ardoise:    { amb: 'mist', kind: 'prison', sky: [0x03050a, 0x0b101c, 0x2a2622], sun: [0xa8b8d8, 0.5, 135, 48], hemi: [0x6f7f9c, 0x1c1915, 0.75], fog: [0x15161a, 70, 330], lamp: [0xffa640, 1.4], ground: 'yard', lit: true, night: true, wet: 1, cloud: 0.35, earth: 0x8a8070, road: 0xffffff, grade: [[0.92, 1, 1.12], [1.1, 1.02, 0.9], 0.95] },
+  docks:      { amb: 'mist', kind: 'docks', sky: [0x05080d, 0x101820, 0x26313a], sun: [0x9fb4c8, 0.42, 300, 40], hemi: [0x7a92a6, 0x22262a, 1.05], fog: [0x1d252c, 50, 290], lamp: [0xffb060, 1.45], ground: 'asphalt', lit: true, night: true, wet: 1, cloud: 0.6, earth: 0x6a6a68, road: 0xe8ecf0, grade: [[0.88, 1, 1.12], [1.08, 1.02, 0.92], 0.9] },
+  canyon:     { amb: 'sand', dustCol: 0xc9a074, rays: 0.6, haze: 1, kind: 'desert', sky: [0x2f68b8, 0x78aee0, 0xead0a8], sun: [0xfff0d6, 1.25, 225, 58], hemi: [0xbcd4f0, 0x9a6a40, 0.85], fog: [0xe2c9a4, 120, 720], lamp: [0xffc080, 0], ground: 'sand', lit: false, wet: 0, cloud: 0.15, earth: 0xc9764a, road: 0xf2e2cc, dust: 1, grade: [[1.02, 0.97, 0.92], [1.1, 1.0, 0.86], 1.05] },
+  fourneaux:  { amb: 'ash', rays: 0.8, kind: 'steel', sky: [0x15142a, 0x45293a, 0xc3623a], sun: [0xff9a5a, 0.8, 255, 9], hemi: [0x9a8ab0, 0x3a2a20, 0.8], fog: [0x553830, 60, 390], lamp: [0xff8a3a, 1.15], ground: 'slag', lit: true, wet: 0.4, cloud: 0.5, earth: 0x806c5c, road: 0xf0e6e0, grade: [[0.92, 0.96, 1.08], [1.16, 1.0, 0.84], 1.0] },
+  raffinerie: { amb: 'ash', rays: 1, haze: 0.6, kind: 'refinery', sky: [0x24345e, 0xc07658, 0xffb46e], sun: [0xffb070, 1.0, 282, 7], hemi: [0xd0b0b8, 0x4a3a2c, 0.95], fog: [0xd38e6c, 90, 520], lamp: [0xffa050, 0.9], ground: 'dirt', lit: true, wet: 0.2, cloud: 0.45, earth: 0xb08868, road: 0xf6e8dc, grade: [[0.92, 0.95, 1.08], [1.14, 1.0, 0.86], 1.05] },
+  carriere:   { amb: 'sand', dustCol: 0xb4ac9c, rays: 0.2, kind: 'quarry', sky: [0x7c838c, 0xa9adb0, 0xcac2b2], sun: [0xf2ece0, 0.6, 160, 45], hemi: [0xc8ccd0, 0x7a6a58, 1.0], fog: [0xbfb6a6, 60, 430], lamp: [0xffc080, 0], ground: 'gravel', lit: false, wet: 0, cloud: 0.95, earth: 0xa49480, road: 0xe6e0d6, dust: 1, grade: [[0.98, 0.98, 1.0], [1.05, 1.0, 0.92], 0.85] },
+  aerodrome:  { amb: 'mist', rays: 1, kind: 'airfield', sky: [0x46689a, 0xd09ea0, 0xffcf9e], sun: [0xffc890, 1.05, 92, 12], hemi: [0xb0c0e0, 0x4a4030, 0.8], fog: [0xdcb49e, 100, 660], lamp: [0xffc080, 0], ground: 'grass', lit: false, wet: 0.3, cloud: 0.4, earth: 0x8a8058, road: 0xf0ece6, grade: [[0.95, 0.97, 1.06], [1.1, 1.0, 0.9], 1.0] },
+  port:       { rays: 0.7, kind: 'harbour', sky: [0x3768b0, 0x8eb6d8, 0xf0d6ae], sun: [0xffe0b0, 1.15, 240, 22], hemi: [0xb8d0f0, 0x5a4a3a, 0.85], fog: [0xd6c5ad, 110, 660], lamp: [0xffc080, 0], ground: 'asphalt', lit: false, wet: 0.3, cloud: 0.3, earth: 0x9a8a72, road: 0xf4eee6, grade: [[0.94, 0.98, 1.06], [1.1, 1.02, 0.9], 1.05] },
+  plateau:    { amb: 'sand', dustCol: 0xc49068, rays: 0.5, haze: 1, kind: 'mesa', sky: [0x2a6ac6, 0x74ace8, 0xf0dec4], sun: [0xfff6e8, 1.4, 200, 70], hemi: [0xc0d8f8, 0xa07850, 0.8], fog: [0xe6d6bc, 150, 760], lamp: [0xffc080, 0], ground: 'earth', lit: false, wet: 0, cloud: 0.1, earth: 0xb37444, road: 0xf4e6d2, dust: 1, grade: [[1.02, 0.98, 0.94], [1.1, 1.02, 0.86], 1.0] },
+  karting:    { amb: 'ash', kind: 'warehouse', sky: [0x030409, 0x0b0916, 0x231934], sun: [0xa0a8d0, 0.4, 60, 40], hemi: [0x6a5a90, 0x141018, 0.72], fog: [0x130f1d, 60, 300], lamp: [0xffa640, 1.25], ground: 'asphalt', lit: true, night: true, wet: 1, cloud: 0.4, earth: 0x5a5660, road: 0xffffff, grade: [[0.9, 0.95, 1.14], [1.1, 1.0, 1.0], 1.05] }
 };
 const themeFor = (mode, id) => mode === 'race' && THEMES[id] ? THEMES[id] : THEMES.arena;
 // sky dome: gradient, sun disc and halo, a cloud layer, stars at night; it rides with the camera
@@ -980,7 +980,7 @@ if (SHADOW) {
 }
 let THEME = THEMES.arena;
 function applyTheme(th) {
-  THEME = th;
+  THEME = th; grimeU.uDirt.value.setHex(th.dustCol || (th.night ? 0x2a2622 : 0x4a3e30));
   ground.material.map = groundTexOf(th.ground); ground.material.needsUpdate = true;
   skyU.uTop.value.setHex(th.sky[0]); skyU.uMid.value.setHex(th.sky[1]); skyU.uHor.value.setHex(th.sky[2]);
   skyU.uSunCol.value.setHex(th.sun[0]); skyU.uFog.value.setHex(th.fog[0]); skyU.uNight.value = th.night ? 1 : 0; skyU.uCloud.value = th.cloud;
@@ -992,9 +992,14 @@ function applyTheme(th) {
   sodiumLamp.color.setHex(th.lamp[0]); sodiumLamp.intensity = th.lamp[1];
   scene.background.setHex(th.fog[0]); scene.fog.color.setHex(th.fog[0]); scene.fog.near = th.fog[1]; scene.fog.far = th.fog[2];
 }
+const sunGlare = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+sunGlare.material.userData.inkHide = true; sunGlare.renderOrder = -9; scene.add(sunGlare);
 const shadowFocus = new THREE.Vector3();
 function sunFollow() {
   skyDome.position.copy(camera.position); skyU.uTime.value = time; skyDome.visible = !ink.on;
+  // the sun's glare: a wide soft glow where the sun is (hidden by whatever stands in front of it)
+  sunGlare.visible = !ink.on && !THEME.night && sunDir.y > -0.02;
+  if (sunGlare.visible) { sunGlare.position.copy(camera.position).addScaledVector(sunDir, 700); sunGlare.scale.setScalar(260); sunGlare.material.color.setHex(THEME.sun[0]).multiplyScalar(Q.hq ? 0.55 : 0.35); }
   if (!SHADOW) return;
   if (ink.on) { moon.castShadow = false; moon.target.position.set(0, 0, 0); return; }
   moon.castShadow = true;
@@ -2071,8 +2076,18 @@ class Pool {
 const fx = new Pool(420, 'spark');
 const fire = new Pool(260, 'fire');
 const smoke = new Pool(420, 'smoke');
+// what floats in the air of each circuit: sand blown over the ground, ash and embers, low mist
+function ambient(dt) {
+  const k = THEME.amb; if (!k || ink.on || reduceMotion || mode !== 'race') return;
+  const cp = camera.position, fw = tmpAmb.set(0, 0, -1).applyQuaternion(camera.quaternion); fw.y = 0; fw.normalize();
+  const at = (d0, d1, w) => { const f = rnd(d0, d1), l = rnd(-w, w); return [cp.x + fw.x * f - fw.z * l, cp.z + fw.z * f + fw.x * l]; };
+  if (k === 'sand') { if (Math.random() < dt * 9) { const [x, z] = at(4, 45, 30); smoke.spawn(x, rnd(0.2, 1.2), z, 5 + rnd(-1, 2), rnd(0, 0.4), 2 + rnd(-1, 1), rnd(2.5, 4), 2, rnd(8, 14), THEME.dustCol, 0.16, 0, 0.2); } }
+  else if (k === 'ash') { for (let n = 0; n < 2; n++) if (Math.random() < dt * 14) { const [x, z] = at(2, 40, 22); fx.spawn(x, rnd(0.5, 9), z, rnd(-0.6, 0.6) + 0.8, rnd(-0.3, 0.9), rnd(-0.6, 0.6), rnd(1.6, 3.2), 0.16, 0.05, Math.random() < 0.6 ? 0xff7a28 : 0xffb050, 0.9, -0.2, 0.2); } }
+  else if (k === 'mist') { if (Math.random() < dt * 2.5) { const [x, z] = at(10, 60, 30); smoke.spawn(x, rnd(0.3, 1), z, rnd(0.3, 1), 0, rnd(-0.3, 0.3), rnd(5, 8), 8, rnd(16, 24), THEME.night ? 0x5a6470 : 0xd8d0c8, 0.09, 0, 0.1); } }
+}
+const tmpAmb = new THREE.Vector3();
 const listener = { x: PX[0], z: PZ[0] };
-let shake = 0;
+let shake = 0, camKick = 0;   // camKick: the camera dips after a hard landing
 function addShake(x, z, amt, range) {
   if (!myCar) return;
   const d = Math.hypot(listener.x - x, listener.z - z);
@@ -2337,6 +2352,33 @@ function carEnv() {
     carEnvTex = pm.fromScene(es, 0.03).texture; pm.dispose();
   } catch (e) { carEnvTex = null; }
   return carEnvTex;
+}
+// Wear on the cars: dust and mud thrown up on the lower body (the colour of the circuit's ground),
+// rust blooming in patches, and chipped paint down to bare steel. Worked out in the shader from the
+// part's own coordinates, so it needs no texture and stays put on the car.
+const grimeU = { uDirt: { value: new THREE.Color(0x3a3028) } };
+function grime(mat) {
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uDirt = grimeU.uDirt;
+    sh.vertexShader = 'varying vec3 vObj;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vObj = position;');
+    sh.fragmentShader = 'varying vec3 vObj; uniform vec3 uDirt;\n' +
+      'float gh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' +
+      'float gn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);\n' +
+      '  return mix(mix(mix(gh(i), gh(i + vec3(1,0,0)), f.x), mix(gh(i + vec3(0,1,0)), gh(i + vec3(1,1,0)), f.x), f.y),\n' +
+      '             mix(mix(gh(i + vec3(0,0,1)), gh(i + vec3(1,0,1)), f.x), mix(gh(i + vec3(0,1,1)), gh(i + vec3(1,1,1)), f.x), f.y), f.z); }\n' +
+      sh.fragmentShader.replace('#include <color_fragment>', [
+        '#include <color_fragment>',
+        'float gN = gn(vObj * 3.1) * 0.65 + gn(vObj * 9.7) * 0.35;',
+        'float gDirt = smoothstep(1.05, 0.35, vObj.y + (gN - 0.5) * 0.5);',
+        'float gRust = smoothstep(0.66, 0.78, gn(vObj * 4.3 + 7.1) * 0.7 + gn(vObj * 17.0) * 0.3);',
+        'float gChip = smoothstep(0.83, 0.86, gn(vObj * 21.0 + 3.3));',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.56, 0.58), gChip * 0.7);',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.15, 0.07), gRust * 0.65);',
+        'diffuseColor.rgb = mix(diffuseColor.rgb, uDirt, gDirt * 0.6);'].join('\n'))
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, max(gDirt * 0.8, gRust));');
+  };
+  mat.customProgramCacheKey = () => 'grime';
+  return mat;
 }
 function buildCar(def) {
   const g = new THREE.Group(), mats = [];
@@ -2624,7 +2666,7 @@ function buildCar(def) {
   // with reflections: a clear coat over the paint (a second, sharper gloss layer, like real car paint)
   const partMat = () => env ? new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.12, envMap: env, envMapIntensity: 1.1 })
     : stdMat({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0.45 });
-  const bodyMat = partMat(), turMat = partMat(), gunMat = partMat();
+  const bodyMat = grime(partMat()), turMat = grime(partMat()), gunMat = grime(partMat());
   mergeColored(body, bodyMat); mergeColored(tur, turMat); mergeColored(gun, gunMat);
   if (spin) { const sm = partMat(); mergeColored(spin, sm); gun.add(spin); mats.push({ m: sm, c: 0xffffff, e: 0 }); }
   if (glow) gun.add(glow);
@@ -4227,20 +4269,27 @@ const hq = (() => {
     '  vec3 s = texture2D(tSrc, vUv).rgb * 4.0 + texture2D(tSrc, vUv - h).rgb + texture2D(tSrc, vUv + h).rgb + texture2D(tSrc, vUv + vec2(h.x, -h.y)).rgb + texture2D(tSrc, vUv - vec2(h.x, -h.y)).rgb;',
     '  gl_FragColor = vec4(s / 8.0, 1.0); }'].join('\n'));
   const compU = { tScene: { value: sceneRT.texture }, tB0: { value: levels[0].texture }, tB1: { value: levels[1].texture }, tB2: { value: levels[2].texture }, tB3: { value: levels[3].texture },
-    uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 }, uLo: { value: new THREE.Vector3(0.95, 1, 1.1) }, uHi: { value: new THREE.Vector3(1.08, 1.02, 0.94) }, uSat: { value: 1.08 } };
+    uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0.5, 0.5, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uHaze: { value: 0 }, uHorY: { value: 0.5 }, uLo: { value: new THREE.Vector3(0.95, 1, 1.1) }, uHi: { value: new THREE.Vector3(1.08, 1.02, 0.94) }, uSat: { value: 1.08 } };
   st.grade = g => { compU.uLo.value.fromArray(g[0]); compU.uHi.value.fromArray(g[1]); compU.uSat.value = g[2]; };
   const compMat = mk(compU, [
-    'uniform sampler2D tScene, tB0, tB1, tB2, tB3; uniform vec2 uRes; uniform float uTime, uSat; uniform vec3 uLo, uHi; varying vec2 vUv;',
+    'uniform sampler2D tScene, tB0, tB1, tB2, tB3; uniform vec2 uRes; uniform float uTime, uSat, uHaze, uHorY; uniform vec3 uLo, uHi, uSun, uSunCol; varying vec2 vUv;',
     'float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
     'vec3 shoulder(vec3 x){ vec3 k = max(x - 0.82, 0.0); return min(x, 0.82) + 0.18 * (1.0 - exp(-k / 0.18)); }',
     'void main(){',
     '  vec2 d = vUv - 0.5; float r2 = dot(d, d);',
     // a touch of lens fringing toward the corners
     '  vec2 ca = d * r2 * 0.012;',
-    '  vec3 c = vec3(texture2D(tScene, vUv + ca).r, texture2D(tScene, vUv).g, texture2D(tScene, vUv - ca).b);',
+    // heat haze: the air shimmers in a band along the horizon
+    '  vec2 uv = vUv;',
+    '  if (uHaze > 0.0) { float band = exp(-pow((vUv.y - uHorY) * 9.0, 2.0)); uv.x += sin(vUv.y * 420.0 + uTime * 7.0) * sin(vUv.x * 37.0 + uTime * 2.3) * 0.0011 * uHaze * band; uv.y += sin(vUv.x * 300.0 - uTime * 5.0) * 0.0006 * uHaze * band; }',
+    '  vec3 c = vec3(texture2D(tScene, uv + ca).r, texture2D(tScene, uv).g, texture2D(tScene, uv - ca).b);',
     '  vec3 b = texture2D(tB0, vUv).rgb * 0.25 + texture2D(tB1, vUv).rgb * 0.35 + texture2D(tB2, vUv).rgb * 0.45 + texture2D(tB3, vUv).rgb * 0.6;',
     // halation: the wide glow leans warm, like light bleeding through film
     '  c += b * vec3(1.0, 0.82, 0.68) * 0.9;',
+    // light shafts: the bright parts of the image (the sun, glowing sky) smeared out from the sun
+    '  if (uSun.z > 0.0) { vec2 st = (uSun.xy - vUv) / 24.0; vec2 q = vUv; float w = 1.0; vec3 rs = vec3(0.0);',
+    '    for (int i = 0; i < 24; i++) { q += st; rs += texture2D(tB1, q).rgb * w; w *= 0.93; }',
+    '    c += rs / 24.0 * uSunCol * uSun.z * 2.2; }',
     '  float l = dot(c, vec3(0.299, 0.587, 0.114));',
     // grade (per circuit): tinted shadows and highlights, then saturation
     '  c = mix(c * uLo, c * uHi, smoothstep(0.05, 0.6, l));',
@@ -4260,6 +4309,12 @@ const hq = (() => {
       levels.forEach((t, i) => t.setSize(Math.max(2, w >> (i + 1)), Math.max(2, hgt >> (i + 1))));
     }
     compU.uTime.value = time; W.uWetTime.value = time;
+    // where the sun is on screen (shafts fade out as it leaves the frame) and where the horizon is
+    tgt.copy(camera.position).addScaledVector(sunDir, 500).project(camera);
+    const on = tgt.z < 1 && !THEME.night ? clamp(1.4 - Math.max(Math.abs(tgt.x), Math.abs(tgt.y)), 0, 1) : 0;
+    compU.uSun.value.set(tgt.x * 0.5 + 0.5, tgt.y * 0.5 + 0.5, on * (THEME.rays || 0)); compU.uSunCol.value.setHex(THEME.sun[0]);
+    camera.getWorldDirection(dir); dir.y = 0; dir.normalize(); tgt.copy(camera.position).addScaledVector(dir, 600); tgt.y = 0; tgt.project(camera);
+    compU.uHorY.value = tgt.y * 0.5 + 0.5; compU.uHaze.value = mode === 'race' ? (THEME.haze || 0) : 0;
     renderer.info.autoReset = false; renderer.info.reset();
     if (THEME.wet > 0) {
     // reflections: the scene seen from under the floor, without what is at floor level
@@ -4685,7 +4740,19 @@ function updateVisuals(dt, time) {
     const fx_ = Math.sin(s.h), fz_ = Math.cos(s.h), sx = Math.cos(s.h), sz = -Math.sin(s.h);
     if (s.alive) {
       if (s.turbo) for (const q of [-0.7, 0.7]) fx.spawn(s.x - fx_ * 2.5 + sx * q, Y + 0.75, s.z - fz_ * 2.5 + sz * q, -fx_ * 8, 0, -fz_ * 8, 0.12, 0.8, 0.2, 0x6aa8ff, 1);
-      if (s.drifting && Math.random() < 0.6) for (const q of [-1.1, 1.1]) smoke.spawn(s.x - fx_ * 1.5 + sx * q, Y + 0.4, s.z - fz_ * 1.5 + sz * q, rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), rnd(0.6, 1.1), 0.8, 2.6, 0xb8b6b0, 0.35);
+      const dcol = THEME.dustCol || 0xb8b6b0, asp = Math.abs(s.vF);
+      if (s.drifting && Math.random() < 0.6) for (const q of [-1.1, 1.1]) smoke.spawn(s.x - fx_ * 1.5 + sx * q, Y + 0.4, s.z - fz_ * 1.5 + sz * q, rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), rnd(0.9, 1.6), 0.8, THEME.dustCol ? 4.5 : 2.6, dcol, THEME.dustCol ? 0.45 : 0.35);
+      // dry circuits: the wheels raise a trail of dust that hangs behind the car
+      if (THEME.dustCol && mode === 'race' && asp > 8 && !(s.vy < -1) && Math.random() < dt * asp * 0.5) { const q = Math.random() < 0.5 ? -1.1 : 1.1; smoke.spawn(s.x - fx_ * 2 + sx * q, Y + 0.3, s.z - fz_ * 2 + sz * q, -fx_ * asp * 0.08 + rnd(-0.6, 0.6), rnd(0.3, 1), -fz_ * asp * 0.08 + rnd(-0.6, 0.6), rnd(1.2, 2.2), 1, rnd(3.5, 6), dcol, 0.3, -0.05, 1.2); }
+      // a hard landing: dust thrown out, sparks where the chassis hits, and a jolt for the driver
+      const vy = s.vy || 0;
+      if (c.pvy !== undefined && c.pvy < -7 && vy > -2) {
+        const k = Math.min(1, (-c.pvy - 6) / 10);
+        for (let n = 0; n < 10; n++) { const a = n / 10 * TAU; smoke.spawn(s.x + Math.cos(a) * 1.5, Y + 0.3, s.z + Math.sin(a) * 1.5, Math.cos(a) * 7 * k, 0.4, Math.sin(a) * 7 * k, rnd(0.8, 1.4), 1.4, 4.5, dcol, 0.4, 0, 2.5); }
+        sparks(s.x, Y + 0.3, s.z, Math.round(4 + 10 * k), 6);
+        if (c === myCar) { shake = Math.min(1.6, shake + 0.35 + 0.6 * k); camKick = Math.min(1.2, camKick + 0.6 * k); }
+      }
+      c.pvy = vy;
       if (s.armor < 45 && Math.random() < dt * (s.armor < 20 ? 30 : 12)) smoke.spawn(s.x + fx_ * 1.2, Y + 1.5, s.z + fz_ * 1.2, rnd(-0.5, 0.5), rnd(2, 3.5), rnd(-0.5, 0.5), rnd(0.9, 1.6), 0.7, 2.6, 0x2b2927, 0.6);
       if (s.armor < 20 && Math.random() < dt * 16) fire.spawn(s.x + fx_ * 1.2 + rnd(-0.4, 0.4), Y + 1.3, s.z + fz_ * 1.2 + rnd(-0.4, 0.4), 0, rnd(2, 4), 0, rnd(0.25, 0.45), 0.7, 1.4, 0xffffff, 0.85, -1, 1);
       if (s.smokeT > 0) {
@@ -4945,7 +5012,7 @@ function drawArenaMap() {
 
 /* ================= Camera ================= */
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), tmpV = new THREE.Vector3();
-let specIdx = 0, specName = '', specYaw = 0, camY = 0, frameDt = 1 / 60, camTilt = 0;
+let specIdx = 0, specName = '', specYaw = 0, camY = 0, frameDt = 1 / 60, camTilt = 0, camLag = 0, camRoll = 0, prevVF = 0;
 let ballCam = store.get('ironcircuit.ballcam') !== 'off';
 addEventListener('keydown', e => {
   if (mode !== 'race' || myCar || !cars.length) return;
@@ -4981,7 +5048,10 @@ function updateCamera(dt, time) {
     const sp = clamp(Math.abs(p.vF) / 40, 0, 1.3);
     // the camera height follows the car smoothly (bumps and landings no longer jolt the view)
     camY = Math.abs((p.y || 0) - camY) > 6 ? (p.y || 0) : camY + ((p.y || 0) - camY) * Math.min(1, dt * 9);
-    const Y = camY, dist = p.alive ? 8.5 + sp * 1.4 : 18, pivY = 3.6 + Y - sp * 0.35;
+    // the camera hangs back when the car surges forward and closes in when it brakes (a cameraman on a tow)
+    const acc = dt > 0 ? (p.vF - prevVF) / dt : 0; prevVF = p.vF;
+    camLag += (clamp(acc * 0.07, -0.9, 1.4) * (reduceMotion ? 0 : 1) - camLag) * Math.min(1, dt * 2.5);
+    const Y = camY, dist = p.alive ? 8.5 + sp * 1.4 + camLag : 18, pivY = 3.6 + Y - sp * 0.35;
     camPos.set(p.x - dx * dist, Math.max(Y + 1.9, pivY - dy * dist), p.z - dz * dist);
     if (isArena()) camPos.y = Math.min(camPos.y, ceilingAt(p.x, p.z, Y) - 0.4, ceilingAt(camPos.x, camPos.z, Y) - 0.4);
     else if (MAP.roof) { const ci = MAP.nearest(camPos.x, camPos.z, ((p.progress % N) + N) % N, Y); if (MAP.roof[ci] || MAP.roof[((p.progress % N) + N) % N]) camPos.y = Math.min(camPos.y, MAP.H[ci] + 7.2); }
@@ -4991,7 +5061,12 @@ function updateCamera(dt, time) {
     shake *= Math.exp(-6 * dt);
     if (!reduceMotion && shake > 0.01) camera.position.add(tmpV.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).multiplyScalar(shake * 0.6));
     if (!reduceMotion && p.alive && sp > 0.4) { const b = (sp - 0.4) * (p.turbo ? 0.045 : 0.025); camera.position.y += (Math.sin(time * 53) + Math.sin(time * 31.7)) * b; camera.position.x += Math.sin(time * 41.3) * b * 0.6; }
+    // after a hard landing the view dips, then springs back
+    camKick *= Math.exp(-5 * dt); if (!reduceMotion) camera.position.y -= camKick * 0.9;
     camera.lookAt(camLook);
+    // a slight roll into the corners at speed
+    camRoll += ((reduceMotion || !p.alive ? 0 : -(p.steer || 0) * 0.035 * Math.min(1, sp)) - camRoll) * Math.min(1, dt * 3);
+    camera.rotateZ(camRoll);
     const fov = 64 + sp * 13 + (p.turbo ? 9 : 0);
     camera.fov += (fov - camera.fov) * Math.min(1, dt * (fov > camera.fov ? 6 : 2.5)); camera.updateProjectionMatrix();
     sodiumLamp.position.set(p.x + Math.sin(p.h) * 6, 13, p.z + Math.cos(p.h) * 6);
@@ -5426,7 +5501,7 @@ function frame(now) {
   ruleFx.frame(dt, time);
   if (!rp) { updateBall(dt); updateCamera(dt, time); }
   replay.record();
-  wind(dt); groundLines(); sunFollow(); if (MODE === 'race') themeTick(MAPID, time);
+  wind(dt); groundLines(); sunFollow(); ambient(dt); if (MODE === 'race') themeTick(MAPID, time);
   if (mode === 'race') {
     updateAim(); updateGunMark(); updateHUD(dt); updateLock(dt);
     const p = myCar && myCar.st;
