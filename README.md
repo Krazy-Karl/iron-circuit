@@ -338,6 +338,19 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 | **Bélier** | 98,5 % | 120 % | 115 | 95 % | 100 % | 125 % | Démarre fort, fait pour éperonner |
 | **Mastodonte** | 97 % | 90 % | 130 | 90 % | 105 % | 140 % | Le tank de l'arène |
 
+**Son des moteurs** : chaque voiture a son moteur. Rôdeur et Faucon ont un six cylindres aigu
+et métallique, Furet et Anguille un quatre cylindres turbo râpeux qui siffle, Bélier et Mastodonte
+un V8 grave qui gronde. Le son est fabriqué au chargement, sans fichier audio. Les explosions de
+chaque cylindre, un peu inégales, passent par les résonances fixes de l'échappement, puis
+quelques boucles à différents régimes sont mélangées selon les tours/minute. La boîte a 6
+rapports serrés. Un passage dure environ 0,1 s : coupure d'allumage, claquement d'échappement,
+dump valve du turbo, et le régime chute de 15 à 20 % comme sur une vraie voiture de circuit. En
+rétrogradant, il y a un coup de gaz et des pétarades. Au lever de pied, l'échappement crépite. À
+fond, le 6e rapport tient le moteur près de la zone rouge et grimpe encore lentement. Avec le
+turbo au-delà de la pointe, on tape le rupteur. S'y ajoutent le vent, qui augmente avec la
+vitesse, et le moteur des deux voitures les plus proches, placé à gauche ou à droite, avec
+l'effet Doppler quand elles te dépassent.
+
 Chaque voiture a son propre look, purement visuel : la simulation, les collisions et la
 hauteur des armes sont les mêmes qu'avant. Les caisses sont plus hautes et un peu plus
 étroites, avec des roues plus grosses ; la tourelle, elle, ne bouge pas (les tirs partent
