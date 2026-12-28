@@ -351,7 +351,8 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 chaque cylindre, un peu inégales, passent par les résonances fixes de l'échappement, puis
 quelques boucles à différents régimes sont mélangées selon les tours/minute. La boîte a 6
 rapports serrés. Les voitures atteignent leur pointe en à peine plus d'une seconde, alors le son
-suit sa propre montée, comme une vraie voiture : environ 5 s pour passer les 6 rapports, plus lente
+suit sa propre montée, comme une vraie voiture : environ 1,2 s en 1re, puis 0,9 à 1,5 s par rapport
+(5,7 s jusqu’à la 6e), plus lente
 dans les hauts rapports. À chaque passage : coupure d'allumage, claquement d'échappement, dump
 valve du turbo, et le régime redescend de 15 à 20 % en glissant (plus long sur les premiers
 rapports) au lieu de sauter d'une note à l'autre. En
