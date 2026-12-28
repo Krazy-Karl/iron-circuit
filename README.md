@@ -87,6 +87,11 @@ mines, fumée, flash) et plaques au sol. Six modes :
   avec cheminée et bouche incandescente, piles d'épaves, murs de pneus, et un chalutier échoué
   à La Casse. Les formes de collision n'ont pas changé : seul l'habillage est nouveau, fusionné
   par matériau pour rester aussi léger qu'avant.
+
+  Même chose sur les circuits : épaves de voitures avec leur vrai profil (couchées, sur le toit,
+  capot ouvert), glissières en béton, conteneurs nervurés avec leurs portes aux docks, tombereaux
+  de carrière chargés de pierres, portiques en treillis aux hauts-fourneaux, caisses en planches
+  sur palette au port.
 - **Balle** : façon foot en voitures. Deux équipes (orange contre bleu, 3 contre 3 avec
   les IA), un ballon géant et un but à chaque bout du stade. On pousse le ballon avec la
   voiture, et **tes tirs et tes roquettes le poussent aussi** (ils ne font pas de dégâts

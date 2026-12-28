@@ -3588,6 +3588,27 @@ function cliffRing(ring, root, o) {
   const m = new THREE.Mesh(g.toNonIndexed(), o.mat); m.geometry.computeVertexNormals(); root.add(m);
 }
 // random spots beside the road: d0..d1 metres from its edge, clear of every road by `margin`
+let arenaTex = null;
+// canvas textures for props (containers, ramps, planks, brick, concrete), shared by arenas and circuits
+function propTex() {
+  const T_ = (w, h, draw, rx = 1, ry = 1) => { const [c, g] = cv(w, h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
+  return arenaTex || (arenaTex = {
+    // shipping container side: corrugated ribs, a little rust and grime (tinted by the material colour)
+    corr: T_(128, 64, (g, w, h) => { g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = '#e6e6e6'; g.fillRect(x, 0, 3, h); g.fillStyle = '#8e8e8e'; g.fillRect(x + 5, 0, 2, h); } g.fillStyle = 'rgba(90,50,30,.35)'; for (let i = 0; i < 14; i++) g.fillRect(Math.random() * w, Math.random() * h * 0.5, rnd(1, 3), rnd(6, 30)); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 4, w, 4); }),
+    // container doors: two leaves, four locking bars, handles
+    door: T_(128, 128, (g, w, h) => { g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillRect(0, 0, 6, h); g.fillRect(w - 6, 0, 6, h); g.fillRect(w / 2 - 1, 0, 2, h); g.fillStyle = '#555'; for (const x of [22, 44, 84, 106]) { g.fillRect(x, 6, 4, h - 12); g.fillRect(x - 3, 60, 10, 5); } g.fillStyle = 'rgba(90,50,30,.3)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * w, Math.random() * h, rnd(1, 3), rnd(5, 20)); }),
+    // ramps: steel diamond plate
+    plate: T_(64, 64, (g, w, h) => { g.fillStyle = '#8a8d92'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) { g.fillStyle = '#b4b7bc'; g.fillRect(x + 2, y + 3, 9, 2); g.fillStyle = '#5c5f64'; g.fillRect(x + 2, y + 5, 9, 1); } speckle(g, w, h, 120, ['#6c6f74', '#9a9da2']); }),
+    // kickers: worn planks
+    plank: T_(64, 64, (g, w, h) => { for (let y = 0; y < h; y += 16) { g.fillStyle = ['#7a5a3a', '#6a4c30', '#82603e', '#5e4228'][y / 16 % 4]; g.fillRect(0, y, w, 15); g.fillStyle = '#2e2216'; g.fillRect(0, y + 15, w, 1); g.fillRect((y * 7) % w, y, 1, 15); } speckle(g, w, h, 150, ['#4a3420', '#8a6a48']); }),
+    // furnaces: soot-black brick
+    brick: T_(64, 64, (g, w, h) => { g.fillStyle = '#2a201c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8 - 8; x < w; x += 16) { g.fillStyle = ['#5a2e22', '#4a2620', '#62362a', '#3e221c'][Math.floor(Math.random() * 4)]; g.fillRect(x + 1, y + 1, 14, 6); } }),
+    // concrete with formwork lines and stains
+    conc: T_(64, 64, (g, w, h) => { g.fillStyle = '#8a8680'; g.fillRect(0, 0, w, h); speckle(g, w, h, 400, ['#77736d', '#9a968f', '#6a6660']); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 31, w, 1); g.fillRect(31, 0, 1, h); g.fillStyle = 'rgba(40,30,20,.15)'; g.fillRect(0, h - 10, w, 10); })
+  });
+}
+// a box whose texture keeps its real size (1 repeat = tile metres) on every face
+const boxUV = (w, h, d, tile) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); } return g; };
 function besideTrack(Tk, n, d0, d1, margin, fn, tries = 30) {
   let k = 0;
   for (let t = 0; t < n * tries && k < n; t++) {
@@ -3613,11 +3634,45 @@ function buildTheme(Tk, root) {
   const flare = (x, y, z, s, c, flick) => { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex, color: c, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); sp.position.set(x, y, z); sp.scale.setScalar(s); sp.material.userData.inkHide = true; root.add(sp); if (flick) fx.push({ o: sp, k: 'flick', s, ph: srand() * 10 }); return sp; };
   const rock = (x, z, r, sy, cols, ry) => add(rockGeo(r, sy, cols, srnd(0, 9)).rotateY(ry).translate(x, -0.3, z), rockMat);
   // people would recognise none of this: generic structures built from boxes and cylinders
-  const wreck = (x, z, ry, flipped) => {   // a burnt-out car shell
-    const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; root.add(g);
-    const shell = new THREE.Mesh(new THREE.BoxGeometry(2, 0.9, 4.4), rusty); shell.position.y = flipped ? 1.1 : 0.75; const cab = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 2.2), dark); cab.position.set(0, flipped ? 0.35 : 1.5, -0.3);
-    g.add(shell, cab); if (flipped) g.rotation.z = PI; else g.rotation.z = srnd(-0.08, 0.08);
-    for (const o of [shell, cab]) o.castShadow = o.receiveShadow = true;
+  const PT = propTex(), V2 = (a) => a.map(p => new THREE.Vector2(p[0], p[1]));
+  const concM = M({ map: PT.conc, roughness: 0.95 }), plankM = M({ map: PT.plank }), burnt = M({ map: PT.conc, color: 0x8a5236, roughness: 0.9, metalness: 0.45 }), sootM = M({ color: 0x141312, roughness: 1 });
+  const rockMat0 = M({ map: rockTex, color: 0xb0a690, roughness: 1 }), yelM = M({ color: 0xc09020, roughness: 0.6, metalness: 0.35 }), glassM = M({ color: 0x1c2428, roughness: 0.2, metalness: 0.6 }), tyreM = M({ color: 0x151515, roughness: 0.95 });
+  // place a geometry in a local frame (x, z, heading ry): local +z is "forward"
+  const put = (g, mat, x, z, ry, lx = 0, ly = 0, lz = 0) => add(g.translate(lx, ly, lz).rotateY(ry).translate(x, 0, z), mat);
+  const wheel = (r, w) => new THREE.CylinderGeometry(r, r, w, 14).rotateZ(PI / 2);
+  // a burnt-out car: a real side profile (bonnet, windscreen, roof, boot), sooty glass, wheels or bare hubs
+  const carSide = new THREE.Shape(V2([[-2.2, 0.32], [2.2, 0.32], [2.25, 0.78], [1.05, 0.92], [-1.85, 0.92], [-2.25, 0.82]]));
+  const carTop = new THREE.Shape(V2([[1.05, 0.9], [0.35, 1.42], [-1.05, 1.42], [-1.75, 0.9]]));
+  const wreck = (x, z, ry, flipped) => {
+    const g = new THREE.Group(); g.position.set(x, flipped ? 1.5 : 0, z); g.rotation.set(0, ry, flipped ? PI : srnd(-0.06, 0.06)); root.add(g);
+    const part = (geo, mat) => { const o = new THREE.Mesh(geo, mat); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+    part(new THREE.ExtrudeGeometry(carSide, { depth: 1.84, bevelEnabled: false }).translate(0, 0, -0.92).rotateY(PI / 2), burnt);
+    part(new THREE.ExtrudeGeometry(carTop, { depth: 1.5, bevelEnabled: false }).translate(0, 0, -0.75).rotateY(PI / 2), sootM);
+    for (const [wx, wz] of [[-0.86, 1.4], [0.86, 1.4], [-0.86, -1.35], [0.86, -1.35]]) { const flat = srand() < 0.35; part(wheel(flat ? 0.22 : 0.36, flat ? 0.12 : 0.24).translate(wx, flat ? 0.24 : 0.36, wz), flat ? burnt : tyreM); }
+    if (!flipped && srand() < 0.5) { const b = part(new THREE.BoxGeometry(1.7, 0.05, 1.1), burnt); b.position.set(0, 1.05, 1.75); b.rotation.x = -0.6; }   // bonnet sprung open
+  };
+  // a concrete road barrier with the sloped "jersey" profile
+  const jerseyShape = new THREE.Shape(V2([[-0.32, 0], [0.32, 0], [0.2, 0.24], [0.1, 0.85], [-0.1, 0.85], [-0.2, 0.24]]));
+  const jersey = (x, z, a, L = 3.6) => { const g = new THREE.ExtrudeGeometry(jerseyShape, { depth: L - 0.08, bevelEnabled: false }); const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 0.5, uv.getY(k) * 0.5); put(g.translate(0, 0, -(L - 0.08) / 2).rotateY(PI / 2), concM, x, z, a); };
+  // a wooden crate: plank faces and darker battens on the edges
+  const crate = (x, y, z, a, s) => { put(boxUV(s, s, s, 1.2).translate(0, y, 0), plankM, x, z, a); for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) put(new THREE.BoxGeometry(0.1, s + 0.02, 0.1), sootM, x, z, a, ox * s / 2, y, oz * s / 2); };
+  // a quarry dump truck: chassis, cab with windscreen, a tipping body with sloped sides and a cab shield, six big wheels
+  const dumpBed = new THREE.Shape(V2([[-1.65, 0], [1.65, 0], [1.75, 1.6], [-1.75, 1.6]]));
+  const dumpTruck = (x, z, a) => {
+    put(new THREE.BoxGeometry(2.2, 0.5, 7.4), sootM, x, z, a, 0, 1.15, 0);
+    put(new THREE.BoxGeometry(2.6, 1.9, 2.1), yelM, x, z, a, 0, 2.3, 2.7); put(new THREE.BoxGeometry(2.5, 0.8, 0.1), glassM, x, z, a, 0, 2.75, 3.76); put(new THREE.BoxGeometry(2.62, 0.7, 1.6), glassM, x, z, a, 0, 2.75, 2.6);
+    const bed = new THREE.ExtrudeGeometry(dumpBed, { depth: 5, bevelEnabled: false }).translate(0, 0, -2.5).rotateX(0.08); put(bed, yelM, x, z, a, 0, 1.6, -1.2);
+    put(new THREE.BoxGeometry(3.4, 0.25, 1.4), yelM, x, z, a, 0, 3.35, 1.6);   // shield over the cab
+    if (srand() < 0.6) put(new THREE.ConeGeometry(1.7, 1.1, 7).scale(1, 1, 1.5), rockMat0, x, z, a, 0, 3.6, -1.4);   // a heaped load of stone
+    for (const s of [-1, 1]) for (const wz of [2.6, -1.4, -3]) put(wheel(0.95, 0.75).translate(s * 1.3, 0.95, wz), tyreM, x, z, a);
+  };
+  // a steel portal over the infield road: lattice legs, a truss with diagonals
+  const gantry = (x, z, a) => {
+    const L = 14, H = 5.4;
+    for (const s of [-1, 1]) { for (const o of [-0.5, 0.5]) put(new THREE.BoxGeometry(0.22, H, 0.22), steel, x, z, a, s * L / 2.2, H / 2, o);
+      for (let y = 0.6; y < H; y += 1.2) put(new THREE.BoxGeometry(0.08, 1.4, 0.08).rotateX(0.75), rusty, x, z, a, s * L / 2.2, y + 0.6, 0); }
+    for (const y of [H, H + 1]) for (const o of [-0.5, 0.5]) put(new THREE.BoxGeometry(L, 0.18, 0.18), rusty, x, z, a, 0, y, o);
+    for (let t = -L / 2 + 0.5, k = 0; t < L / 2; t += 1, k++) put(new THREE.BoxGeometry(0.08, 1.35, 0.08).rotateZ(k % 2 ? 0.75 : -0.75), steel, x, z, a, t + 0.5, H + 0.5, 0);
   };
   const tyres = (x, z) => { const tm = M({ color: 0x141414, roughness: 0.95 }); for (let k = 0, n = 2 + Math.floor(srand() * 4); k < n; k++) add(new THREE.TorusGeometry(0.45, 0.2, 6, 12).rotateX(PI / 2).translate(x + srnd(-0.1, 0.1), 0.2 + k * 0.38, z + srnd(-0.1, 0.1)), tm); };
   const pole = (x, z, h) => { const wood = M({ color: 0x4a3626, roughness: 1 }); cyl(0.16, 0.13, h, wood, x, 0, z, 6); box(2.2, 0.15, 0.15, wood, x, h - 0.6, z); };
@@ -3700,7 +3755,7 @@ function buildTheme(Tk, root) {
     const cells = fac('cells');
     skyline(48, 9, (x, z, ry) => { const L = srnd(36, 60), H = srnd(10, 15); box(L, H, 12, cells, x, H / 2, z, ry, 8); box(L + 1, 0.6, 13, dark, x, H + 0.3, z, ry); });
     for (let k = 0, n = 0; k < 400 && n < 5; k++) { const x = srnd(ring.x0, ring.x1), z = srnd(ring.z0, ring.z1); if (!keepInfield(x, z, 22)) continue; n++; const L = srnd(26, 40), ry = srand() < 0.5 ? 0 : PI / 2; box(L, 8, 10, cells, x, 4, z, ry, 8); }
-    besideTrack(Tk, 40, 3, 8, 2.5, (x, z, a) => box(3.6, 0.85, 0.6, concrete, x, 0.42, z, a, 2));   // jersey barriers
+    besideTrack(Tk, 40, 3, 8, 2.5, (x, z, a) => { jersey(x, z, a); if (srand() < 0.5) jersey(x + Math.cos(a) * 3.65, z - Math.sin(a) * 3.65, a); });   // jersey barriers
     besideTrack(Tk, 6, 10, 20, 10, (x, z, a) => tower(x, z, 8));
     besideTrack(Tk, 8, 8, 18, 8, (x, z, a) => box(srnd(14, 22), 4, 8, cells, x, 2, z, a, 8));
   } else if (kind === 'docks') {
@@ -3708,7 +3763,10 @@ function buildTheme(Tk, root) {
     for (let k = 0; k < 4; k++) crane(ring.x0 + 40 + k * (ring.x1 - ring.x0 - 80) / 3, ring.z0 - 52, 0, k % 2 ? 0xb2402a : 0x2f5a74);
     // stacked container yards in rows, three high
     const dummy = new THREE.Object3D(), contCols = [0x7a2e22, 0x24505c, 0x4d4f52, 0x8a6a28, 0x2f4a33, 0x9a4a1c, 0x3a3f6a];
-    const cont = new THREE.InstancedMesh(tiledBox(2.6, 2.7, 6.2, 3), fac('corr'), 1400); let n = 0;
+    // real containers: ribbed sides and roof, doors at one end (faces +x, -x, +y, -y, +z, -z)
+    const cg = boxUV(2.6, 2.7, 6.2, 2.6), cuv = cg.attributes.uv; for (let v = 16; v < 20; v++) cuv.setXY(v, v % 2 ? 1 : 0, v < 18 ? 1 : 0);
+    const cm = M({ map: PT.corr, roughness: 0.65, metalness: 0.45 }), dm = M({ map: PT.door, roughness: 0.65, metalness: 0.45 });
+    const cont = new THREE.InstancedMesh(cg, [cm, cm, cm, cm, dm, cm], 1400); let n = 0;
     const block = (x, z, ry) => { for (let r = 0; r < 5; r++) for (let c = 0; c < 4; c++) { const h = 1 + Math.floor(srand() * 3.4); const lx = (c - 1.5) * 2.8, lz = (r - 2) * 6.6, wx = x + Math.cos(ry) * lx + Math.sin(ry) * lz, wz = z - Math.sin(ry) * lx + Math.cos(ry) * lz;
       if (!Tk.isClear(wx, wz, HALF_W + 6)) continue; for (let s = 0; s < h && n < 1400; s++) { dummy.position.set(wx, 1.35 + s * 2.7, wz); dummy.rotation.set(0, ry, 0); dummy.updateMatrix(); cont.setMatrixAt(n, dummy.matrix); cont.setColorAt(n++, hexCol(contCols[Math.floor(srand() * contCols.length)])); } } };
     skyline(28, 7, (x, z, ry) => block(x, z, ry));
@@ -3734,7 +3792,7 @@ function buildTheme(Tk, root) {
   } else if (kind === 'steel') {
     const shed = fac('corr'); skyline(50, 8, (x, z, ry) => { const L = srnd(40, 80), H = srnd(14, 24); box(L, H, 24, shed, x, H / 2, z, ry, 8); add(new THREE.CylinderGeometry(0.01, 13, 5, 4, 1).rotateY(PI / 4).scale(L / 18.4, 1, 1).rotateY(ry).translate(x, H + 2.5, z), rusty); });
     for (let k = 0, n = 0; k < 600 && n < 12; k++) { const x = srnd(ring.x0 - 30, ring.x1 + 30), z = srnd(ring.z0 - 30, ring.z1 + 30); if (!Tk.isClear(x, z, HALF_W + 14)) continue; n++; add(new THREE.ConeGeometry(srnd(6, 12), srnd(4, 8), 9).translate(x, 2.5, z), M({ color: 0x241e1b, roughness: 1 })); }
-    besideTrack(Tk, 14, 6, 16, 4, (x, z, a) => { const L = 14; box(L, 0.8, 0.8, rusty, x, 5, z, a); for (const s of [-1, 1]) box(0.4, 5, 0.4, steel, x + Math.sin(a) * s * L / 2.2, 2.5, z + Math.cos(a) * s * L / 2.2); });
+    besideTrack(Tk, 14, 6, 16, 4, (x, z, a) => gantry(x, z, a + PI / 2));
   } else if (kind === 'refinery') {
     for (let k = 0, n = 0; k < 900 && n < 22; k++) { const x = srnd(ring.x0 - 60, ring.x1 + 60), z = srnd(ring.z0 - 60, ring.z1 + 60), r = srnd(7, 14); if (!Tk.isClear(x, z, HALF_W + r + 6)) continue; n++; tank(x, z, r, srnd(8, 16)); }
     skyline(40, 14, (x, z, ry, b) => { const h = srnd(30, 48); cyl(2.2, 1.8, h, M({ color: 0x9a9890, metalness: 0.5, roughness: 0.6 }), x, 0, z, 14); for (let y = 8; y < h; y += 9) add(new THREE.CylinderGeometry(3.2, 3.2, 0.3, 14, 1, true).translate(x, y, z), steel, false); });
@@ -3746,8 +3804,7 @@ function buildTheme(Tk, root) {
       prof: [[0, 0], [2, 7], [12, 7.3], [14, 14], [24, 14.3], [26, 21], [36, 21.3], [38, 28], [60, 30], [400, 32]] });
     for (let k = 0, n = 0; k < 900 && n < 16; k++) { const x = srnd(ring.x0 - 20, ring.x1 + 20), z = srnd(ring.z0 - 20, ring.z1 + 20); if (!Tk.isClear(x, z, HALF_W + 12)) continue; n++;
       add(new THREE.ConeGeometry(srnd(5, 10), srnd(4, 8), 12).translate(x, 2.5, z), M({ map: rockTex, color: [0xa8a08e, 0x8a7a64, 0xc0b49a][n % 3], roughness: 1 })); }
-    const yel = M({ color: 0xc09020, roughness: 0.7, metalness: 0.3 });
-    besideTrack(Tk, 6, 10, 24, 8, (x, z, a, k) => { if (k % 2) { box(3.2, 2.2, 7, yel, x, 1.9, z, a); box(3, 1.4, 2.4, dark, x, 3.6, z + 0, a); for (const s of [-1, 1]) cyl(0.9, 0.9, 0.7, dark, x + Math.cos(a) * s * 1.7, 0.2, z - Math.sin(a) * s * 1.7, 10); }
+    besideTrack(Tk, 6, 10, 24, 8, (x, z, a, k) => { if (k % 2) dumpTruck(x, z, a + srnd(-0.4, 0.4));
       else { const L = 30; add(new THREE.BoxGeometry(1.6, 0.6, L).rotateX(-0.35).rotateY(a).translate(x, 6, z), rusty); for (let p = -1; p <= 1; p++) box(0.4, 6 + p * 5, 0.4, steel, x + Math.sin(a) * p * 12, 3 + p * 2.5, z + Math.cos(a) * p * 12); } });
     for (let k = 0, n = 0; k < 600 && n < 24; k++) { const x = srnd(ring.x0, ring.x1), z = srnd(ring.z0, ring.z1); if (!Tk.isClear(x, z, HALF_W + 5)) continue; n++; rock(x, z, srnd(0.8, 2.4), 0.8, [0x9a9282, 0x8a8070, 0xb0a690], srnd(0, TAU)); }
   } else if (kind === 'airfield') {
@@ -3772,7 +3829,7 @@ function buildTheme(Tk, root) {
     const house = fac('plaster'), roofM = M({ color: 0x8a4a30, roughness: 0.85 }), wh = fac('brick');
     skyline(30, 4, (x, z, ry) => { const W = srnd(8, 14), D = srnd(8, 12), H = srnd(7, 13); box(W, H, D, house, x, H / 2, z, ry, 8); add(new THREE.CylinderGeometry(0.01, Math.max(W, D) * 0.72, 3.5, 4).rotateY(PI / 4).scale(W / Math.max(W, D), 1, D / Math.max(W, D)).rotateY(ry).translate(x, H + 1.75, z), roofM); });
     for (let x = ring.x0; x < ring.x1; x += 40) { const z = q + 14 + srnd(0, 6); if (!Tk.isClear(x, z, HALF_W + 12)) continue; box(32, 10, 16, wh, x, 5, z, 0, 8); add(new THREE.CylinderGeometry(0.01, 18.4, 4, 4).rotateY(PI / 4).scale(1, 1, 0.5).translate(x, 12, z), roofM); }
-    besideTrack(Tk, 24, 3, 10, 2.5, (x, z, a) => { const cm = M({ map: woodTex(), color: 0xb09070 }); box(1.4, 1.4, 1.4, cm, x, 0.7, z, a); if (srand() < 0.5) box(1.4, 1.4, 1.4, cm, x + 0.2, 2.1, z, a + 0.3); });
+    besideTrack(Tk, 24, 3, 10, 2.5, (x, z, a) => { put(new THREE.BoxGeometry(1.6, 0.14, 1.6), plankM, x, z, a, 0, 0.07, 0); crate(x, 0.84, z, a, 1.4); if (srand() < 0.5) crate(x + 0.2, 2.25, z, a + 0.3, 1.4); });
   } else if (kind === 'gp') {
     // semi-open Grand Prix circuit in green country: its own ground with the lake and the ravine cut out,
     // grandstands, and wooded hills where the land becomes too steep to drive (the hard limit)
@@ -4108,7 +4165,6 @@ const trackPads = trackSet.ardoise.pads;
 let arenaSolidMeshes = [];
 const ventGlowMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
 let barrelIM = null;
-let arenaTex = null;
 function buildArenaScenery(AR, arenaRoot) {
   const arenaSolidMeshes = [];
   let barrelIM = null;
@@ -4148,23 +4204,7 @@ function buildArenaScenery(AR, arenaRoot) {
   const wreckMats = [0x9a5a3a, 0x7a6a5a, 0x8a4a3a, 0x5a6a68].map(c => stdMat({ map: concreteTex, color: c, roughness: 0.85, metalness: 0.55 })), tyreMat = stdMat({ color: 0x1c1c1e, roughness: 0.95, metalness: 0.05 });
   const topOf = (sd, x, z) => { if (!sd.ax) return sd.h1; const t = clamp(((sd.ax === 'z' ? z : x) - sd.a0) / (sd.a1 - sd.a0), 0, 1); return sd.h0 + (sd.h1 - sd.h0) * t; };
   // ---- what each block really is: the collision box stays, the drawing becomes an object ----
-  const T_ = (w, h, draw, rx = 1, ry = 1) => { const [c, g] = cv(w, h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
-  const tex = arenaTex || (arenaTex = {
-    // shipping container side: corrugated ribs, a little rust and grime (tinted by the material colour)
-    corr: T_(128, 64, (g, w, h) => { g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = '#e6e6e6'; g.fillRect(x, 0, 3, h); g.fillStyle = '#8e8e8e'; g.fillRect(x + 5, 0, 2, h); } g.fillStyle = 'rgba(90,50,30,.35)'; for (let i = 0; i < 14; i++) g.fillRect(Math.random() * w, Math.random() * h * 0.5, rnd(1, 3), rnd(6, 30)); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 4, w, 4); }),
-    // container doors: two leaves, four locking bars, handles
-    door: T_(128, 128, (g, w, h) => { g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillRect(0, 0, 6, h); g.fillRect(w - 6, 0, 6, h); g.fillRect(w / 2 - 1, 0, 2, h); g.fillStyle = '#555'; for (const x of [22, 44, 84, 106]) { g.fillRect(x, 6, 4, h - 12); g.fillRect(x - 3, 60, 10, 5); } g.fillStyle = 'rgba(90,50,30,.3)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * w, Math.random() * h, rnd(1, 3), rnd(5, 20)); }),
-    // ramps: steel diamond plate
-    plate: T_(64, 64, (g, w, h) => { g.fillStyle = '#8a8d92'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) { g.fillStyle = '#b4b7bc'; g.fillRect(x + 2, y + 3, 9, 2); g.fillStyle = '#5c5f64'; g.fillRect(x + 2, y + 5, 9, 1); } speckle(g, w, h, 120, ['#6c6f74', '#9a9da2']); }),
-    // kickers: worn planks
-    plank: T_(64, 64, (g, w, h) => { for (let y = 0; y < h; y += 16) { g.fillStyle = ['#7a5a3a', '#6a4c30', '#82603e', '#5e4228'][y / 16 % 4]; g.fillRect(0, y, w, 15); g.fillStyle = '#2e2216'; g.fillRect(0, y + 15, w, 1); g.fillRect((y * 7) % w, y, 1, 15); } speckle(g, w, h, 150, ['#4a3420', '#8a6a48']); }),
-    // furnaces: soot-black brick
-    brick: T_(64, 64, (g, w, h) => { g.fillStyle = '#2a201c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8 - 8; x < w; x += 16) { g.fillStyle = ['#5a2e22', '#4a2620', '#62362a', '#3e221c'][Math.floor(Math.random() * 4)]; g.fillRect(x + 1, y + 1, 14, 6); } }),
-    // concrete with formwork lines and stains
-    conc: T_(64, 64, (g, w, h) => { g.fillStyle = '#8a8680'; g.fillRect(0, 0, w, h); speckle(g, w, h, 400, ['#77736d', '#9a968f', '#6a6660']); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 31, w, 1); g.fillRect(31, 0, 1, h); g.fillStyle = 'rgba(40,30,20,.15)'; g.fillRect(0, h - 10, w, 10); })
-  });
-  // a box whose texture keeps its real size (1 repeat = tile metres) on every face
-  const boxUV = (w, h, d, tile) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); } return g; };
+  const tex = propTex();
   const mesh = (g, m, x, y, z, ry = 0, rx = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); return add(o); };
   const steelDark = stdMat({ color: 0x2c2f34, roughness: 0.55, metalness: 0.7 }), rail = stdMat({ color: 0xd8a41e, roughness: 0.5, metalness: 0.4 });
   const plateMat = stdMat({ map: tex.plate, roughness: 0.45, metalness: 0.75 }), plankMat = stdMat({ map: tex.plank, roughness: 0.9 });
