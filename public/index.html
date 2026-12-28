@@ -451,7 +451,6 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
       <div class="modeCards" id="modeSeg" role="group" aria-label="Mode de jeu">
         <button type="button" data-m="race"><b>Course</b><span>Trois tours, le premier sous le drapeau à damier gagne. Quatre circuits, des raccourcis, des plaques d’armes.</span><i class="vc"></i></button>
         <button type="button" data-m="arena"><b>Arène</b><span>Match à mort dans la Cour ou le Dépôt. 10 points par destruction, 5 par assistance, 1 par 50 dégâts. Premier à 100.</span><i class="vc"></i></button>
-        <button type="button" data-m="ring"><b>Arène ronde</b><span>Le même match à mort dans un grand cercle sans obstacle, pour esquiver.</span><i class="vc"></i></button>
         <button type="button" data-m="ball"><b>Balle</b><span>Deux équipes, un ballon géant, des buts. Tes tirs poussent le ballon, Espace pour sauter.</span><i class="vc"></i></button>
         <button type="button" data-m="hill"><b>Roi de la colline</b><span>Une zone qui change de place toutes les 40 s. 1 point par seconde seul dedans, 5 par destruction. Premier à 100.</span><i class="vc"></i></button>
         <button type="button" data-m="surv"><b>Survie</b><span>Tous les joueurs ensemble contre des vagues d’IA de plus en plus fortes. Vies partagées : tenez le plus longtemps possible.</span><i class="vc"></i></button>
@@ -648,7 +647,7 @@ let LAPS = C.LAPS;   // per circuit: a long one is run in fewer laps
 const N = C.N, HALF_W = C.HALF_W;
 // every map of every mode is built once; setMap() shows one and points the globals at it
 const TRK = {}; for (const id of S.MAP_LIST.race) TRK[id] = S.buildTrack(THREE, id);
-const ARS = {}; for (const id of S.MAP_LIST.arena) ARS[id] = S.buildMap(THREE, 'arena', id);
+const ARS = {}; for (const id of S.MAP_LIST.arena) if (S.mapMode('arena', id) === 'arena') ARS[id] = S.buildMap(THREE, 'arena', id);
 const T = TRK.ardoise, AR = ARS.cour, RG = S.buildRing(), STD = S.buildStadium();
 const MAPS = { race: T, arena: AR, ring: RG, ball: STD };
 const getMap = (mode, id) => { id = S.cleanMap(mode, id); mode = S.mapMode(mode, id); return mode === 'race' ? TRK[id] : mode === 'arena' ? ARS[id] : MAPS[mode] || T; };
@@ -950,9 +949,11 @@ const THEMES = {
   port:       { rays: 0.7, kind: 'harbour', sky: [0x3768b0, 0x8eb6d8, 0xf0d6ae], sun: [0xffe0b0, 1.15, 240, 22], hemi: [0xb8d0f0, 0x5a4a3a, 0.85], fog: [0xd6c5ad, 110, 660], lamp: [0xffc080, 0], ground: 'asphalt', lit: false, wet: 0.3, cloud: 0.3, earth: 0x9a8a72, road: 0xf4eee6, grade: [[0.94, 0.98, 1.06], [1.1, 1.02, 0.9], 1.05] },
   grandprix:  { rays: 0.7, haze: 0.5, kind: 'gp', sky: [0x3270c4, 0x84b4e4, 0xdce6ea], sun: [0xfff0d8, 1.15, 215, 44], hemi: [0xb4c8e0, 0x4a5632, 0.8], fog: [0xc4d4de, 180, 820], lamp: [0xffc080, 0], ground: 'lawn', lit: false, wet: 0.1, cloud: 0.35, earth: 0x6a7448, road: 0xeceae6, grade: [[0.98, 1, 1.04], [1.06, 1.02, 0.94], 1.06] },
   plateau:    { amb: 'sand', dustCol: 0xc49068, rays: 0.5, haze: 1, kind: 'mesa', sky: [0x2a6ac6, 0x74ace8, 0xf0dec4], sun: [0xfff6e8, 1.4, 200, 70], hemi: [0xc0d8f8, 0xa07850, 0.8], fog: [0xe6d6bc, 150, 760], lamp: [0xffc080, 0], ground: 'earth', lit: false, wet: 0, cloud: 0.1, earth: 0xb37444, road: 0xf4e6d2, dust: 1, grade: [[1.02, 0.98, 0.94], [1.1, 1.02, 0.86], 1.0] },
-  karting:    { amb: 'ash', kind: 'warehouse', sky: [0x030409, 0x0b0916, 0x231934], sun: [0xa0a8d0, 0.4, 60, 40], hemi: [0x6a5a90, 0x141018, 0.72], fog: [0x130f1d, 60, 300], lamp: [0xffa640, 1.25], ground: 'asphalt', lit: true, night: true, wet: 1, cloud: 0.4, earth: 0x5a5660, road: 0xffffff, grade: [[0.9, 0.95, 1.14], [1.1, 1.0, 1.0], 1.05] }
+  karting:    { amb: 'ash', kind: 'warehouse', sky: [0x030409, 0x0b0916, 0x231934], sun: [0xa0a8d0, 0.4, 60, 40], hemi: [0x6a5a90, 0x141018, 0.72], fog: [0x130f1d, 60, 300], lamp: [0xffa640, 1.25], ground: 'asphalt', lit: true, night: true, wet: 1, cloud: 0.4, earth: 0x5a5660, road: 0xffffff, grade: [[0.9, 0.95, 1.14], [1.1, 1.0, 1.0], 1.05] },
+  a_fonderie: { amb: 'ash', rays: 0.8, sky: [0x15142a, 0x45293a, 0xc3623a], sun: [0xff9a5a, 0.8, 255, 9], hemi: [0x9a8ab0, 0x3a2a20, 0.8], fog: [0x553830, 60, 390], lamp: [0xff8a3a, 1.15], ground: 'slag', lit: true, wet: 0.4, cloud: 0.5, earth: 0x806c5c, road: 0xf0e6e0, grade: [[0.92, 0.96, 1.08], [1.16, 1.0, 0.84], 1.0] },
+  a_casse:    { amb: 'sand', dustCol: 0xb4ac9c, rays: 0.2, sky: [0x7c838c, 0xa9adb0, 0xcac2b2], sun: [0xf2ece0, 0.6, 160, 45], hemi: [0xc8ccd0, 0x7a6a58, 1.0], fog: [0xbfb6a6, 60, 430], lamp: [0xffc080, 0], ground: 'gravel', lit: false, wet: 0, cloud: 0.95, earth: 0xa49480, road: 0xe6e0d6, dust: 1, grade: [[0.98, 0.98, 1.0], [1.05, 1.0, 0.92], 0.85] }
 };
-const themeFor = (mode, id) => mode === 'race' && THEMES[id] ? THEMES[id] : THEMES.arena;
+const themeFor = (mode, id) => mode === 'race' && THEMES[id] ? THEMES[id] : mode === 'arena' && THEMES['a_' + id] ? THEMES['a_' + id] : THEMES.arena;
 // sky dome: gradient, sun disc and halo, a cloud layer, stars at night; it rides with the camera
 const SKY_FS = [
   'uniform vec3 uTop, uMid, uHor, uFog, uSunDir, uSunCol; uniform float uNight, uCloud, uTime, uHdr; varying vec3 vDir;',
@@ -1820,7 +1821,7 @@ function buildArenaScenery(AR, arenaRoot) {
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
   })();
   const add = m => { arenaRoot.add(m); return m; };
-  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(AW * 2, AD * 2), stdMat({ map: yardTex, roughness: 0.95 })));
+  const floor = add(new THREE.Mesh(new THREE.PlaneGeometry(AW * 2, AD * 2), stdMat({ map: yardTex, roughness: 0.95, color: AR.floor ? new THREE.Color(AR.floor).multiplyScalar(2.6) : 0xffffff })));
   floor.rotation.x = -PI / 2; floor.position.y = 0.01;
   // hazard border along the walls
   for (const [w, d, x, z] of [[AW * 2, 1.4, 0, AD - 0.7], [AW * 2, 1.4, 0, -AD + 0.7], [1.4, AD * 2, AW - 0.7, 0], [1.4, AD * 2, -AW + 0.7, 0]]) {
@@ -1838,6 +1839,8 @@ function buildArenaScenery(AR, arenaRoot) {
   const kickMat = stdMat({ color: 0xc89a2c, roughness: 0.6, metalness: 0.3 });
   const bunkerMat = stdMat({ map: concreteTex, color: 0x8c877d, roughness: 0.95 });
   const coverCols = [0x7a2e22, 0x24505c, 0x4d4f52, 0x2f4a33], coverMats = coverCols.map(c => stdMat({ color: c, roughness: 0.75, metalness: 0.4 }));
+  // scrapyard: piles of crushed, rusted wrecks and walls of old tyres
+  const wreckMats = [0x9a5a3a, 0x7a6a5a, 0x8a4a3a, 0x5a6a68].map(c => stdMat({ map: concreteTex, color: c, roughness: 0.85, metalness: 0.55 })), tyreMat = stdMat({ color: 0x1c1c1e, roughness: 0.95, metalness: 0.05 });
   const topOf = (sd, x, z) => { if (!sd.ax) return sd.h1; const t = clamp(((sd.ax === 'z' ? z : x) - sd.a0) / (sd.a1 - sd.a0), 0, 1); return sd.h0 + (sd.h1 - sd.h0) * t; };
   AR.solids.forEach((sd, k) => {
     const g = new THREE.BoxGeometry(sd.x1 - sd.x0, 1, sd.z1 - sd.z0), pa = g.attributes.position;
@@ -1849,9 +1852,26 @@ function buildArenaScenery(AR, arenaRoot) {
     g.computeVertexNormals();
     const top = Math.max(sd.h0, sd.h1);
     const big = (sd.x1 - sd.x0) * (sd.z1 - sd.z0) > 100;
-    const mat = sd.ax ? (top < 2 ? kickMat : rampMat) : sd.k === 'bunker' ? bunkerMat : sd.k === 'deck' || big ? deckMat : coverMats[k % coverMats.length];
+    const mat = sd.ax ? (top < 2 ? kickMat : rampMat) : sd.k === 'bunker' ? bunkerMat : sd.k === 'wreck' ? wreckMats[k % wreckMats.length] : sd.k === 'tyre' ? tyreMat : sd.k === 'deck' || big ? deckMat : coverMats[k % coverMats.length];
     add(new THREE.Mesh(g, mat));
   });
+  // piles of wrecks: crushed car shells stacked four high around each pile's core, all in one instanced mesh
+  const wrecks = AR.solids.filter(sd => sd.k === 'wreck');
+  if (wrecks.length) {
+    const slabs = [], dm = new THREE.Object3D(), cols = [0x8a3a26, 0x3a5a6a, 0x6a6a62, 0x9a7a3a, 0x3a5a3a, 0x5a2a2a, 0x2a2e34];
+    for (const sd of wrecks) {
+      const alongZ = sd.z1 - sd.z0 > sd.x1 - sd.x0, len = alongZ ? sd.z1 - sd.z0 : sd.x1 - sd.x0, n = Math.max(1, Math.round(len / 1.8));
+      const cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
+      for (let lay = 0; lay < 4; lay++) for (let i = 0; i < n; i++) {
+        if (lay === 3 && srand() < 0.35) continue;   // a ragged top
+        const t = -len / 2 + (i + 0.5) * len / n + srnd(-0.15, 0.15);
+        slabs.push([alongZ ? cx + srnd(-0.25, 0.25) : cx + t, 0.33 + lay * 0.64, alongZ ? cz + t : cz + srnd(-0.25, 0.25), (alongZ ? PI / 2 : 0) + srnd(-0.18, 0.18), srnd(-0.08, 0.08), cols[Math.floor(srand() * cols.length)]]);
+      }
+    }
+    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(4.9, 0.62, 1.75), stdMat({ map: concreteTex, roughness: 0.8, metalness: 0.5 }), slabs.length);
+    slabs.forEach(([x, y, z, ry, rz, c], i) => { dm.position.set(x, y, z); dm.rotation.set(0, ry, rz); dm.updateMatrix(); im.setMatrixAt(i, dm.matrix); im.setColorAt(i, new THREE.Color(c).multiplyScalar(1.7 + srand() * 0.6)); });
+    im.castShadow = im.receiveShadow = true; arenaRoot.add(im);
+  }
   // yellow-and-black edges around platform and hill tops
   const edgeMat = new THREE.MeshBasicMaterial({ map: stripeTex });
   for (const sd of AR.solids) {
@@ -5502,6 +5522,8 @@ const local = SOLO ? { race: null, acc: 0, paused: false, ending: false, rk: 0, 
 let soloDiff = store.get('ironcircuit.diff') || 'detenu';
 if (!S.DIFFS[soloDiff]) soloDiff = 'detenu';
 const DIFF_NAME = { recrue: 'Recrues', detenu: 'Détenus', legende: 'Légendes' };
+// (the round arena used to be a mode of its own: an old choice opens the arena on that map)
+if (store.get('ironcircuit.mode') === 'ring') { store.set('ironcircuit.mode', 'arena'); store.set('ironcircuit.map.arena', 'ring'); }
 let soloMode = S.MODES.includes(store.get('ironcircuit.mode')) ? store.get('ironcircuit.mode') : 'race', soloAi = store.get('ironcircuit.ai') !== 'none';
 const soloMaps = {};
 for (const md of S.MODES) soloMaps[md] = S.cleanMap(md, store.get('ironcircuit.map.' + md));

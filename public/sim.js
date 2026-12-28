@@ -164,7 +164,7 @@ function cleanLoadout(l) {
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const BALL_GUN = 'mg';
-const MODES = ['race', 'arena', 'ring', 'ball', 'hill', 'surv'];
+const MODES = ['race', 'arena', 'ball', 'hill', 'surv'];   // (the round arena, once a mode, is now an arena map)
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
 // Ball teams (0 orange, 1 blue). prefs: one entry per human, 0, 1 or -1 (no preference).
@@ -534,7 +534,7 @@ const ARENA = {
     { x0: 14, x1: 26, z0: 50.5, z1: 53.5, b: 0, h0: 2.4, h1: 2.4 }, { x0: -26, x1: -14, z0: -53.5, z1: -50.5, b: 0, h0: 2.4, h1: 2.4 },
     { x0: 60.5, x1: 63.5, z0: -28, z1: -16, b: 0, h0: 2.4, h1: 2.4 }, { x0: -63.5, x1: -60.5, z0: 16, z1: 28, b: 0, h0: 2.4, h1: 2.4 },
     { x0: -28, x1: -20, z0: 16, z1: 19, b: 0, h0: 2.4, h1: 2.4 }, { x0: 20, x1: 28, z0: -19, z1: -16, b: 0, h0: 2.4, h1: 2.4 },
-    { x0: 57, x1: 59.5, z0: 27, z1: 37, b: 0, h0: 2.4, h1: 2.4 }, { x0: -59.5, x1: -57, z0: -37, z1: -27, b: 0, h0: 2.4, h1: 2.4 },
+    { x0: 60, x1: 62.5, z0: 28, z1: 38, b: 0, h0: 2.4, h1: 2.4 }, { x0: -62.5, x1: -60, z0: -38, z1: -28, b: 0, h0: 2.4, h1: 2.4 },   // (6 m from the platforms: a narrower gap trapped cars)
     { x0: -77, x1: -67, z0: -53.5, z1: -50.5, b: 0, h0: 2.4, h1: 2.4 }, { x0: 67, x1: 77, z0: 50.5, z1: 53.5, b: 0, h0: 2.4, h1: 2.4 },
     { x0: -5, x1: 5, z0: 29, z1: 31.5, b: 0, h0: 2.4, h1: 2.4 }, { x0: -5, x1: 5, z0: -31.5, z1: -29, b: 0, h0: 2.4, h1: 2.4 }
   ],
@@ -596,12 +596,112 @@ const DEPOT = {
   spawns: [[-70, -70], [70, 70], [-70, 70], [70, -70], [-20, -72], [20, 72], [-72, 30], [72, -30]],
   routes: [{ pts: [[-26, 0], [-10, 0], [0, 0], [10, 0], [26, 0]] }, { pts: [[26, 0], [10, 0], [0, 0], [-10, 0], [-26, 0]] }]
 };
-const ARENAS = { cour: { name: 'La Cour', desc: 'Plateformes aux grilles brûlantes, bunkers à tunnels, colline centrale.' }, depot: { name: 'Le Dépôt', desc: 'Murs de conteneurs en moulinet, passerelle centrale, murets où l’on tire par-dessus.' } };
+// "La Fonderie": two long gantries cross the hall, each a bridge you can drive over (fire grates on top)
+// or under (a tunnel); between them a casting pit with the shield behind low walls; furnaces and ingot
+// stacks for cover on the outer strips; jump ramps off the side walls.
+const FONDERIE = {
+  mode: 'arena', id: 'fonderie', W: 92, D: 66, WALL_H: 3.5, floor: 0x3a3430, night: false,
+  solids: [
+    // north gantry: a tunnel slab in the middle, solid piers at its ends, ramps down to the floor
+    { x0: -26, x1: 26, z0: 16, z1: 26, b: TB, h0: P, h1: P, k: 'deck', mouths: ['z0', 'z1'] },
+    { x0: -30, x1: -26, z0: 16, z1: 26, b: 0, h0: P, h1: P, k: 'deck' }, { x0: 26, x1: 30, z0: 16, z1: 26, b: 0, h0: P, h1: P, k: 'deck' },
+    { x0: 30, x1: 46, z0: 16, z1: 26, b: 0, ax: 'x', a0: 30, a1: 46, h0: P, h1: 0 }, { x0: -46, x1: -30, z0: 16, z1: 26, b: 0, ax: 'x', a0: -30, a1: -46, h0: P, h1: 0 },
+    // south gantry
+    { x0: -26, x1: 26, z0: -26, z1: -16, b: TB, h0: P, h1: P, k: 'deck', mouths: ['z0', 'z1'] },
+    { x0: -30, x1: -26, z0: -26, z1: -16, b: 0, h0: P, h1: P, k: 'deck' }, { x0: 26, x1: 30, z0: -26, z1: -16, b: 0, h0: P, h1: P, k: 'deck' },
+    { x0: 30, x1: 46, z0: -26, z1: -16, b: 0, ax: 'x', a0: 30, a1: 46, h0: P, h1: 0 }, { x0: -46, x1: -30, z0: -26, z1: -16, b: 0, ax: 'x', a0: -30, a1: -46, h0: P, h1: 0 },
+    // casting pit: low walls around the shield, open at the four corners (shots fly over them)
+    { x0: -6, x1: 6, z0: 8, z1: 9.5, b: 0, h0: 1.2, h1: 1.2 }, { x0: -6, x1: 6, z0: -9.5, z1: -8, b: 0, h0: 1.2, h1: 1.2 },
+    { x0: 10, x1: 11.5, z0: -3, z1: 3, b: 0, h0: 1.2, h1: 1.2 }, { x0: -11.5, x1: -10, z0: -3, z1: 3, b: 0, h0: 1.2, h1: 1.2 },
+    // furnaces: tall blocks between the gantry ends and the walls
+    { x0: 54, x1: 62, z0: -5, z1: 5, b: 0, h0: 5, h1: 5, k: 'bunker' }, { x0: -62, x1: -54, z0: -5, z1: 5, b: 0, h0: 5, h1: 5, k: 'bunker' },
+    { x0: 22, x1: 28, z0: -4, z1: 4, b: 0, h0: 4, h1: 4, k: 'bunker' }, { x0: -28, x1: -22, z0: -4, z1: 4, b: 0, h0: 4, h1: 4, k: 'bunker' },
+    // ingot stacks on the outer strips
+    { x0: -40, x1: -30, z0: 40, z1: 43, b: 0, h0: 2.4, h1: 2.4 }, { x0: 30, x1: 40, z0: -43, z1: -40, b: 0, h0: 2.4, h1: 2.4 },
+    { x0: 8, x1: 11, z0: 36, z1: 48, b: 0, h0: 2.4, h1: 2.4 }, { x0: -11, x1: -8, z0: -48, z1: -36, b: 0, h0: 2.4, h1: 2.4 },
+    { x0: 50, x1: 60, z0: 40, z1: 43, b: 0, h0: 2.4, h1: 2.4 }, { x0: -60, x1: -50, z0: -43, z1: -40, b: 0, h0: 2.4, h1: 2.4 },
+    { x0: -26, x1: -16, z0: 52, z1: 55, b: 0, h0: 2.4, h1: 2.4 }, { x0: 16, x1: 26, z0: -55, z1: -52, b: 0, h0: 2.4, h1: 2.4 },
+    { x0: 70, x1: 73, z0: 20, z1: 32, b: 0, h0: 2.4, h1: 2.4 }, { x0: -73, x1: -70, z0: -32, z1: -20, b: 0, h0: 2.4, h1: 2.4 },
+    // jump ramps along the long walls
+    { x0: -6, x1: 6, z0: 46, z1: 54, b: 0, ax: 'z', a0: 46, a1: 54, h0: 0, h1: 1.8 }, { x0: -6, x1: 6, z0: -54, z1: -46, b: 0, ax: 'z', a0: -46, a1: -54, h0: 0, h1: 1.8 },
+    { x0: 78, x1: 86, z0: -36, z1: -26, b: 0, ax: 'x', a0: 78, a1: 86, h0: 0, h1: 1.8 }, { x0: -86, x1: -78, z0: 26, z1: 36, b: 0, ax: 'x', a0: -78, a1: -86, h0: 0, h1: 1.8 }
+  ],
+  vents: [{ x0: -28, x1: 28, z0: 16, z1: 26, y: P }, { x0: -28, x1: 28, z0: -26, z1: -16, y: P }],
+  exits: [[[50, 21], [-50, 21]], [[50, -21], [-50, -21]]],
+  barrels: [[16, 6, 0], [-16, -6, 0], [0, 30, 0], [0, -30, 0], [40, 8, 0], [-40, -8, 0], [64, 52, 0], [-64, -52, 0], [80, 0, 0], [-80, 0, 0], [12, 21, P], [-12, -21, P]],
+  pads: [
+    { type: 'shield', x: 0, z: 0, y: 0 },
+    { type: 'rocket', x: 0, z: 21, y: P }, { type: 'rocket', x: 0, z: -21, y: P }, { type: 'rocket', x: 74, z: 0, y: 0 }, { type: 'rocket', x: -74, z: 0, y: 0 },
+    { type: 'repair', x: -45, z: 52, y: 0 }, { type: 'repair', x: 45, z: -52, y: 0 },
+    { type: 'item', x: 40, z: 0, y: 0 }, { type: 'item', x: -40, z: 0, y: 0 }, { type: 'item', x: 30, z: 52, y: 0 }, { type: 'item', x: -30, z: -52, y: 0 }
+  ],
+  spawns: [[-80, -55], [80, 55], [-80, 55], [80, -55], [-30, -58], [30, 58], [30, -40], [-30, 40]],
+  routes: [
+    { deck: true, pts: [[52, 21], [38, 21], [20, 21], [0, 21], [-20, 21], [-38, 21], [-52, 21]] }, { deck: true, pts: [[-52, 21], [-38, 21], [-20, 21], [0, 21], [20, 21], [38, 21], [52, 21]] },
+    { deck: true, pts: [[52, -21], [38, -21], [20, -21], [0, -21], [-20, -21], [-38, -21], [-52, -21]] }, { deck: true, pts: [[-52, -21], [-38, -21], [-20, -21], [0, -21], [20, -21], [38, -21], [52, -21]] },
+    { pts: [[0, 40], [0, 21], [0, 12]] }, { pts: [[0, -40], [0, -21], [0, -12]] }, { pts: [[14, 12], [14, 21], [14, 36]] }, { pts: [[-14, -12], [-14, -21], [-14, -36]] },
+    { pts: [[0, 36], [0, 58]] }, { pts: [[0, -36], [0, -58]] }, { pts: [[68, -31], [84, -31]] }, { pts: [[-68, 31], [-84, 31]] }
+  ]
+};
+// "La Casse": a scrapyard by day. Piles of wrecks cut it into narrow alleys, two crane platforms in opposite
+// corners (rockets on top), a mound of crushed cars in the middle with the shield, tyre walls to shoot over
+// and four jump ramps that throw you into the centre.
+const CASSE = {
+  mode: 'arena', id: 'casse', W: 82, D: 82, WALL_H: 3, floor: 0x5b4f40, night: false,
+  solids: [
+    // crane platforms (NE, SW), each with two ramps
+    { x0: 46, x1: 66, z0: 46, z1: 66, b: 0, h0: P, h1: P, k: 'deck' },
+    { x0: 30, x1: 46, z0: 52, z1: 60, b: 0, ax: 'x', a0: 46, a1: 30, h0: P, h1: 0 }, { x0: 52, x1: 60, z0: 30, z1: 46, b: 0, ax: 'z', a0: 46, a1: 30, h0: P, h1: 0 },
+    { x0: -66, x1: -46, z0: -66, z1: -46, b: 0, h0: P, h1: P, k: 'deck' },
+    { x0: -46, x1: -30, z0: -60, z1: -52, b: 0, ax: 'x', a0: -46, a1: -30, h0: P, h1: 0 }, { x0: -60, x1: -52, z0: -46, z1: -30, b: 0, ax: 'z', a0: -46, a1: -30, h0: P, h1: 0 },
+    // the mound of crushed cars, reachable from all four sides
+    { x0: -5, x1: 5, z0: -5, z1: 5, b: 0, h0: 1.8, h1: 1.8 },
+    { x0: 5, x1: 13, z0: -5, z1: 5, b: 0, ax: 'x', a0: 5, a1: 13, h0: 1.8, h1: 0 }, { x0: -13, x1: -5, z0: -5, z1: 5, b: 0, ax: 'x', a0: -5, a1: -13, h0: 1.8, h1: 0 },
+    { x0: -5, x1: 5, z0: 5, z1: 13, b: 0, ax: 'z', a0: 5, a1: 13, h0: 1.8, h1: 0 }, { x0: -5, x1: 5, z0: -13, z1: -5, b: 0, ax: 'z', a0: -5, a1: -13, h0: 1.8, h1: 0 },
+    // piles of wrecks: the alleys
+    { x0: 18, x1: 22, z0: 14, z1: 30, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' }, { x0: -22, x1: -18, z0: -30, z1: -14, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' },
+    { x0: -30, x1: -14, z0: 18, z1: 22, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' }, { x0: 14, x1: 30, z0: -22, z1: -18, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' },
+    { x0: 34, x1: 38, z0: -4, z1: 14, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' }, { x0: -38, x1: -34, z0: -14, z1: 4, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' },
+    { x0: -14, x1: 4, z0: 34, z1: 38, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' }, { x0: -4, x1: 14, z0: -38, z1: -34, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' },
+    { x0: -58, x1: -40, z0: 36, z1: 40, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' }, { x0: 40, x1: 58, z0: -40, z1: -36, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' },
+    { x0: -40, x1: -36, z0: 50, z1: 68, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' }, { x0: 36, x1: 40, z0: -68, z1: -50, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' },
+    { x0: 54, x1: 70, z0: 4, z1: 8, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' }, { x0: -70, x1: -54, z0: -8, z1: -4, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' },
+    { x0: 10, x1: 26, z0: 60, z1: 64, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' }, { x0: -26, x1: -10, z0: -64, z1: -60, b: 0, h0: 2.6, h1: 2.6, k: 'wreck' },
+    // tyre walls: low, shots go over
+    { x0: 24, x1: 32, z0: 34, z1: 35.5, b: 0, h0: 1.2, h1: 1.2, k: 'tyre' }, { x0: -32, x1: -24, z0: -35.5, z1: -34, b: 0, h0: 1.2, h1: 1.2, k: 'tyre' },
+    { x0: -35.5, x1: -34, z0: 24, z1: 32, b: 0, h0: 1.2, h1: 1.2, k: 'tyre' }, { x0: 34, x1: 35.5, z0: -32, z1: -24, b: 0, h0: 1.2, h1: 1.2, k: 'tyre' },
+    { x0: -62, x1: -54, z0: 58, z1: 59.5, b: 0, h0: 1.2, h1: 1.2, k: 'tyre' }, { x0: 54, x1: 62, z0: -59.5, z1: -58, b: 0, h0: 1.2, h1: 1.2, k: 'tyre' },
+    // jump ramps aimed at the centre
+    { x0: 70, x1: 78, z0: -26, z1: -16, b: 0, ax: 'x', a0: 78, a1: 70, h0: 0, h1: 1.8 }, { x0: -78, x1: -70, z0: 16, z1: 26, b: 0, ax: 'x', a0: -78, a1: -70, h0: 0, h1: 1.8 },
+    { x0: 16, x1: 26, z0: -78, z1: -70, b: 0, ax: 'z', a0: -78, a1: -70, h0: 0, h1: 1.8 }, { x0: -26, x1: -16, z0: 70, z1: 78, b: 0, ax: 'z', a0: 78, a1: 70, h0: 0, h1: 1.8 }
+  ],
+  vents: [], exits: [],
+  barrels: [[24, 8, 0], [-24, -8, 0], [8, 24, 0], [-8, -24, 0], [46, 20, 0], [-46, -20, 0], [64, -66, 0], [-64, 66, 0], [56, 56, P], [-56, -56, P], [0, 50, 0], [0, -50, 0]],
+  pads: [
+    { type: 'shield', x: 0, z: 0, y: 1.8 },
+    { type: 'rocket', x: 58, z: 58, y: P }, { type: 'rocket', x: -58, z: -58, y: P }, { type: 'rocket', x: 66, z: -48, y: 0 }, { type: 'rocket', x: -66, z: 48, y: 0 },
+    { type: 'repair', x: 26, z: 26, y: 0 }, { type: 'repair', x: -26, z: -26, y: 0 },
+    { type: 'item', x: 48, z: 0, y: 0 }, { type: 'item', x: -48, z: 0, y: 0 }, { type: 'item', x: 0, z: 48, y: 0 }, { type: 'item', x: 0, z: -48, y: 0 }
+  ],
+  spawns: [[-72, -30], [72, 30], [-72, 72], [72, -72], [-30, 72], [30, -72], [72, 72], [-72, -72]],
+  routes: [
+    { deck: true, pts: [[24, 56], [38, 56], [56, 56], [56, 38], [56, 24]] }, { deck: true, pts: [[56, 24], [56, 38], [56, 56], [38, 56], [24, 56]] },
+    { deck: true, pts: [[-24, -56], [-38, -56], [-56, -56], [-56, -38], [-56, -24]] }, { deck: true, pts: [[-56, -24], [-56, -38], [-56, -56], [-38, -56], [-24, -56]] },
+    { pts: [[20, 0], [9, 0], [0, 0], [-9, 0], [-20, 0]] }, { pts: [[0, 20], [0, 9], [0, 0], [0, -9], [0, -20]] },
+    { pts: [[66, -21], [50, -21]] }, { pts: [[-66, 21], [-50, 21]] }, { pts: [[21, -66], [21, -50]] }, { pts: [[-21, 66], [-21, 50]] }
+  ]
+};
+const ARENA_DEFS = { cour: ARENA, depot: DEPOT, fonderie: FONDERIE, casse: CASSE };
+const ARENAS = { cour: { name: 'La Cour', desc: 'Plateformes aux grilles brûlantes, bunkers à tunnels, colline centrale.' }, depot: { name: 'Le Dépôt', desc: 'Murs de conteneurs en moulinet, passerelle centrale, murets où l’on tire par-dessus.' },
+  fonderie: { name: 'La Fonderie', desc: 'Deux passerelles brûlantes à franchir par-dessus ou par-dessous, une fosse de coulée au centre, des fourneaux pour se cacher.' },
+  casse: { name: 'La Casse', desc: 'De jour, des allées étroites entre les tas d’épaves, deux grues en hauteur, une butte de voitures broyées au centre.' },
+  ring: { name: 'Arène ronde', desc: 'Un grand cercle sans obstacle : rien pour se cacher, tout dans l’esquive.' } };
 // which maps each mode offers (the first is the default)
-const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ring: ['ring'], ball: ['stadium'], hill: Object.keys(ARENAS).concat('ring'), surv: Object.keys(ARENAS).concat('ring') };
+const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ball: ['stadium'], hill: Object.keys(ARENAS), surv: Object.keys(ARENAS) };
 // king of the hill and survival are played on the arena maps: which map family a mode/map pair uses
-const mapMode = (mode, id) => mode === 'hill' || mode === 'surv' ? (id === 'ring' ? 'ring' : 'arena') : mode;
-const MAP_NAMES = { ring: 'Arène ronde', stadium: 'Stade' };
+// (the round arena is one of the arena maps, but built differently: its own family 'ring')
+const mapMode = (mode, id) => mode === 'arena' || mode === 'hill' || mode === 'surv' ? (id === 'ring' ? 'ring' : 'arena') : mode;
+const MAP_NAMES = { stadium: 'Stade' };
 for (const k in TRACKS) MAP_NAMES[k] = TRACKS[k].name;
 for (const k in ARENAS) MAP_NAMES[k] = ARENAS[k].name;
 const cleanMap = (mode, id) => (MAP_LIST[mode] || MAP_LIST.race).includes(id) ? id : (MAP_LIST[mode] || MAP_LIST.race)[0];
@@ -611,7 +711,7 @@ function buildMap(THREE, mode, id) {
   if (mode === 'race') return buildTrack(THREE, id);
   if (mode === 'ring') return buildRing();
   if (mode === 'ball') return buildStadium();
-  return id === 'depot' ? buildArena(DEPOT) : buildArena();
+  return buildArena(ARENA_DEFS[id] || ARENA);
 }
 function solidTop(s, x, z) {
   if (!s.ax) return s.h1;
@@ -638,7 +738,7 @@ function buildRing() { return buildArena(RING); }
 function buildStadium() { return buildArena(STADIUM); }
 function buildArena(def) {
   def = def || ARENA;
-  const A = { kind: 'arena', id: def.id || (def.mode === 'arena' || !def.mode ? 'cour' : def.mode === 'ring' ? 'ring' : 'stadium'), mode: def.mode || 'arena', W: def.W, D: def.D, R: def.R || 0, WALL_H: def.WALL_H, solids: def.solids, barrels: def.barrels, spawns: def.spawns, vents: def.vents, exits: def.exits };
+  const A = { floor: def.floor, night: def.night, kind: 'arena', id: def.id || (def.mode === 'arena' || !def.mode ? 'cour' : def.mode === 'ring' ? 'ring' : 'stadium'), mode: def.mode || 'arena', W: def.W, D: def.D, R: def.R || 0, WALL_H: def.WALL_H, solids: def.solids, barrels: def.barrels, spawns: def.spawns, vents: def.vents, exits: def.exits };
   if (def.mode === 'ball') Object.assign(A, { ball: true, jump: true, GW: def.GW, GH: def.GH, GD: def.GD, kick: def.kick });
   A.pads = def.pads.map(p => Object.assign({ gi: 0, lat: 0 }, p));
   // is (x, z) on the floor, at least m away from the outer wall?

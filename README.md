@@ -67,15 +67,19 @@ mines, fumée, flash) et plaques au sol. Six modes :
   roquettes, harpons et grenades suivent le relief ; on ne vise pas à travers le pont, et une voiture sur
   le pont ne percute pas celle qui passe dessous. Le choix de la carte affiche un **aperçu du
   tracé**, raccourcis compris.
-- **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi, sur deux cartes.
-  **La Cour** : grande cour à reliefs (deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline
-  centrale avec un bouclier, dos-d'âne, tremplins, tonneaux explosifs). Le premier à 100 points gagne, sinon
-  le meilleur score à la fin du temps (points : voir « En mode Arène »).
-  **Le Dépôt** : murs de conteneurs disposés en moulinet, passerelle centrale avec rampes,
-  murets bas par-dessus lesquels on tire, tremplins et tonneaux.
-- **Arène ronde** : les mêmes règles dans un grand cercle de 180 m de diamètre, **sans
-  aucun obstacle** : tout se joue à l'esquive (bouclier au centre, roquettes, réparations
-  et armes arrière en couronne).
+- **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi. Le premier à 100 points
+  gagne, sinon le meilleur score à la fin du temps (points : voir « En mode Arène »). Cinq cartes :
+
+  | Carte | Ce qu'on y trouve |
+  |---|---|
+  | **La Cour** | Grande cour de nuit : deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline centrale avec le bouclier, dos-d'âne, tremplins |
+  | **Le Dépôt** | Murs de conteneurs en moulinet, passerelle centrale avec rampes, murets bas par-dessus lesquels on tire |
+  | **La Fonderie** | Au crépuscule : deux longues passerelles qu'on franchit par-dessus (grilles brûlantes) ou par-dessous (tunnel), une fosse de coulée avec le bouclier au centre, des fourneaux pour se cacher |
+  | **La Casse** | De jour : allées étroites entre des tas d'épaves empilées, deux grues en hauteur avec des roquettes, une butte de voitures broyées au centre, murs de pneus, tremplins vers le centre |
+  | **Arène ronde** | Un grand cercle de 180 m sans aucun obstacle : tout se joue à l'esquive |
+
+  Toutes ont des tonneaux explosifs. L'Arène ronde n'est plus un mode à part : c'est une carte
+  d'arène comme les autres.
 - **Balle** : façon foot en voitures. Deux équipes (orange contre bleu, 3 contre 3 avec
   les IA), un ballon géant et un but à chaque bout du stade. On pousse le ballon avec la
   voiture, et **tes tirs et tes roquettes le poussent aussi** (ils ne font pas de dégâts
@@ -175,12 +179,12 @@ jouer et héberger en même temps peut le ralentir. Deux possibilités :
 Le **premier joueur arrivé est l'hôte**. La partie se prépare en **trois écrans**, que
 tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suivant** et **Retour** :
 
-1. **Mode** : Course, Arène, Arène ronde ou Balle, et **qui choisit** : l'hôte seul, ou **un vote**
+1. **Mode** : Course, Arène ou Balle, et **qui choisit** : l'hôte seul, ou **un vote**
    de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
    l'hôte l'emporte). Le résultat du vote est figé dès que l'hôte passe à l'écran suivant.
    La liste des joueurs et l'adresse à ouvrir sont sur cet écran.
 2. **Carte** : le circuit ou l'arène (avec l'aperçu du tracé), la **durée du match** pour
-   les modes Arène, Arène ronde et Balle (2, 3, 5 ou 10 min), les **pilotes IA** (compléter
+   les modes Arène et Balle (2, 3, 5 ou 10 min), les **pilotes IA** (compléter
    jusqu'à 6 voitures, ou aucun) et leur **niveau**.
 3. **Garage** : chacun choisit sa voiture, ses armes, son objet et sa couleur. Les voitures
    des autres pilotes apparaissent **en direct** derrière la tienne, et la liste à droite
@@ -259,7 +263,7 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
     premier. La première voiture qui passe dessus fait le plein de roquettes, gagne un
     bouclier et répare tout.
 
-**Roi de la colline** (sur la Cour, le Dépôt ou l'Arène ronde)
+**Roi de la colline** (sur toutes les cartes d'arène)
 - Une **zone** lumineuse (13 m de rayon) commence au centre, puis change de place toutes
   les **40 s** (le bandeau donne le temps restant ; elle clignote 5 s avant de bouger).
 - **1 point par seconde** quand tu es **seul** dans la zone : si deux voitures ou plus y
@@ -268,7 +272,7 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
   score à la fin du temps.
 - Les IA foncent vers la zone et tournent dedans ; elles vont d'abord réparer si elles sont très abîmées.
 
-**Survie** (coopératif, sur la Cour, le Dépôt ou l'Arène ronde)
+**Survie** (coopératif, sur toutes les cartes d'arène)
 - Tous les joueurs sont dans la même équipe, sans tir ami, contre des **vagues d'IA** :
   vague 1 = 2 ennemis, puis un de plus à chaque vague (jusqu'à remplir les 6 places), avec
   12 % de blindage en plus par vague. Les ennemis chassent les joueurs où qu'ils soient.
