@@ -21,7 +21,9 @@ function mulberry(seed) {
 const C = {
   LAPS: 3, N: 1200, HALF_W: 11, CAR_R: 1.5, BASE_MAX: 36, KMH: 4.2,
   TURRET_ARC: 75 * PI / 180, PITCH_MIN: -10 * PI / 180, PITCH_MAX: 10 * PI / 180, GUN_Y: 2.04, ARM_DELAY: 5, RESPAWN_DELAY: 2.5, MAX_CARS: 6, FINISH_GRACE: 45,
-  ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_ARM: 0,
+  ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_PTS: 100, ARENA_ARM: 0,
+  // arena points: the fatal blow takes the kill; anyone else who did real damage in the 10 s before gets an assist
+  PTS_KILL: 10, PTS_ASSIST: 5, PTS_DMG: 50, PTS_SUI: 10, ASSIST_MIN: 20, ASSIST_T: 10,
   OVERHEAT: 1.5, ROCKETS_START: 4, ROCKETS_MAX: 8, ROCKETS_PAD: 3,
   BALL_TIME: 180, BALL_R: 2,
   CRASH_K: 0.0625, CRASH_MAX: 40   // crash damage per unit of impact energy, and its cap per car per crash
@@ -133,7 +135,7 @@ const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
 const PAD_ORDER = [['rocket', 'item', 'repair'], ['item', 'repair', 'rocket'], ['repair', 'rocket', 'item']];
 const REAR_KEYS = ['oil', 'mines', 'smoke', 'flash'], REAR_N = { oil: 2, mines: 3, smoke: 1, flash: 2 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3, flash: 4 };
 // snapshot layout of one car
-const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28, sui: 29, stun: 30, burn: 31, blind: 32, teth: 33, beam: 34 };
+const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28, sui: 29, stun: 30, burn: 31, blind: 32, teth: 33, beam: 34, assists: 35, dmgOut: 36 };
 const FL = { alive: 1, finished: 2, turbo: 4, drifting: 8, oil: 16, air: 32 };
 
 TRACKS.ardoise.ctrl = CTRL;
@@ -827,7 +829,7 @@ function createRace(T, opts) {
       Object.assign(c, {
         idx: 0, prevIdx: 0, x: sp[0], z: sp[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
         progress: 0, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
-        fireCd: 0, rocketCd: 0, kills: 0, sui: 0, lastHitBy: null, turretYaw: h, aimYaw: h, turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
+        fireCd: 0, rocketCd: 0, kills: 0, sui: 0, assists: 0, dmgOut: 0, hurt: {}, lastHitBy: null, turretYaw: h, aimYaw: h, turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
         smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
       });
       c.ai.wx = 0; c.ai.wz = 0; c.ai.wt = 0;
@@ -839,7 +841,7 @@ function createRace(T, opts) {
       idx: i, prevIdx: i, x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i),
       vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: T.H ? T.H[i] : 0, vy: 0, air: false, gLast: undefined, shield: 0, shieldT: 0, finished: false, finishTime: 0,
       progress: i - N, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
-      fireCd: 0, rocketCd: 0, kills: 0, sui: 0, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
+      fireCd: 0, rocketCd: 0, kills: 0, sui: 0, assists: 0, dmgOut: 0, hurt: {}, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
       smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
     });
     c.ai.lane = lane; c.ai.laneTarget = lane; c.ai.laneT = rnd(1, 3);
@@ -1014,26 +1016,40 @@ function createRace(T, opts) {
     if (BALL) return;
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
+    const had = Math.max(0, c.armor) + (c.shield || 0);
     if (c.shield > 0) { const a = Math.min(c.shield, amt); c.shield -= a; amt -= a; }
     c.armor -= amt;
-    if (src && src !== c) { c.lastHitBy = src; c.lastHitT = R.time; }
+    if (src && src !== c) {
+      c.lastHitBy = src; c.lastHitT = R.time;
+      // damage credit: what actually came off the shield and armour, not the overkill
+      const d = Math.max(0, Math.min(had, had - Math.max(0, c.armor) - (c.shield || 0)));
+      src.dmgOut += d;
+      const h = c.hurt[src.id];
+      c.hurt[src.id] = { d: (h && R.time - h.t < C.ASSIST_T ? h.d : 0) + d, t: R.time };
+    }
     if (c.human || (src && src.human)) ev({ e: 'hit', v: c.id, s: src && src !== c ? src.id : -1, a: r2(amt) });
     if (c.armor <= 0) kill(c, src);
   }
   // Who gets the point: whoever dealt the fatal blow. A death from a wall, a crash, a vent or a
   // barrel nobody shot goes to the last opponent who hit you in the previous 6 s (you were pushed
-  // into it). Your own rocket or mine, or a death nobody caused: suicide, one point off the score.
+  // into it). Your own rocket or mine, or a death nobody caused: suicide, points off the score.
+  // Everyone else who did at least ASSIST_MIN damage to the victim in the last ASSIST_T s gets an assist.
   const CREDIT_T = 6;
   function kill(c, src) {
     c.armor = 0; c.alive = false; c.wreckT = C.RESPAWN_DELAY; c.turboOn = false; c.respawnT = C.RESPAWN_DELAY; c.deaths++;
     c.vx += rnd(-4, 4); c.vz += rnd(-4, 4);
     const k = src && src !== c ? src : src !== c && c.lastHitBy && c.lastHitBy !== c && R.time - (c.lastHitT || 0) < CREDIT_T ? c.lastHitBy : null;
     if (k) k.kills++; else c.sui = (c.sui || 0) + 1;
-    c.lastHitBy = null;
+    const as = [];
+    for (const id in c.hurt) {
+      const h = c.hurt[id], a = R.cars[+id];
+      if (a && a !== k && a !== c && R.time - h.t < C.ASSIST_T && h.d >= C.ASSIST_MIN) { a.assists++; as.push(a.id); }
+    }
+    c.hurt = {}; c.lastHitBy = null;
     ev({ e: 'boom', x: r2(c.x), y: r2(c.y || 0), z: r2(c.z), b: 1.25 });
-    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0 });
+    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0, as });
   }
-  const score = c => c.kills - (c.sui || 0);
+  const score = c => arenaScore(c.kills, c.assists, c.dmgOut, c.sui || 0);
   function respawn(c) {
     if (ARENA_MODE) {
       // reappear at the spawn point farthest from any living opponent
@@ -1811,7 +1827,7 @@ function createRace(T, opts) {
         else if (left <= 0 && !R.ot) { R.ot = true; ev({ e: 'ot' }); }
       } else {
         const top = R.cars.reduce((m, c) => Math.max(m, score(c)), -1e9);
-        if (left <= 0 || top >= C.ARENA_KILLS) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
+        if (left <= 0 || top >= C.ARENA_PTS) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
       }
     }
     // laps & finish
@@ -1847,7 +1863,7 @@ function createRace(T, opts) {
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),
         r2(c.steerSm), r2(c.nitro), c.rockets, c.rear ? REAR_CODE[c.rear] : 0, c.rearN, r2(c.heat), r2(c.overheat), Math.round(c.progress),
-        r2(c.finishTime), c.kills, c.deaths, r2(c.respawnT), r2(c.smokeT), r2(c.invuln), r3(c.turretPitch), r2(Math.max(0, c.oil)), r2(c.oilSpin), r2(c.y || 0), r2(c.vy || 0), Math.ceil(c.shield || 0), r2(Math.max(0, c.shieldT || 0)), c.sui || 0, r2(Math.max(0, c.stunT)), r2(Math.max(0, c.burnT)), r2(Math.max(0, c.blindT)), c.teth ? c.teth.b.id + 1 : 0, r2(c.beamL)
+        r2(c.finishTime), c.kills, c.deaths, r2(c.respawnT), r2(c.smokeT), r2(c.invuln), r3(c.turretPitch), r2(Math.max(0, c.oil)), r2(c.oilSpin), r2(c.y || 0), r2(c.vy || 0), Math.ceil(c.shield || 0), r2(Math.max(0, c.shieldT || 0)), c.sui || 0, r2(Math.max(0, c.stunT)), r2(Math.max(0, c.burnT)), r2(Math.max(0, c.blindT)), c.teth ? c.teth.b.id + 1 : 0, r2(c.beamL), c.assists, Math.floor(c.dmgOut)
       ]),
       r: R.rockets.map(r => [r.id, r2(r.x), r2(r.z), r3(r.h), r2(r.y), r.mini ? 1 : 0, r.target ? r.target.id : -1, r.owner.id]),
       q: R.proj.map(q => [q.id, PROJ_CODE[q.type], r2(q.x), r2(q.y), r2(q.z), q.deployed || q.on || q.ground ? 1 : 0, q.owner.id]),
@@ -1863,15 +1879,16 @@ function createRace(T, opts) {
   }
   function info() { return R.cars.map(c => ({ id: c.id, name: c.name, color: c.color, human: c.human, pid: c.pid, loadout: c.loadout, maxArmor: c.maxArmor, team: c.team })); }
   function results() {
-    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, sui: c.sui || 0, score: score(c), team: c.team }));
+    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, sui: c.sui || 0, assists: c.assists, dmg: Math.round(c.dmgOut), score: score(c), team: c.team }));
   }
   function releaseHuman(pid) { for (const c of R.cars) if (c.pid === pid) { c.human = false; c.speedMul = D.speed; } }
 
   return { step, snapshot, info, results, ranking, releaseHuman, cars: R.cars, mode: R.mode, get score() { return R.score.slice(); }, get over() { return R.over; }, get phase() { return R.phase; }, get raceTime() { return R.raceTime; } };
 }
 
+function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST + Math.floor(dmg / C.PTS_DMG) - sui * C.PTS_SUI; }
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { arenaScore, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

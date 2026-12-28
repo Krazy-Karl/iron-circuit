@@ -38,8 +38,8 @@ mines, fumée, flash) et plaques au sol. Quatre modes :
   tracé**, raccourcis compris.
 - **Arène** : match à mort (2, 3, 5 ou 10 minutes au choix) chacun pour soi, sur deux cartes.
   **La Cour** : grande cour à reliefs (deux plateformes d'angle aux grilles brûlantes, bunkers à tunnels en L, colline
-  centrale avec un bouclier, dos-d'âne, tremplins, tonneaux explosifs). Le premier à 10 destructions gagne, sinon
-  le meilleur score à la fin du temps.
+  centrale avec un bouclier, dos-d'âne, tremplins, tonneaux explosifs). Le premier à 100 points gagne, sinon
+  le meilleur score à la fin du temps (points : voir « En mode Arène »).
   **Le Dépôt** : murs de conteneurs disposés en moulinet, passerelle centrale avec rampes,
   murets bas par-dessus lesquels on tire, tremplins et tonneaux.
 - **Arène ronde** : les mêmes règles dans un grand cercle de 180 m de diamètre, **sans
@@ -136,19 +136,35 @@ jouer et héberger en même temps peut le ralentir. Deux possibilités :
 - ou l'ouvrir et cocher **« Je regarde seulement »** dans le salon : il peut alors lancer
   les courses et suivre la partie en spectateur, en changeant de voiture avec ← →.
 
-Le **premier joueur arrivé est l'hôte**. Dans le salon, il règle :
-- la **carte** du mode choisi (circuit pour la Course, Cour ou Dépôt pour l'Arène) ;
-- le **mode de jeu** (Course, Arène, Arène ronde ou Balle), et **qui le choisit** : lui seul, ou **un vote**
-  de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
-  l'hôte l'emporte) ;
-- les **pilotes IA** : compléter la grille jusqu'à 6 voitures, ou **aucun** (uniquement
-  les joueurs humains) ;
-- le **niveau des IA** ;
-- la **durée du match** pour les modes Arène, Arène ronde et Balle (2, 3, 5 ou 10 min).
-  En solo, le même réglage apparaît sous le choix du mode.
+Le **premier joueur arrivé est l'hôte**. La partie se prépare en **trois écrans**, que
+tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suivant** et **Retour** :
 
-Il lance ensuite la partie. À la fin, il ramène tout le monde au salon avec **Retour au salon**.
-Le décor du mode choisi s'affiche en fond du salon.
+1. **Mode** : Course, Arène, Arène ronde ou Balle, et **qui choisit** : l'hôte seul, ou **un vote**
+   de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
+   l'hôte l'emporte). Le résultat du vote est figé dès que l'hôte passe à l'écran suivant.
+   La liste des joueurs et l'adresse à ouvrir sont sur cet écran.
+2. **Carte** : le circuit ou l'arène (avec l'aperçu du tracé), la **durée du match** pour
+   les modes Arène, Arène ronde et Balle (2, 3, 5 ou 10 min), les **pilotes IA** (compléter
+   jusqu'à 6 voitures, ou aucun) et leur **niveau**.
+3. **Garage** : chacun choisit sa voiture, ses armes, son objet et sa couleur. Les voitures
+   des autres pilotes apparaissent **en direct** derrière la tienne, et la liste à droite
+   affiche le choix de chacun. Quand tu as fini, clique sur **Prêt** (le garage se verrouille ;
+   « annuler » pour changer d'avis). **La course part 3 secondes après que tous les pilotes
+   sont prêts.** L'hôte peut aussi **forcer le départ** sans attendre quelqu'un d'absent.
+
+**Après une partie**, les résultats restent affichés avec :
+- **Prêt pour la suivante** : même mode, même carte, même voiture ; la course suivante part
+  dès que tout le monde est prêt, sans repasser par le menu ;
+- **Garage** : pour changer de voiture ou d'armes avant la suivante ;
+- **Changer de mode ou de carte** (hôte) : retour à l'écran 1 pour tout le monde.
+
+**Exclure un joueur** : l'hôte a un bouton **Exclure** sur chaque joueur (dans la liste des
+écrans 1 et 2, dans le garage et sous les résultats), deux clics pour confirmer. Le joueur
+exclu voit un message et ne peut pas revenir pendant **2 minutes** depuis son PC. Si la
+partie est en cours, l'IA prend sa voiture.
+
+En solo, ce sont les mêmes écrans : **Jouer**, puis Mode, Carte et Garage, et **Démarrer**.
+Après la course : **Course suivante**, **Garage**, **Changer de mode ou de carte** ou **Menu**.
 
 ## 4. Pendant la course
 
@@ -166,13 +182,25 @@ Le décor du mode choisi s'affiche en fond du salon.
   quand l'hôte regarde en spectateur.
 
 **En mode Arène**
-- Match de **3 minutes** par défaut (réglable), chacun pour soi. Le premier à **10 points** gagne ; sinon,
+- Match de **3 minutes** par défaut (réglable), chacun pour soi. Le premier à **100 points** gagne ; sinon,
   le meilleur score à la fin du temps (à égalité, celui qui a été le moins détruit).
-- **Score = destructions − suicides.** Une destruction rapporte 1 point à celui qui a porté le
-  coup fatal. Si tu meurs contre un mur, dans un choc, sur une grille ou par un tonneau que
-  personne n'a touché, le point va au dernier adversaire qui t'a touché dans les 6 secondes
+- **Points** :
+
+  | Action | Points |
+  |---|---|
+  | **Destruction** (le dernier coup prend la destruction) | +10 |
+  | **Assistance** : au moins 20 dégâts sur la victime dans les 10 s avant sa destruction, sans le dernier coup | +5 |
+  | **Dégâts** infligés aux adversaires | +1 par tranche de 50 |
+  | **Suicide** | −10 |
+
+  Le dernier coup garde la destruction : celui qui « vole » un kill prend les 10 points,
+  mais ceux qui ont fait le travail avant lui gagnent une assistance et leurs points de dégâts.
+  Si tu meurs contre un mur, dans un choc, sur une grille ou par un tonneau que
+  personne n'a touché, la destruction va au dernier adversaire qui t'a touché dans les 6 secondes
   (il t'a poussé dedans) ; sinon, ou si c'est ta propre roquette, grenade ou mine,
-  c'est un **suicide : −1 point**. Le tableau final affiche destructions, morts et suicides.
+  c'est un **suicide**. Un message « Assistance sur … · +5 » s'affiche quand tu en gagnes une.
+  Le tableau final affiche points, destructions, assistances, morts, dégâts et suicides.
+  Dans des matchs entre IA, les destructions font entre la moitié et les trois quarts du score.
 - Les armes sont actives **dès le départ** (en course, elles ne s'activent qu'après 5 s).
   Les voitures détruites réapparaissent au point de départ le plus éloigné des adversaires.
 - Le terrain a du relief :
@@ -200,7 +228,7 @@ Le décor du mode choisi s'affiche en fond du salon.
 
 ### Garage : voiture et armes
 
-Le bouton **Garage** (menu solo et salon LAN) ouvre l'atelier. La voiture choisie tourne
+Le **Garage** est le troisième écran avant chaque partie (et un bouton des résultats). La voiture choisie tourne
 en fond pendant que tu la configures, et le choix est mémorisé dans le navigateur.
 Les IA reçoivent des configurations au hasard (arme principale, secondaire et objet compris).
 

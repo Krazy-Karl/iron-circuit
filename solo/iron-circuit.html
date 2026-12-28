@@ -139,6 +139,45 @@ table:not(.arena) .c-sui,table.ball .c-sui{display:none}
 button:focus-visible,input:focus-visible{outline:2px solid var(--bone);outline-offset:3px}
 body.padnav button:focus,body.padnav input:focus{outline:3px solid var(--sodium);outline-offset:3px}
 body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:attr(data-pad);font-size:13px}
+.panel.wide{max-width:780px}
+body.solo .lanOnly{display:none!important}
+.steps{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap}
+.steps li{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:6px 12px 6px 6px;background:var(--plate-2);border:1px solid var(--line)}
+.steps li b{display:grid;place-items:center;width:24px;height:24px;font:400 18px var(--f-display);background:#0d0f12;color:var(--dim)}
+.steps li.on{color:var(--bone);border-color:var(--sodium)}
+.steps li.on b{background:var(--sodium);color:#15110a}
+.steps li.done b{color:var(--sodium)}
+.step{display:grid;gap:16px}
+.modeCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.modeCards button{display:grid;gap:6px;align-content:start;text-align:left;background:var(--plate-2);border:1px solid var(--line);border-left:4px solid var(--line);color:var(--bone);padding:14px 16px;cursor:pointer;position:relative;min-height:112px}
+.modeCards button b{font:400 30px/1 var(--f-display);color:var(--bone)}
+.modeCards button span{font-size:15px;line-height:1.35;color:var(--dim)}
+.modeCards button .vc{position:absolute;top:12px;right:14px;font:700 14px var(--f-ui);font-style:normal;letter-spacing:.1em;color:var(--sodium)}
+.modeCards button[aria-pressed="true"]{border-color:var(--sodium);background:rgba(255,178,46,.1)}
+.modeCards button[aria-pressed="true"] b{color:var(--sodium)}
+.modeCards button.myvote{box-shadow:inset 0 -3px 0 var(--sodium)}
+.modeCards button:disabled{cursor:default}
+.modeCards button:not(:disabled):hover{border-color:var(--bone)}
+.pcards{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pcards li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;background:var(--plate-2);border-left:5px solid var(--c,#3a3f48);padding:8px 10px 8px 12px}
+.pcards .pc-top{display:flex;gap:8px;align-items:baseline;min-width:0}
+.pcards .pc-top b{font-size:19px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcards .pc-top small{font-size:11px;letter-spacing:.14em;color:var(--dim);white-space:nowrap}
+.pcards .pc-lo{grid-column:1;font-size:13px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcards .pc-st{grid-column:2;grid-row:1/3;font:700 13px var(--f-ui);letter-spacing:.14em;color:var(--dim);display:flex;gap:8px;align-items:center}
+.pcards li.rdy .pc-st{color:var(--mend)}
+.pcards li.me{background:#2a2a22}
+.pcards li.ai{color:var(--dim)}
+.lnav{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));z-index:2;margin:0 calc(-1 * clamp(18px,5vw,40px)) -30px;padding:14px clamp(18px,5vw,40px) 18px;background:#13161b;border-top:1px solid var(--line)}
+.pcards.compact{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.pcards.compact .pc-lo{display:none}.pcards.compact li{padding:6px 10px}
+.pcards .kick{font:600 12px var(--f-ui);letter-spacing:.1em;background:transparent;color:var(--dim);border:1px solid var(--line);padding:4px 8px;cursor:pointer}
+.pcards .kick:hover,.pcards .kick.arm{color:var(--blood);border-color:var(--blood)}
+.cdBig{margin:0;font:400 44px/1 var(--f-display);color:var(--sodium)}
+.btn.isReady{background:var(--mend);color:#0c1a12}
+.gside{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(360px,34vw);display:grid;gap:8px;background:rgba(19,22,27,.88);border:1px solid var(--line);padding:14px}
+.garage.ready .gsec,.garage.ready .gload{opacity:.45;pointer-events:none}
+@media (max-width:560px){.modeCards{grid-template-columns:minmax(0,1fr)}.modeCards button{min-height:0}}
+table:not(.arena) .c-ar,table.ball .c-ar{display:none}
 .mapInfo{flex-basis:100%;display:flex;gap:14px;align-items:center}
 .mapPrev{width:240px;height:150px;flex:none;background:#0d0f12;border:1px solid var(--line)}
 @media (max-width:560px){.mapInfo{flex-direction:column;align-items:flex-start}.mapPrev{width:100%;max-width:320px;height:auto;aspect-ratio:8/5}}
@@ -146,12 +185,6 @@ body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:a
 .field{display:grid;gap:6px}
 .field input{font:600 22px var(--f-ui);letter-spacing:.06em;text-transform:uppercase;background:var(--plate-2);color:var(--bone);border:1px solid var(--line);border-bottom-width:3px;padding:10px 14px;width:min(320px,100%);-webkit-user-select:text;user-select:text}
 .addr{font:700 20px var(--f-ui);letter-spacing:.04em;color:var(--sodium);background:var(--plate-2);border:1px solid var(--line);padding:8px 12px;-webkit-user-select:all;user-select:all;overflow-wrap:anywhere}
-#players{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-#players li{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:12px;align-items:center;background:var(--plate-2);padding:10px 14px;font-size:20px;font-weight:600}
-#players li i{width:14px;height:14px}
-#players li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#players li small{font-size:12px;letter-spacing:.14em;color:var(--dim)}
-#players li.ai{color:var(--dim);font-weight:500}
 .tblwrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:17px;font-variant-numeric:tabular-nums}
 th{font-size:12px;letter-spacing:.14em;color:var(--dim);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
@@ -171,6 +204,9 @@ td em{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
 .garage .panel{max-width:500px;gap:10px;padding:22px 28px 22px;max-height:calc(100vh - 24px);overflow-y:auto}
 .garage h2{margin:0}
 .garage .note{margin:0;font-size:14px}
+.gnav{position:sticky;bottom:-22px;z-index:2;display:grid;gap:8px;margin:4px -28px -22px;padding:12px 28px 14px;background:#13161b;border-top:1px solid var(--line)}
+.gnav .row{gap:8px}.gnav .btn{padding:10px 20px;font-size:21px}.gnav .btn.ghost{font-size:17px;padding:10px 16px}
+@media (max-width:800px){.gside{position:static;width:100%;max-width:500px}.garage{place-items:start center;align-content:start;gap:12px}}
 .gsec{display:grid;gap:6px}
 .gsec .seg{flex-wrap:wrap}
 .gtag{color:var(--sodium);font-weight:700}
@@ -193,7 +229,6 @@ td em{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
 #lockMark.locked{border:3px solid var(--blood)}
 #lockMark span{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;letter-spacing:.14em;white-space:nowrap;color:var(--sodium);text-shadow:0 1px 2px #000}
 #lockMark.locked span{color:var(--blood)}
-#players li small .lo{display:block;letter-spacing:.04em;color:var(--dim);font-size:12px}
 /* ink style: manga lettering (light text, black outline) over the paper-white scene */
 body.ink #hudRoot,body.ink #countdown,body.ink #crossTxt,body.ink #lockMark span{text-shadow:2px 2px 0 #111,-1px -1px 0 #111,1px -1px 0 #111,-1px 1px 0 #111,0 0 6px rgba(0,0,0,.5)}
 body.ink #hudRoot .hud{filter:drop-shadow(0 0 1px #111)}
@@ -267,6 +302,9 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   #minimap{width:120px;height:120px}
   #standings{font-size:13px}#standings li{padding:1px 6px}
   .garage .panel{padding:16px 18px}
+  .modeCards button{min-height:0;padding:10px 12px;gap:3px}.modeCards button b{font-size:24px}.modeCards button span{font-size:13px}
+  .panel.wide{gap:12px;padding-top:24px}
+  .lnav{margin:0 calc(-1 * clamp(14px,4vw,28px)) -20px;padding:10px clamp(14px,4vw,28px) 12px;bottom:calc(-24px - env(safe-area-inset-bottom,0px))}
 }
 @media (pointer:coarse){ .seg button,.btn,.swatches button{touch-action:manipulation} .seg button{min-height:40px} }
 </style>
@@ -337,51 +375,9 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   <div class="panel">
     <p class="eyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
     <h1>IRON CIRCUIT</h1>
-    <p class="lede">Six voitures blindées, aucune règle. <b>Course</b> : trois tours sur l’un des quatre circuits, le premier sous le drapeau à damier gagne. <b>Arène</b> : match à mort dans la Cour ou le Dépôt, le premier à 10 destructions gagne. <b>Arène ronde</b> : la même chose dans un grand cercle sans obstacle, pour esquiver. <b>Balle</b> : deux équipes, un ballon géant, des buts ; tes tirs et tes roquettes poussent le ballon, <kbd>Espace</kbd> pour sauter.</p>
-    <div class="row" id="soloRow" hidden>
-      <div class="diff">
-        <span class="lbl">MODE</span>
-        <div class="seg" id="soloModeSeg" role="group" aria-label="Mode de jeu">
-          <button type="button" data-m="race">Course</button>
-          <button type="button" data-m="arena">Arène</button>
-          <button type="button" data-m="ring">Arène ronde</button>
-          <button type="button" data-m="ball">Balle</button>
-        </div>
-      </div>
-      <div class="diff" id="soloMapBox">
-        <span class="lbl">CARTE</span>
-        <div class="seg" id="soloMapSeg" role="group" aria-label="Carte"></div>
-        <div class="mapInfo"><canvas class="mapPrev" width="480" height="300" aria-hidden="true"></canvas><span class="note mapDesc"></span></div>
-      </div>
-      <div class="diff" id="soloTimeBox">
-        <span class="lbl">DURÉE DU MATCH</span>
-        <div class="seg" id="soloTimeSeg" role="group" aria-label="Durée du match">
-          <button type="button" data-t="120">2 min</button>
-          <button type="button" data-t="180">3 min</button>
-          <button type="button" data-t="300">5 min</button>
-          <button type="button" data-t="600">10 min</button>
-        </div>
-      </div>
-      <div class="diff">
-        <span class="lbl">IA</span>
-        <div class="seg" id="soloAiSeg" role="group" aria-label="Pilotes IA">
-          <button type="button" data-a="fill">Avec IA</button>
-          <button type="button" data-a="none">Seul (entraînement)</button>
-        </div>
-      </div>
-      <div class="diff">
-        <span class="lbl">ADVERSAIRES</span>
-        <div class="seg" id="soloSeg" role="group" aria-label="Difficulté">
-          <button type="button" data-d="recrue">Recrues</button>
-          <button type="button" data-d="detenu">Détenus</button>
-          <button type="button" data-d="legende">Légendes</button>
-        </div>
-      </div>
-    </div>
+    <p class="lede">Six voitures blindées, aucune règle. Course à trois tours, match à mort en arène ou ballon géant en équipe : choisis le mode, la carte, puis ta voiture et tes armes.</p>
     <div class="row" id="soloStartRow" hidden>
-      <button type="button" class="btn" id="soloStart">Démarrer la course</button>
-      <button type="button" class="btn ghost" id="garageBtnSolo">Garage</button>
-      <span class="note" id="bestNote"></span>
+      <button type="button" class="btn" id="soloPlay">Jouer</button>
     </div>
     <form id="joinForm" class="row" autocomplete="off">
       <label class="field" for="nameInput"><span class="lbl">TON NOM DE PILOTE</span><input id="nameInput" maxlength="14" placeholder="MATRICULE 47" required></label>
@@ -415,82 +411,91 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
 </div>
 
 <div id="lobby" class="overlay" hidden>
-  <div class="panel">
-    <p class="eyebrow">Salon d’attente</p>
-    <h2>SALON</h2>
-    <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span></div>
-    <ul id="players"></ul>
-    <p class="note" id="slotsNote"></p>
-    <label class="row" for="specInput" style="gap:10px;font-size:17px;cursor:pointer"><input type="checkbox" id="specInput" style="width:20px;height:20px;accent-color:var(--sodium)"> Je regarde seulement (sans piloter). Idéal sur le PC qui héberge.</label>
-    <div class="diff">
-      <span class="lbl">MODE DE JEU</span>
-      <div class="seg" id="modeSeg" role="group" aria-label="Mode de jeu">
-        <button type="button" data-m="race">Course<span class="vc"></span></button>
-        <button type="button" data-m="arena">Arène<span class="vc"></span></button>
-        <button type="button" data-m="ring">Arène ronde<span class="vc"></span></button>
-        <button type="button" data-m="ball">Balle<span class="vc"></span></button>
+  <div class="panel wide">
+    <ol class="steps" aria-label="Étapes"><li data-s="mode"><b>1</b>Mode</li><li data-s="map"><b>2</b>Carte</li><li data-s="garage"><b>3</b>Garage</li></ol>
+    <section id="stMode" class="step">
+      <h2>MODE DE JEU</h2>
+      <div class="modeCards" id="modeSeg" role="group" aria-label="Mode de jeu">
+        <button type="button" data-m="race"><b>Course</b><span>Trois tours, le premier sous le drapeau à damier gagne. Quatre circuits, des raccourcis, des plaques d’armes.</span><i class="vc"></i></button>
+        <button type="button" data-m="arena"><b>Arène</b><span>Match à mort dans la Cour ou le Dépôt. 10 points par destruction, 5 par assistance, 1 par 50 dégâts. Premier à 100.</span><i class="vc"></i></button>
+        <button type="button" data-m="ring"><b>Arène ronde</b><span>Le même match à mort dans un grand cercle sans obstacle, pour esquiver.</span><i class="vc"></i></button>
+        <button type="button" data-m="ball"><b>Balle</b><span>Deux équipes, un ballon géant, des buts. Tes tirs poussent le ballon, Espace pour sauter.</span><i class="vc"></i></button>
       </div>
-    </div>
-    <div class="diff" id="mapBox">
-      <span class="lbl">CARTE</span>
-      <div class="seg" id="mapSeg" role="group" aria-label="Carte"></div>
-      <div class="mapInfo"><canvas class="mapPrev" width="480" height="300" aria-hidden="true"></canvas><span class="note mapDesc"></span></div>
-    </div>
-    <div class="diff" id="timeBox">
-      <span class="lbl">DURÉE DU MATCH</span>
-      <div class="seg" id="timeSeg" role="group" aria-label="Durée du match">
-        <button type="button" data-t="120">2 min</button>
-        <button type="button" data-t="180">3 min</button>
-        <button type="button" data-t="300">5 min</button>
-        <button type="button" data-t="600">10 min</button>
+      <div class="diff lanOnly">
+        <span class="lbl">QUI CHOISIT</span>
+        <div class="seg" id="decideSeg" role="group" aria-label="Qui choisit le mode">
+          <button type="button" data-d="host">L’hôte décide</button>
+          <button type="button" data-d="vote">Vote</button>
+        </div>
       </div>
-    </div>
-    <div class="diff">
-      <span class="lbl">CHOIX DU MODE</span>
-      <div class="seg" id="decideSeg" role="group" aria-label="Qui choisit le mode">
-        <button type="button" data-d="host">L’hôte décide</button>
-        <button type="button" data-d="vote">Vote</button>
+      <p class="note lanOnly" id="modeNote"></p>
+    </section>
+    <section id="stMap" class="step" hidden>
+      <h2 id="mapTitle">CIRCUIT</h2>
+      <div class="diff" id="mapBox">
+        <div class="seg" id="mapSeg" role="group" aria-label="Carte"></div>
+        <div class="mapInfo"><canvas class="mapPrev" width="480" height="300" aria-hidden="true"></canvas><span class="note mapDesc"></span></div>
       </div>
-    </div>
-    <p class="note" id="modeNote"></p>
-    <div class="diff">
-      <span class="lbl">PILOTES IA</span>
-      <div class="seg" id="aiSeg" role="group" aria-label="Pilotes IA">
-        <button type="button" data-a="fill">Compléter à 6</button>
-        <button type="button" data-a="none">Aucun</button>
+      <div class="diff" id="timeBox">
+        <span class="lbl">DURÉE DU MATCH</span>
+        <div class="seg" id="timeSeg" role="group" aria-label="Durée du match">
+          <button type="button" data-t="120">2 min</button>
+          <button type="button" data-t="180">3 min</button>
+          <button type="button" data-t="300">5 min</button>
+          <button type="button" data-t="600">10 min</button>
+        </div>
       </div>
-    </div>
-    <div class="diff">
-      <span class="lbl">NIVEAU DES IA</span>
-      <div class="seg" id="lobbySeg" role="group" aria-label="Difficulté">
-        <button type="button" data-d="recrue">Recrues</button>
-        <button type="button" data-d="detenu">Détenus</button>
-        <button type="button" data-d="legende">Légendes</button>
+      <div class="diff">
+        <span class="lbl">PILOTES IA</span>
+        <div class="seg" id="aiSeg" role="group" aria-label="Pilotes IA">
+          <button type="button" data-a="fill">Compléter à 6</button>
+          <button type="button" data-a="none">Aucun</button>
+        </div>
       </div>
+      <div class="diff">
+        <span class="lbl">NIVEAU DES IA</span>
+        <div class="seg" id="lobbySeg" role="group" aria-label="Difficulté">
+          <button type="button" data-d="recrue">Recrues</button>
+          <button type="button" data-d="detenu">Détenus</button>
+          <button type="button" data-d="legende">Légendes</button>
+        </div>
+      </div>
+      <p class="note" id="bestNote"></p>
+    </section>
+    <div class="lanOnly lobbyPlayers">
+      <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span></div>
+      <ul id="players" class="pcards"></ul>
+      <p class="note" id="slotsNote"></p>
+      <label class="row" for="specInput" style="gap:10px;font-size:17px;cursor:pointer"><input type="checkbox" id="specInput" style="width:20px;height:20px;accent-color:var(--sodium)"> Je regarde seulement (sans piloter). Idéal sur le PC qui héberge.</label>
     </div>
-    <div class="row">
-      <button type="button" class="btn" id="startBtn">Lancer la course</button>
-      <button type="button" class="btn ghost" id="garageBtnLobby">Garage</button>
-      <span class="note" id="waitNote">En attente de l’hôte pour lancer la course.</span>
+    <div class="row lnav">
+      <button type="button" class="btn" id="nextBtn">Suivant</button>
+      <button type="button" class="btn ghost" id="prevBtn">Retour</button>
+      <span class="note" id="waitNote"></span>
     </div>
   </div>
 </div>
 
 <div id="results" class="overlay" hidden>
-  <div class="panel">
+  <div class="panel wide">
     <p class="eyebrow" id="resEyebrow">Résultats</p>
     <h2 id="resTitle">VICTOIRE</h2>
     <div class="tblwrap">
       <table id="resTable">
-        <thead><tr><th>#</th><th>PILOTE</th><th class="num" id="resColHead">TEMPS</th><th class="num c-destr">DESTR.</th><th class="num">DÉTRUIT</th><th class="num c-sui" title="Suicides : −1 point chacun">SUICIDES</th></tr></thead>
+        <thead><tr><th>#</th><th>PILOTE</th><th class="num" id="resColHead">TEMPS</th><th class="num c-destr" title="Destructions : le dernier coup prend la destruction">DESTR.</th><th class="num c-ar" title="Assistances : au moins 20 dégâts sur la victime dans les 10 s avant sa destruction">ASSIST.</th><th class="num">DÉTRUIT</th><th class="num c-ar" title="Dégâts infligés aux adversaires">DÉGÂTS</th><th class="num c-sui" title="Suicides : −10 points chacun">SUICIDES</th></tr></thead>
         <tbody id="resBody"></tbody>
       </table>
     </div>
+    <p class="note c-arnote" id="resPts" hidden>Points : 10 par destruction (dernier coup), 5 par assistance, 1 par tranche de 50 dégâts, −10 par suicide.</p>
+    <ul class="pcards compact lanOnly" id="resPlayers"></ul>
+    <p class="cdBig" id="resCd" hidden></p>
     <div class="row">
-      <button type="button" class="btn" id="backBtn">Retour au salon</button>
-      <button type="button" class="btn ghost" id="menuBtn" hidden>Menu</button>
-      <span class="note" id="resWait">L’hôte ramènera tout le monde au salon.</span>
+      <button type="button" class="btn" id="nextRaceBtn">Course suivante</button>
+      <button type="button" class="btn ghost" id="resGarageBtn">Garage</button>
+      <button type="button" class="btn ghost" id="resSetupBtn">Changer de mode ou de carte</button>
+      <button type="button" class="btn ghost" id="menuBtn">Menu</button>
     </div>
+    <p class="note" id="resWait"></p>
   </div>
 </div>
 
@@ -513,7 +518,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
 
 <div id="garage" class="overlay garage" hidden>
   <div class="panel">
-    <p class="eyebrow">Atelier du pénitencier</p>
+    <ol class="steps" aria-label="Étapes"><li data-s="mode"><b>1</b>Mode</li><li data-s="map"><b>2</b>Carte</li><li data-s="garage"><b>3</b>Garage</li></ol>
     <h2>GARAGE</h2>
     <div class="gsec"><span class="lbl">VÉHICULE</span><div class="seg" id="gCar" role="group" aria-label="Véhicule"></div><p class="note" id="gCarDesc"></p><dl class="gstats" id="gCarStats"></dl></div>
     <div class="gsec"><span class="lbl">ARME PRINCIPALE · CLIC GAUCHE</span><div class="seg" id="gGun" role="group" aria-label="Arme principale"></div><p class="note" id="gGunDesc"></p><dl class="gstats" id="gGunStats"></dl></div>
@@ -521,15 +526,27 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
     <div class="gsec"><span class="lbl">OBJET · TOUCHE E</span><div class="seg" id="gItem" role="group" aria-label="Objet"></div><p class="note" id="gItemDesc"></p></div>
     <p class="note gload" id="gLoad"></p>
     <div class="gsec"><span class="lbl">PEINTURE</span><div class="swatches" id="gColor" role="group" aria-label="Couleur"></div></div>
-    <div class="row"><button type="button" class="btn" id="garageDone">Terminé</button></div>
+    <div class="gnav">
+      <div class="row">
+        <button type="button" class="btn" id="gGo">Prêt</button>
+        <button type="button" class="btn ghost" id="gBack">Retour : carte</button>
+        <button type="button" class="btn ghost" id="gForce" hidden>Forcer le départ</button>
+      </div>
+      <p class="note" id="gWait"></p>
+    </div>
   </div>
+  <aside class="gside lanOnly" aria-label="Pilotes">
+    <p class="cdBig" id="gCd" hidden></p>
+    <span class="lbl">PILOTES · CHOIX EN DIRECT</span>
+    <ul class="pcards" id="gPlayers"></ul>
+  </aside>
 </div>
 
 <div id="netErr" class="overlay" hidden>
   <div class="panel">
     <p class="eyebrow">Réseau</p>
-    <h2 class="bad">CONNEXION PERDUE</h2>
-    <p class="lede">Le serveur ne répond plus. Vérifie que la fenêtre du serveur est toujours ouverte sur le PC hôte et que tu es sur le même réseau.</p>
+    <h2 class="bad" id="netTitle">CONNEXION PERDUE</h2>
+    <p class="lede" id="netText">Le serveur ne répond plus. Vérifie que la fenêtre du serveur est toujours ouverte sur le PC hôte et que tu es sur le même réseau.</p>
     <div class="row"><button type="button" class="btn" id="reloadBtn">Se reconnecter</button></div>
   </div>
 </div>
@@ -560,7 +577,9 @@ function mulberry(seed) {
 const C = {
   LAPS: 3, N: 1200, HALF_W: 11, CAR_R: 1.5, BASE_MAX: 36, KMH: 4.2,
   TURRET_ARC: 75 * PI / 180, PITCH_MIN: -10 * PI / 180, PITCH_MAX: 10 * PI / 180, GUN_Y: 2.04, ARM_DELAY: 5, RESPAWN_DELAY: 2.5, MAX_CARS: 6, FINISH_GRACE: 45,
-  ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_ARM: 0,
+  ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_PTS: 100, ARENA_ARM: 0,
+  // arena points: the fatal blow takes the kill; anyone else who did real damage in the 10 s before gets an assist
+  PTS_KILL: 10, PTS_ASSIST: 5, PTS_DMG: 50, PTS_SUI: 10, ASSIST_MIN: 20, ASSIST_T: 10,
   OVERHEAT: 1.5, ROCKETS_START: 4, ROCKETS_MAX: 8, ROCKETS_PAD: 3,
   BALL_TIME: 180, BALL_R: 2,
   CRASH_K: 0.0625, CRASH_MAX: 40   // crash damage per unit of impact energy, and its cap per car per crash
@@ -672,7 +691,7 @@ const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
 const PAD_ORDER = [['rocket', 'item', 'repair'], ['item', 'repair', 'rocket'], ['repair', 'rocket', 'item']];
 const REAR_KEYS = ['oil', 'mines', 'smoke', 'flash'], REAR_N = { oil: 2, mines: 3, smoke: 1, flash: 2 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3, flash: 4 };
 // snapshot layout of one car
-const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28, sui: 29, stun: 30, burn: 31, blind: 32, teth: 33, beam: 34 };
+const F = { x: 0, z: 1, h: 2, vF: 3, vL: 4, tur: 5, armor: 6, flags: 7, steer: 8, nitro: 9, rockets: 10, rear: 11, rearN: 12, heat: 13, overheat: 14, progress: 15, finishTime: 16, kills: 17, deaths: 18, respawnT: 19, smokeT: 20, invuln: 21, tp: 22, oil: 23, oilSpin: 24, y: 25, vy: 26, shield: 27, shieldT: 28, sui: 29, stun: 30, burn: 31, blind: 32, teth: 33, beam: 34, assists: 35, dmgOut: 36 };
 const FL = { alive: 1, finished: 2, turbo: 4, drifting: 8, oil: 16, air: 32 };
 
 TRACKS.ardoise.ctrl = CTRL;
@@ -1366,7 +1385,7 @@ function createRace(T, opts) {
       Object.assign(c, {
         idx: 0, prevIdx: 0, x: sp[0], z: sp[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
         progress: 0, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
-        fireCd: 0, rocketCd: 0, kills: 0, sui: 0, lastHitBy: null, turretYaw: h, aimYaw: h, turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
+        fireCd: 0, rocketCd: 0, kills: 0, sui: 0, assists: 0, dmgOut: 0, hurt: {}, lastHitBy: null, turretYaw: h, aimYaw: h, turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
         smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
       });
       c.ai.wx = 0; c.ai.wz = 0; c.ai.wt = 0;
@@ -1378,7 +1397,7 @@ function createRace(T, opts) {
       idx: i, prevIdx: i, x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i),
       vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: T.H ? T.H[i] : 0, vy: 0, air: false, gLast: undefined, shield: 0, shieldT: 0, finished: false, finishTime: 0,
       progress: i - N, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
-      fireCd: 0, rocketCd: 0, kills: 0, sui: 0, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
+      fireCd: 0, rocketCd: 0, kills: 0, sui: 0, assists: 0, dmgOut: 0, hurt: {}, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
       smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
     });
     c.ai.lane = lane; c.ai.laneTarget = lane; c.ai.laneT = rnd(1, 3);
@@ -1553,26 +1572,40 @@ function createRace(T, opts) {
     if (BALL) return;
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
+    const had = Math.max(0, c.armor) + (c.shield || 0);
     if (c.shield > 0) { const a = Math.min(c.shield, amt); c.shield -= a; amt -= a; }
     c.armor -= amt;
-    if (src && src !== c) { c.lastHitBy = src; c.lastHitT = R.time; }
+    if (src && src !== c) {
+      c.lastHitBy = src; c.lastHitT = R.time;
+      // damage credit: what actually came off the shield and armour, not the overkill
+      const d = Math.max(0, Math.min(had, had - Math.max(0, c.armor) - (c.shield || 0)));
+      src.dmgOut += d;
+      const h = c.hurt[src.id];
+      c.hurt[src.id] = { d: (h && R.time - h.t < C.ASSIST_T ? h.d : 0) + d, t: R.time };
+    }
     if (c.human || (src && src.human)) ev({ e: 'hit', v: c.id, s: src && src !== c ? src.id : -1, a: r2(amt) });
     if (c.armor <= 0) kill(c, src);
   }
   // Who gets the point: whoever dealt the fatal blow. A death from a wall, a crash, a vent or a
   // barrel nobody shot goes to the last opponent who hit you in the previous 6 s (you were pushed
-  // into it). Your own rocket or mine, or a death nobody caused: suicide, one point off the score.
+  // into it). Your own rocket or mine, or a death nobody caused: suicide, points off the score.
+  // Everyone else who did at least ASSIST_MIN damage to the victim in the last ASSIST_T s gets an assist.
   const CREDIT_T = 6;
   function kill(c, src) {
     c.armor = 0; c.alive = false; c.wreckT = C.RESPAWN_DELAY; c.turboOn = false; c.respawnT = C.RESPAWN_DELAY; c.deaths++;
     c.vx += rnd(-4, 4); c.vz += rnd(-4, 4);
     const k = src && src !== c ? src : src !== c && c.lastHitBy && c.lastHitBy !== c && R.time - (c.lastHitT || 0) < CREDIT_T ? c.lastHitBy : null;
     if (k) k.kills++; else c.sui = (c.sui || 0) + 1;
-    c.lastHitBy = null;
+    const as = [];
+    for (const id in c.hurt) {
+      const h = c.hurt[id], a = R.cars[+id];
+      if (a && a !== k && a !== c && R.time - h.t < C.ASSIST_T && h.d >= C.ASSIST_MIN) { a.assists++; as.push(a.id); }
+    }
+    c.hurt = {}; c.lastHitBy = null;
     ev({ e: 'boom', x: r2(c.x), y: r2(c.y || 0), z: r2(c.z), b: 1.25 });
-    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0 });
+    ev({ e: 'kill', v: c.id, k: k ? k.id : -1, own: src === c ? 1 : 0, as });
   }
-  const score = c => c.kills - (c.sui || 0);
+  const score = c => arenaScore(c.kills, c.assists, c.dmgOut, c.sui || 0);
   function respawn(c) {
     if (ARENA_MODE) {
       // reappear at the spawn point farthest from any living opponent
@@ -2350,7 +2383,7 @@ function createRace(T, opts) {
         else if (left <= 0 && !R.ot) { R.ot = true; ev({ e: 'ot' }); }
       } else {
         const top = R.cars.reduce((m, c) => Math.max(m, score(c)), -1e9);
-        if (left <= 0 || top >= C.ARENA_KILLS) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
+        if (left <= 0 || top >= C.ARENA_PTS) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
       }
     }
     // laps & finish
@@ -2386,7 +2419,7 @@ function createRace(T, opts) {
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),
         r2(c.steerSm), r2(c.nitro), c.rockets, c.rear ? REAR_CODE[c.rear] : 0, c.rearN, r2(c.heat), r2(c.overheat), Math.round(c.progress),
-        r2(c.finishTime), c.kills, c.deaths, r2(c.respawnT), r2(c.smokeT), r2(c.invuln), r3(c.turretPitch), r2(Math.max(0, c.oil)), r2(c.oilSpin), r2(c.y || 0), r2(c.vy || 0), Math.ceil(c.shield || 0), r2(Math.max(0, c.shieldT || 0)), c.sui || 0, r2(Math.max(0, c.stunT)), r2(Math.max(0, c.burnT)), r2(Math.max(0, c.blindT)), c.teth ? c.teth.b.id + 1 : 0, r2(c.beamL)
+        r2(c.finishTime), c.kills, c.deaths, r2(c.respawnT), r2(c.smokeT), r2(c.invuln), r3(c.turretPitch), r2(Math.max(0, c.oil)), r2(c.oilSpin), r2(c.y || 0), r2(c.vy || 0), Math.ceil(c.shield || 0), r2(Math.max(0, c.shieldT || 0)), c.sui || 0, r2(Math.max(0, c.stunT)), r2(Math.max(0, c.burnT)), r2(Math.max(0, c.blindT)), c.teth ? c.teth.b.id + 1 : 0, r2(c.beamL), c.assists, Math.floor(c.dmgOut)
       ]),
       r: R.rockets.map(r => [r.id, r2(r.x), r2(r.z), r3(r.h), r2(r.y), r.mini ? 1 : 0, r.target ? r.target.id : -1, r.owner.id]),
       q: R.proj.map(q => [q.id, PROJ_CODE[q.type], r2(q.x), r2(q.y), r2(q.z), q.deployed || q.on || q.ground ? 1 : 0, q.owner.id]),
@@ -2402,17 +2435,18 @@ function createRace(T, opts) {
   }
   function info() { return R.cars.map(c => ({ id: c.id, name: c.name, color: c.color, human: c.human, pid: c.pid, loadout: c.loadout, maxArmor: c.maxArmor, team: c.team })); }
   function results() {
-    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, sui: c.sui || 0, score: score(c), team: c.team }));
+    return ranking().map((c, i) => ({ id: c.id, name: c.name, color: c.color, loadout: c.loadout, human: c.human, pid: c.pid, rank: i + 1, finished: c.finished, time: r2(c.finishTime), kills: c.kills, deaths: c.deaths, sui: c.sui || 0, assists: c.assists, dmg: Math.round(c.dmgOut), score: score(c), team: c.team }));
   }
   function releaseHuman(pid) { for (const c of R.cars) if (c.pid === pid) { c.human = false; c.speedMul = D.speed; } }
 
   return { step, snapshot, info, results, ranking, releaseHuman, cars: R.cars, mode: R.mode, get score() { return R.score.slice(); }, get over() { return R.over; }, get phase() { return R.phase; }, get raceTime() { return R.raceTime; } };
 }
 
+function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST + Math.floor(dmg / C.PTS_DMG) - sui * C.PTS_SUI; }
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { arenaScore, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
 </script>
 <script>
@@ -4034,7 +4068,7 @@ function clearWorld() {
 }
 
 /* ================= Network ================= */
-let ws = null, myId = null, myName = '', hostId = null, mode = 'join', spectator = false, lastLobby = null;
+let kicked = false, ws = null, myId = null, myName = '', hostId = null, mode = 'join', spectator = false, lastLobby = null;
 let cars = [], myCar = null, curSnap = null;
 // Remote cars are drawn ~50 ms in the past from a buffer of server snapshots (smooth even on Wi-Fi);
 // your own car is predicted locally with the same physics as the server, then corrected.
@@ -4049,7 +4083,7 @@ function connect() {
   try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
   catch (e) { $('joinNote').textContent = 'Impossible de joindre le serveur.'; return; }
   ws.onopen = () => { $('joinNote').textContent = 'Connecté au serveur. Choisis ton nom et rejoins le salon.'; $('joinBtn').disabled = false; };
-  ws.onclose = () => { if (mode !== 'join' || myId !== null) showOnly('netErr'); else $('joinNote').textContent = 'Le serveur ne répond pas. Vérifie l’adresse et que la fenêtre du serveur est ouverte.'; ws = null; };
+  ws.onclose = () => { if (kicked) return; if (mode !== 'join' || myId !== null) showOnly('netErr'); else $('joinNote').textContent = 'Le serveur ne répond pas. Vérifie l’adresse et que la fenêtre du serveur est ouverte.'; ws = null; };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } onMsg(m); };
 }
 function wsSend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
@@ -4062,7 +4096,13 @@ function onMsg(m) {
   else if (m.t === 'paused') setServerPaused(m.on);
   else if (m.t === 'deadline') feed('Fin de course dans ' + m.s + ' s', 'bad');
   else if (m.t === 'pong') { perf.ping = performance.now() - m.c; perf.sv = { tps: m.tps, busy: m.busy, q: m.q, iq: m.iq, qt: m.qt, st: m.st, dr: m.dr }; }
-  else if (m.t === 'notice') { $('slotsNote').textContent = m.txt; }
+  else if (m.t === 'notice') { $('slotsNote').textContent = m.txt; $('gWait').textContent = m.txt; }
+  else if (m.t === 'kicked') {
+    kicked = true; endRaceView(); if (garageOpen) closeGarage();
+    $('netTitle').textContent = 'EXCLU DU SALON';
+    $('netText').textContent = 'L’hôte t’a exclu de la partie. Tu pourras revenir dans ' + Math.ceil((m.s || 120) / 60) + ' minute' + ((m.s || 120) > 60 ? 's' : '') + '.';
+    $('reloadBtn').textContent = 'Réessayer'; showOnly('netErr');
+  }
 }
 function showOnly(id) {
   for (const o of ['join', 'lobby', 'results', 'netErr', 'pause', 'garage']) $(o).hidden = o !== id;
@@ -4071,7 +4111,7 @@ function showOnly(id) {
 /* ---------- loadout & garage ---------- */
 let loadout = (() => { try { return S.cleanLoadout(JSON.parse(store.get('ironcircuit.loadout') || '{}')); } catch (e) { return S.cleanLoadout({}); } })();
 const LO_ROCKET_HUD = { std: 'ROQUETTES', homing: 'GUIDÉES', salvo: 'SALVES', sticky: 'COLLANTES', harpoon: 'HARPONS', emp: 'EMP', wave: 'ONDES', vortex: 'TROUS NOIRS' };
-let garageOpen = false, garageBack = 'join', previewCar = null;
+let garageOpen = false, previewCar = null;
 const SHOW = new THREE.Vector3(0, 0, -320);
 function saveLoadout() { store.set('ironcircuit.loadout', JSON.stringify(loadout)); if (!SOLO && myId !== null) wsSend({ t: 'loadout', l: loadout }); }
 function loadoutLine(l) { return S.CARS[l.car].name + ' · ' + S.GUNS[l.gun].name + ' · ' + S.ROCKETS[l.rocket].name + ' · ' + (S.ITEMS[l.item] || S.ITEMS.mines).name; }
@@ -4156,30 +4196,40 @@ function buildPreview() {
   previewCar = buildCar({ color: loadout.color, car: loadout.car, gun: loadout.gun, rocket: loadout.rocket });
   previewCar.g.position.copy(SHOW); previewCar.g.rotation.y = rot;
 }
-function openGarage() {
-  garageBack = mode === 'lobby' ? 'lobby' : 'join';
-  garageOpen = true; renderGarage(); showOnly('garage');
-}
+function openGarage() { garageOpen = true; renderGarage(); showOnly('garage'); }
 function closeGarage() {
   garageOpen = false; camera.clearViewOffset();
   if (previewCar) { scene.remove(previewCar.g); previewCar = null; }
-  if (mode === 'join' || mode === 'lobby') showOnly(garageBack);
+  for (const e of lineup.values()) scene.remove(e.c.g);
+  lineup.clear();
 }
-$('garageBtnSolo').addEventListener('click', openGarage);
-$('garageBtnLobby').addEventListener('click', openGarage);
-$('garageDone').addEventListener('click', closeGarage);
 
-/* ---------- lobby ---------- */
-const segBtns = document.querySelectorAll('#lobbySeg button');
+/* ---------- lobby: three steps (mode, map, garage), the same screens in solo and on the LAN ---------- */
+// The host (or the solo player) moves between steps; in the garage everyone picks a car and presses
+// Ready, and the race starts 3 s after the last driver is ready. After a race the results stay on screen
+// with "next race" (= ready again with the same car) and "garage".
+const STEPS = ['mode', 'map', 'garage'];
+let cdEnd = null, cdShown = '', afterRace = false;
+const lineup = new Map();   // other drivers' cars parked behind yours in the garage
+const act = (t, o) => { if (SOLO) soloAct(t, o || {}); else wsSend(Object.assign({ t }, o)); };
+const racerIds = m => new Set(m.players.filter(p => !p.spec).slice(0, C.MAX_CARS).map(p => p.id));
+const meIn = m => m && m.players.find(p => p.id === myId);
+const toggleReady = () => { const me = meIn(lastLobby); wsSend({ t: 'ready', on: !(me && me.ready) }); };
 $('specInput').addEventListener('change', e => wsSend({ t: 'spec', on: e.target.checked }));
-document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => wsSend({ t: 'mode', m: b.dataset.m })));
-document.querySelectorAll('#decideSeg button').forEach(b => b.addEventListener('click', () => wsSend({ t: 'decide', d: b.dataset.d })));
-document.querySelectorAll('#timeSeg button').forEach(b => b.addEventListener('click', () => wsSend({ t: 'time', s: +b.dataset.t })));
-document.querySelectorAll('#aiSeg button').forEach(b => b.addEventListener('click', () => wsSend({ t: 'ai', on: b.dataset.a === 'fill' })));
-segBtns.forEach(b => b.addEventListener('click', () => wsSend({ t: 'diff', d: b.dataset.d })));
-$('startBtn').addEventListener('click', () => { sfx.init(); wsSend({ t: 'start' }); });
-$('backBtn').addEventListener('click', () => { if (SOLO) soloStart(); else wsSend({ t: 'lobby' }); });
-$('menuBtn').addEventListener('click', () => { setMap('race'); mode = 'join'; showOnly('join'); renderBest(); });
+document.querySelectorAll('#modeSeg button').forEach(b => b.addEventListener('click', () => act('mode', { m: b.dataset.m })));
+document.querySelectorAll('#decideSeg button').forEach(b => b.addEventListener('click', () => act('decide', { d: b.dataset.d })));
+document.querySelectorAll('#timeSeg button').forEach(b => b.addEventListener('click', () => act('time', { s: +b.dataset.t })));
+document.querySelectorAll('#aiSeg button').forEach(b => b.addEventListener('click', () => act('ai', { on: b.dataset.a === 'fill' })));
+document.querySelectorAll('#lobbySeg button').forEach(b => b.addEventListener('click', () => act('diff', { d: b.dataset.d })));
+$('nextBtn').addEventListener('click', () => { sfx.init(); act('step', { s: lastLobby.step === 'mode' ? 'map' : 'garage' }); });
+$('prevBtn').addEventListener('click', () => { if (lastLobby.step === 'map') act('step', { s: 'mode' }); else if (SOLO) goHome(); });
+$('gBack').addEventListener('click', () => act('step', { s: 'map' }));
+$('gGo').addEventListener('click', () => { sfx.init(); if (SOLO) soloStart(); else toggleReady(); });
+$('gForce').addEventListener('click', () => { sfx.init(); wsSend({ t: 'start' }); });
+$('nextRaceBtn').addEventListener('click', () => { sfx.init(); if (SOLO) soloStart(); else toggleReady(); });
+$('resGarageBtn').addEventListener('click', () => { afterRace = false; if (SOLO) act('step', { s: 'garage' }); else onLobby(lastLobby); });
+$('resSetupBtn').addEventListener('click', () => { afterRace = false; act('step', { s: 'mode' }); });
+$('menuBtn').addEventListener('click', goHome);
 $('reloadBtn').addEventListener('click', () => location.reload());
 $('nameInput').value = store.get('ironcircuit.name') || '';
 $('joinBtn').disabled = true;
@@ -4191,58 +4241,155 @@ $('joinForm').addEventListener('submit', e => {
   sfx.init();
   wsSend({ t: 'hello', name, loadout });
 });
+function goHome() {
+  if (garageOpen) closeGarage();
+  afterRace = false; endRaceView(); setMap('race'); mode = 'join'; showOnly('join');
+}
+// one card per player: colour, name, car and weapons, ready state, and for the host an "Exclure" button
+function playerCards(ul, m, isHost, showReady) {
+  ul.textContent = '';
+  const ids = racerIds(m);
+  for (const p of m.players) {
+    const racer = ids.has(p.id), li = document.createElement('li');
+    li.style.setProperty('--c', hex(p.color));
+    if (p.id === myId) li.classList.add('me');
+    if (showReady && racer && p.ready) li.classList.add('rdy');
+    const top = document.createElement('div'); top.className = 'pc-top';
+    const nm = document.createElement('b'); nm.textContent = p.name;
+    const tag = document.createElement('small'); tag.textContent = [p.id === m.host ? 'HÔTE' : '', p.id === myId ? 'TOI' : ''].filter(Boolean).join(' · ');
+    top.append(nm, tag);
+    const lo = document.createElement('span'); lo.className = 'pc-lo'; lo.textContent = p.loadout ? loadoutLine(p.loadout) : '';
+    const st = document.createElement('span'); st.className = 'pc-st';
+    st.textContent = !racer ? 'SPECTATEUR' : showReady ? (p.ready ? 'PRÊT ✓' : ul.id === 'resPlayers' ? 'PAS PRÊT' : 'CHOISIT…') : '';
+    if (isHost && p.id !== myId) {
+      const k = document.createElement('button'); k.type = 'button'; k.className = 'kick'; k.textContent = 'Exclure';
+      k.title = 'Exclure ' + p.name + ' du salon (il ne pourra pas revenir pendant 2 minutes)';
+      k.addEventListener('click', () => {
+        if (!k.classList.contains('arm')) { k.classList.add('arm'); k.textContent = 'Confirmer ?'; setTimeout(() => { k.classList.remove('arm'); k.textContent = 'Exclure'; }, 3000); return; }
+        wsSend({ t: 'kick', id: p.id });
+      });
+      st.appendChild(k);
+    }
+    li.append(top, st, lo); ul.appendChild(li);
+  }
+}
+function readyLine(m) {
+  const ids = racerIds(m), r = m.players.filter(p => ids.has(p.id)), n = r.filter(p => p.ready).length;
+  const waiting = r.filter(p => !p.ready).map(p => p.name);
+  return n + '/' + r.length + ' pilote' + (r.length > 1 ? 's' : '') + ' prêt' + (n > 1 ? 's' : '') + (waiting.length && waiting.length <= 3 ? ' · on attend ' + waiting.join(', ') : '') + '. La course part 3 s après que tout le monde est prêt.';
+}
 function onLobby(m) {
   lastLobby = m; hostId = m.host;
-  $('addr').textContent = m.addrs && m.addrs.length ? m.addrs.join('  ·  ') : location.origin;
-  const isHost = myId !== null && m.host === myId;
-  const ul = $('players'); ul.textContent = '';
-  let nRacers = 0;
-  m.players.forEach((p, i) => {
-    const racer = !p.spec && nRacers < C.MAX_CARS; if (racer) nRacers++;
-    const li = document.createElement('li');
-    const dot = document.createElement('i'); dot.style.background = hex(p.color);
-    const nm = document.createElement('span'); nm.textContent = p.name;
-    const tag = document.createElement('small');
-    tag.textContent = [p.id === m.host ? 'HÔTE' : '', p.id === myId ? 'TOI' : '', !racer ? 'SPECTATEUR' : ''].filter(Boolean).join(' · ');
-    if (p.loadout) { const lo = document.createElement('span'); lo.className = 'lo'; lo.textContent = loadoutLine(p.loadout); tag.appendChild(lo); }
-    li.append(dot, nm, tag); ul.appendChild(li);
-  });
-  const ai = m.ai === 'none' ? 0 : Math.max(0, C.MAX_CARS - nRacers);
-  const meP = m.players.find(p => p.id === myId); $('specInput').checked = !!(meP && meP.spec);
-  for (let i = 0; i < ai; i++) { const li = document.createElement('li'); li.className = 'ai'; const d = document.createElement('i'); d.style.background = '#3a3f48'; const s = document.createElement('span'); s.textContent = 'Place libre : pilote IA'; li.append(d, s, document.createElement('small')); ul.appendChild(li); }
-  const nSpec = m.players.length - nRacers;
-  $('slotsNote').textContent = nRacers + ' pilote' + (nRacers > 1 ? 's' : '') + ' · ' + ai + ' IA' + (nSpec ? ' · ' + nSpec + ' spectateur' + (nSpec > 1 ? 's' : '') : '');
-  segBtns.forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.diff)); b.disabled = !isHost; });
+  const isHost = SOLO || (myId !== null && m.host === myId), meP = meIn(m), ids = racerIds(m);
+  const meRacer = !!meP && ids.has(meP.id), meReady = !!(meP && meP.ready);
+  cdEnd = m.cd === null || m.cd === undefined ? null : performance.now() + m.cd;
+  const si = STEPS.indexOf(m.step);
+  document.querySelectorAll('.steps li').forEach(li => { const i = STEPS.indexOf(li.dataset.s); li.classList.toggle('on', i === si); li.classList.toggle('done', i < si); });
+  // step 1: mode
   const votes = { race: 0, arena: 0, ring: 0, ball: 0 }; m.players.forEach(p => votes[p.vote || 'race']++);
-  const myVote = meP ? meP.vote : null;
+  const myVote = meP ? meP.vote : null, vote = !SOLO && m.decide === 'vote';
   document.querySelectorAll('#modeSeg button').forEach(b => {
     b.setAttribute('aria-pressed', String(b.dataset.m === m.mode));
-    b.disabled = m.decide === 'host' && !isHost;
-    b.classList.toggle('myvote', m.decide === 'vote' && b.dataset.m === myVote);
-    b.querySelector('.vc').textContent = m.decide === 'vote' ? '(' + votes[b.dataset.m] + ')' : '';
+    b.disabled = !vote && !isHost;
+    b.classList.toggle('myvote', vote && b.dataset.m === myVote);
+    b.querySelector('.vc').textContent = vote ? votes[b.dataset.m] + ' vote' + (votes[b.dataset.m] > 1 ? 's' : '') : '';
   });
   document.querySelectorAll('#decideSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.decide)); b.disabled = !isHost; });
-  document.querySelectorAll('#aiSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.a === m.ai)); b.disabled = !isHost; });
-  $('modeNote').textContent = m.decide === 'vote'
+  $('modeNote').textContent = vote
     ? 'Clique sur un mode pour voter (ton vote est souligné). En cas d’égalité, le vote de l’hôte l’emporte.'
     : isHost ? 'Tu choisis le mode. Passe en « Vote » pour laisser tout le monde décider.' : 'L’hôte choisit le mode : ' + MODE_NAME[m.mode] + '.';
-  $('startBtn').textContent = m.mode !== 'race' ? 'Lancer le match' : 'Lancer la course';
+  // step 2: map and match settings
+  $('mapTitle').textContent = m.mode === 'race' ? 'CIRCUIT' : m.mode === 'ball' ? 'STADE' : 'ARÈNE';
+  fillMapSeg($('mapSeg'), m.mode, m.map, !isHost, id => act('map', { m: id }));
   $('timeBox').hidden = m.mode === 'race';
-  fillMapSeg($('mapSeg'), m.mode, m.map, !isHost, id => wsSend({ t: 'map', m: id }));
-  $('mapBox').hidden = S.MAP_LIST[m.mode].length < 2;
   document.querySelectorAll('#timeSeg button').forEach(b => { b.setAttribute('aria-pressed', String(+b.dataset.t === m.time)); b.disabled = !isHost; });
-  $('startBtn').hidden = !isHost; $('waitNote').hidden = isHost;
-  $('backBtn').hidden = !isHost; $('resWait').hidden = isHost;
+  document.querySelectorAll('#aiSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.a === m.ai)); b.disabled = !isHost; });
+  document.querySelectorAll('#lobbySeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.diff)); b.disabled = !isHost; });
+  const best = SOLO && m.mode === 'race' && m.ai === 'fill' ? parseFloat(store.get(bestKey())) || 0 : 0;
+  $('bestNote').textContent = best ? 'Ton record sur ce circuit (' + DIFF_NAME[m.diff].toLowerCase() + ') : ' + fmtTime(best) : '';
+  $('stMode').hidden = m.step !== 'mode'; $('stMap').hidden = m.step !== 'map';
+  $('nextBtn').hidden = !isHost; $('nextBtn').textContent = m.step === 'mode' ? 'Suivant : carte' : 'Suivant : garage';
+  $('prevBtn').hidden = !((isHost && m.step === 'map') || (SOLO && m.step === 'mode'));
+  $('prevBtn').textContent = m.step === 'map' ? 'Retour : mode' : 'Menu';
+  $('waitNote').textContent = isHost ? '' : m.step === 'mode' ? (vote ? 'Vote, puis l’hôte passe à la carte.' : 'L’hôte choisit le mode de jeu…') : 'L’hôte choisit la carte et les réglages…';
+  if (!SOLO) {
+    $('addr').textContent = m.addrs && m.addrs.length ? m.addrs.join('  ·  ') : location.origin;
+    playerCards($('players'), m, isHost, false);
+    $('specInput').checked = !!(meP && meP.spec);
+    const nR = ids.size, ai = m.ai === 'none' ? 0 : Math.max(0, C.MAX_CARS - nR), nSpec = m.players.length - nR;
+    $('slotsNote').textContent = nR + ' pilote' + (nR > 1 ? 's' : '') + ' · ' + ai + ' IA' + (nSpec ? ' · ' + nSpec + ' spectateur' + (nSpec > 1 ? 's' : '') : '');
+  }
+  // step 3: garage
+  $('gGo').textContent = SOLO ? (m.mode === 'race' ? 'Démarrer la course' : 'Démarrer le match') : meReady ? 'Prêt ✓ · annuler' : 'Prêt';
+  $('gGo').classList.toggle('isReady', meReady); $('gGo').hidden = !SOLO && !meRacer;
+  $('gBack').hidden = !isHost; $('gForce').hidden = SOLO || !isHost || m.step !== 'garage';
+  $('garage').classList.toggle('ready', meReady);
+  $('gWait').textContent = SOLO ? '' : !meRacer ? 'Tu regardes seulement : la course part quand les pilotes sont prêts.' : meReady ? 'Tu es prêt. Annule pour changer de voiture. ' + readyLine(m) : readyLine(m);
+  if (!SOLO) playerCards($('gPlayers'), m, isHost, true);
+  // results: next race, garage, change mode or map
+  $('nextRaceBtn').textContent = SOLO ? (m.mode === 'race' ? 'Course suivante' : 'Match suivant') : meReady ? 'Prêt ✓ · annuler' : 'Prêt pour la suivante';
+  $('nextRaceBtn').classList.toggle('isReady', meReady); $('nextRaceBtn').hidden = !SOLO && !meRacer;
+  $('resSetupBtn').hidden = !isHost; $('menuBtn').hidden = !SOLO;
+  $('resWait').textContent = SOLO ? '' : readyLine(m) + (isHost ? '' : ' L’hôte peut aussi changer de mode ou de carte.');
+  if (!SOLO) playerCards($('resPlayers'), m, isHost, true);
   if (myId === null) return;
-  if (m.phase === 'lobby') { setMap(m.mode, m.map); endRaceView(); mode = 'lobby'; if (!garageOpen) showOnly('lobby'); else garageBack = 'lobby'; }
-  else if (m.phase === 'race' && mode === 'join') { showOnly(null); }
-  else if (m.phase === 'results' && mode === 'join') { mode = 'lobby'; showOnly('lobby'); }
+  if (m.phase === 'race') { if (mode === 'join') showOnly(null); return; }
+  if (m.step === 'garage') {
+    if (afterRace) return;
+    if (!garageOpen) { setMap(m.mode, m.map); endRaceView(); mode = 'lobby'; openGarage(); }
+    syncLineup(m);
+  } else {
+    afterRace = false;
+    if (garageOpen) closeGarage();
+    setMap(m.mode, m.map); endRaceView(); mode = 'lobby'; showOnly('lobby');
+  }
+}
+// countdown text, refreshed every frame while one is running
+function lobbyTick() {
+  const t = cdEnd === null ? '' : Math.max(0, Math.ceil((cdEnd - performance.now()) / 1000));
+  const txt = t === '' ? '' : t > 0 ? 'Départ dans ' + t : 'Départ !';
+  if (txt === cdShown) return;
+  cdShown = txt;
+  for (const id of ['gCd', 'resCd']) { $(id).textContent = txt; $(id).hidden = !txt; }
+  if (t !== '' && t > 0) sfx.beep(false);
+}
+function lineupTag(c, ready) {
+  const g = c.label.cvs.getContext('2d');
+  g.clearRect(0, 0, 256, 64);
+  g.font = '700 26px "Saira Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center';
+  g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(c.name, 128, 26);
+  g.fillStyle = hex(c.color); g.fillText(c.name, 128, 26);
+  g.font = '700 20px "Saira Condensed", "Arial Narrow", sans-serif';
+  g.strokeText(ready ? 'PRÊT' : 'CHOISIT…', 128, 54); g.fillStyle = ready ? '#3fc28a' : '#9a978e'; g.fillText(ready ? 'PRÊT' : 'CHOISIT…', 128, 54);
+  c.label.tex.needsUpdate = true;
+}
+function syncLineup(m) {
+  if (SOLO || !garageOpen) return;
+  const ids = racerIds(m), others = m.players.filter(p => p.id !== myId && ids.has(p.id) && p.loadout), seen = new Set();
+  const a = 0.9, bx = -Math.sin(a), bz = -Math.cos(a), sx = Math.cos(a), sz = -Math.sin(a);
+  others.forEach((p, k) => {
+    const key = JSON.stringify(p.loadout) + '|' + p.name + '|' + p.color;
+    let e = lineup.get(p.id);
+    if (!e || e.key !== key) {
+      if (e) scene.remove(e.c.g);
+      const c = buildCar({ color: p.color, car: p.loadout.car, gun: p.loadout.gun, rocket: p.loadout.rocket });
+      c.name = p.name; c.color = p.color; makeLabel(c); c.label.sp.position.y = 3.3;
+      e = { key, c, ready: null }; lineup.set(p.id, e);
+    }
+    if (e.ready !== !!p.ready) { e.ready = !!p.ready; lineupTag(e.c, e.ready); }
+    const off = (k - (others.length - 1) / 2) * 6.2, back = 10 + Math.abs(off) * 0.25;
+    e.c.g.position.set(SHOW.x + bx * back + sx * off, 0, SHOW.z + bz * back + sz * off);
+    e.c.g.rotation.y = a + 0.45 - off * 0.04;
+    seen.add(p.id);
+  });
+  for (const [id, e] of lineup) if (!seen.has(id)) { scene.remove(e.c.g); lineup.delete(id); }
 }
 
 /* ---------- race ---------- */
 const standRows = [];
 function onStart(m) {
   if (garageOpen) closeGarage();
+  afterRace = false; cdEnd = null;
   setServerPaused(false);
   setMap(m.mode, m.map);
   clearWorld();
@@ -4411,9 +4558,10 @@ function handleEvent(e) {
       for (const o of v.mats) { o.m.color.setHex(0x141313); o.m.emissive.setHex(0); }
       if (v.st) debris.burst(v.st.x, v.st.y || 0, v.st.z, 14, 1.3, [v.color || 0x888888, 0x1b1d21, 0x5f646b, v.color || 0x888888]);
       if (v.label) v.label.sp.visible = false;
-      const pen = isArena() && MODE !== 'ball' ? ' · −1 point' : '';
+      const pts = isArena() && MODE !== 'ball', pen = pts ? ' · −' + C.PTS_SUI + ' points' : '';
       if (mine(e.v)) feed(k ? k.name + ' t’a détruit' : (e.own ? 'Suicide : ta propre arme' : 'Suicide') + pen, 'bad');
-      else if (k && mine(e.k)) feed('Tu as détruit ' + v.name, 'good');
+      else if (k && mine(e.k)) feed('Tu as détruit ' + v.name + (pts ? ' · +' + C.PTS_KILL : ''), 'good');
+      else if (myCar && e.as && e.as.includes(myCar.id)) feed('Assistance sur ' + v.name + (pts ? ' · +' + C.PTS_ASSIST : ''), 'good');
       else feed(k ? k.name + ' a détruit ' + v.name : v.name + ' s’est suicidé' + pen, '');
       break;
     }
@@ -4446,12 +4594,14 @@ function handleEvent(e) {
 }
 function showCountdown(txt) { const cd = $('countdown'); cd.hidden = false; cd.textContent = ''; const s = document.createElement('span'); s.textContent = txt; cd.appendChild(s); }
 function onResults(m) {
-  mode = 'results';
+  mode = 'results'; afterRace = true;
+  if (garageOpen) closeGarage();
   endRaceView();
   const md = m.mode || MODE, arena = md !== 'race', ball = md === 'ball';
   const fsc = m.score || (curSnap && curSnap.sc) || [0, 0], win = fsc[0] === fsc[1] ? -1 : fsc[0] > fsc[1] ? 0 : 1;
   $('resTable').classList.toggle('arena', arena); $('resTable').classList.toggle('ball', ball);
-  $('resColHead').textContent = ball ? 'BUTS' : arena ? 'SCORE' : 'TEMPS';
+  $('resColHead').textContent = ball ? 'BUTS' : arena ? 'POINTS' : 'TEMPS';
+  $('resPts').hidden = !arena || ball;
   const body = $('resBody'); body.textContent = '';
   let me = null;
   for (const r of m.rows) {
@@ -4464,9 +4614,11 @@ function onResults(m) {
     if (!r.human && r.pid === null) { const em = document.createElement('em'); em.textContent = 'IA'; nameTd.appendChild(em); }
     const tTd = td(arena ? (r.score ?? r.kills) : r.finished ? fmtTime(r.time) : 'Non arrivé'); tTd.className = 'num';
     const kTd = td(r.kills); kTd.className = 'num c-destr';
+    const aTd = td(r.assists || 0); aTd.className = 'num c-ar';
     const dTd = td(r.deaths); dTd.className = 'num';
+    const gTd = td(r.dmg || 0); gTd.className = 'num c-ar';
     const sTd = td(r.sui || 0); sTd.className = 'num c-sui';
-    tr.append(td(r.rank), nameTd, tTd, kTd, dTd, sTd);
+    tr.append(td(r.rank), nameTd, tTd, kTd, aTd, dTd, gTd, sTd);
     body.appendChild(tr);
   }
   const title = $('resTitle'); title.className = '';
@@ -4478,7 +4630,7 @@ function onResults(m) {
   }
   else if (arena) {
     if (!me) { title.textContent = 'MATCH TERMINÉ'; $('resEyebrow').textContent = 'Vainqueur : ' + m.rows[0].name; }
-    else { title.textContent = me.rank === 1 ? 'VICTOIRE' : ordinal(me.rank).toUpperCase() + ' PLACE'; $('resEyebrow').textContent = me.rank === 1 ? 'Champion de l’arène' : 'Match terminé · ' + me.kills + ' destruction' + (me.kills > 1 ? 's' : ''); }
+    else { title.textContent = me.rank === 1 ? 'VICTOIRE' : ordinal(me.rank).toUpperCase() + ' PLACE'; $('resEyebrow').textContent = (me.rank === 1 ? 'Champion de l’arène' : 'Match terminé') + ' · ' + me.score + ' points · ' + me.kills + ' destruction' + (me.kills > 1 ? 's' : '') + ', ' + (me.assists || 0) + ' assistance' + ((me.assists || 0) > 1 ? 's' : ''); }
   }
   else if (!me) { title.textContent = 'COURSE TERMINÉE'; $('resEyebrow').textContent = 'Vainqueur : ' + m.rows[0].name; }
   else if (!me.finished) { title.textContent = 'NON CLASSÉ'; title.className = 'bad'; $('resEyebrow').textContent = 'Le temps imparti est écoulé'; }
@@ -4488,6 +4640,7 @@ function onResults(m) {
     if (!best || me.time < best) { store.set(key, String(me.time)); $('resEyebrow').textContent = 'Nouveau record : ' + fmtTime(me.time); }
   }
   if (m.stopped) $('resEyebrow').textContent = 'Partie arrêtée par l’hôte · ' + $('resEyebrow').textContent;
+  if (lastLobby) onLobby(lastLobby);
   showOnly('results');
 }
 function endRaceView() {
@@ -4746,7 +4899,7 @@ $('resumeBtn').addEventListener('click', closePause);
 $('quitBtn').addEventListener('click', () => {
   if (!SOLO) { location.reload(); return; }
   local.race = null; $('pause').hidden = true; local.paused = false;
-  endRaceView(); setMap('race'); mode = 'join'; showOnly('join'); renderBest();
+  goHome();
 });
 $('pauseTitle').textContent = SOLO ? 'PAUSE' : 'MENU';
 $('pauseEyebrow').textContent = SOLO ? 'Course suspendue' : 'La course continue pendant que ce menu est ouvert';
@@ -5396,7 +5549,7 @@ function interp(now) {
     s.x = L(F.x); s.z = L(F.z); s.y = L(F.y) || 0; s.vy = L(F.vy) || 0; s.h = LA(F.h); s.tur = LA(F.tur); s.tp = L(F.tp) || 0; s.vF = L(F.vF); s.vL = L(F.vL); s.steer = L(F.steer);
     s.armor = row[F.armor]; s.nitro = row[F.nitro]; s.rockets = row[F.rockets]; s.rear = REAR_BY_CODE[row[F.rear]]; s.rearN = row[F.rearN];
     s.heat = row[F.heat]; s.overheat = row[F.overheat]; s.progress = row[F.progress]; s.finishTime = row[F.finishTime];
-    s.shield = row[F.shield] || 0; s.shieldT = row[F.shieldT] || 0; s.kills = row[F.kills]; s.sui = row[F.sui] || 0; s.score = s.kills - s.sui; s.deaths = row[F.deaths]; s.respawnT = row[F.respawnT]; s.smokeT = row[F.smokeT]; s.invuln = row[F.invuln];
+    s.shield = row[F.shield] || 0; s.shieldT = row[F.shieldT] || 0; s.kills = row[F.kills]; s.sui = row[F.sui] || 0; s.assists = row[F.assists] || 0; s.dmgOut = row[F.dmgOut] || 0; s.score = S.arenaScore(s.kills, s.assists, s.dmgOut, s.sui); s.deaths = row[F.deaths]; s.respawnT = row[F.respawnT]; s.smokeT = row[F.smokeT]; s.invuln = row[F.invuln];
     s.stun = row[F.stun] || 0; s.burn = row[F.burn] || 0; s.blind = row[F.blind] || 0; s.teth = row[F.teth] || 0; s.beam = row[F.beam] || 0;
     const fl = row[F.flags];
     s.alive = !!(fl & FL.alive); s.finished = !!(fl & FL.finished); s.turbo = !!(fl & FL.turbo); s.drifting = !!(fl & FL.drifting);
@@ -5719,7 +5872,7 @@ function updateHUD(dt) {
   hudT = 0.05;
   H.pos.textContent = rank.indexOf(myCar) + 1;
   $('hLapLbl').textContent = ball ? 'BUTS' : arena ? 'SCORE' : 'TOUR';
-  H.lap.textContent = ball ? String(p.kills) : arena ? p.score + '/' + C.ARENA_KILLS : Math.min(LAPS, Math.max(1, Math.floor(p.progress / N) + 1)) + '/' + LAPS;
+  H.lap.textContent = ball ? String(p.kills) : arena ? p.score + '/' + C.ARENA_PTS : Math.min(LAPS, Math.max(1, Math.floor(p.progress / N) + 1)) + '/' + LAPS;
   H.time.textContent = fmtTime(arena ? (ball && curSnap.ot ? rt - (curSnap.tl || 0) : left) : p.finished ? p.finishTime : rt);
   const a = Math.max(0, Math.ceil(p.armor)), mx = myCar.maxArmor || 100, pct = a / mx * 100;
   H.armor.style.width = pct + '%'; H.armor.classList.toggle('low', pct <= 30); H.armorN.textContent = a + (p.shield > 0 ? ' +' + p.shield + ' · ' + Math.ceil(p.shieldT) + ' s' : '');
@@ -5796,7 +5949,7 @@ function ceilingAt(x, z, y) {
 }
 // (test hook: screenshots can place the camera)
 let camOverride = null;
-window.ironDebug = { map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; } };
+window.ironDebug = { map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local };
 function updateCamera(dt, time) {
   if (camOverride) { camOverride(camera); return; }
   let focus = null;
@@ -5944,25 +6097,26 @@ function fillMapSeg(seg, md, cur, locked, pick) {
 const local = SOLO ? { race: null, acc: 0, paused: false, ending: false, rk: 0, re: 0 } : null;
 let soloDiff = store.get('ironcircuit.diff') || 'detenu';
 if (!S.DIFFS[soloDiff]) soloDiff = 'detenu';
-const soloSeg = document.querySelectorAll('#soloSeg button');
 const DIFF_NAME = { recrue: 'Recrues', detenu: 'Détenus', legende: 'Légendes' };
 let soloMode = MAPS[store.get('ironcircuit.mode')] ? store.get('ironcircuit.mode') : 'race', soloAi = store.get('ironcircuit.ai') !== 'none';
 const soloMaps = {};
 for (const md of S.MODES) soloMaps[md] = S.cleanMap(md, store.get('ironcircuit.map.' + md));
 const bestKey = () => 'ironcircuit.best.' + soloDiff + (soloMaps.race === 'ardoise' ? '' : '.' + soloMaps.race);
 let soloTime = S.TIMES.includes(+store.get('ironcircuit.time')) ? +store.get('ironcircuit.time') : 180;
-function renderBest() {
-  soloSeg.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.d === soloDiff)));
-  document.querySelectorAll('#soloModeSeg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.m === soloMode)));
-  document.querySelectorAll('#soloAiSeg button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.a === 'fill') === soloAi)));
-  if ($('soloStart')) $('soloStart').textContent = soloMode !== 'race' ? 'Démarrer le match' : 'Démarrer la course';
-  $('soloTimeBox').hidden = soloMode === 'race';
-  document.querySelectorAll('#soloTimeSeg button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.t === soloTime)));
-  fillMapSeg($('soloMapSeg'), soloMode, soloMaps[soloMode], false, id => { soloMaps[soloMode] = id; store.set('ironcircuit.map.' + soloMode, id); renderBest(); });
-  $('soloMapBox').hidden = S.MAP_LIST[soloMode].length < 2;
-  if (mode === 'join') setMap(soloMode, soloMaps[soloMode]);
-  const b = parseFloat(store.get(bestKey())) || 0;
-  $('bestNote').textContent = b && soloMode === 'race' && soloAi ? 'Record (' + DIFF_NAME[soloDiff].toLowerCase() + ') : ' + fmtTime(b) : '';
+// solo: the same three screens as on the LAN, driven by local state instead of the server
+const soloLobby = { step: 'mode' };
+function soloState() {
+  return { t: 'lobby', phase: 'lobby', step: soloLobby.step, cd: null, diff: soloDiff, host: 1, addrs: [], decide: 'host', mode: soloMode, map: soloMaps[soloMode],
+    ai: soloAi ? 'fill' : 'none', time: soloTime, players: [{ id: 1, name: 'TOI', color: loadout.color, loadout, spec: false, vote: soloMode, ready: false }] };
+}
+function soloAct(t, o) {
+  if (t === 'mode' && S.MODES.includes(o.m)) { soloMode = o.m; store.set('ironcircuit.mode', soloMode); }
+  else if (t === 'map') { soloMaps[soloMode] = S.cleanMap(soloMode, o.m); store.set('ironcircuit.map.' + soloMode, soloMaps[soloMode]); }
+  else if (t === 'time' && S.TIMES.includes(o.s)) { soloTime = o.s; store.set('ironcircuit.time', String(soloTime)); }
+  else if (t === 'ai') { soloAi = !!o.on; store.set('ironcircuit.ai', soloAi ? 'fill' : 'none'); }
+  else if (t === 'diff' && S.DIFFS[o.d]) { soloDiff = o.d; store.set('ironcircuit.diff', soloDiff); }
+  else if (t === 'step' && STEPS.includes(o.s)) soloLobby.step = o.s;
+  onLobby(soloState());
 }
 function soloStart() {
   sfx.init();
@@ -5999,15 +6153,12 @@ function soloTick(dt) {
   }
 }
 function initSolo() {
-  $('joinForm').hidden = true; $('soloRow').hidden = false; $('soloStartRow').hidden = false;
-  $('joinNote').textContent = 'Clavier et souris nécessaires. La souris est capturée pendant la course : Échap ouvre le menu.';
-  $('backBtn').textContent = 'Rejouer'; $('backBtn').hidden = false; $('resWait').hidden = true; $('menuBtn').hidden = false;
-  soloSeg.forEach(b => b.addEventListener('click', () => { soloDiff = b.dataset.d; store.set('ironcircuit.diff', soloDiff); renderBest(); }));
-  document.querySelectorAll('#soloModeSeg button').forEach(b => b.addEventListener('click', () => { soloMode = b.dataset.m; store.set('ironcircuit.mode', soloMode); renderBest(); }));
-  document.querySelectorAll('#soloTimeSeg button').forEach(b => b.addEventListener('click', () => { soloTime = +b.dataset.t; store.set('ironcircuit.time', String(soloTime)); renderBest(); }));
-  document.querySelectorAll('#soloAiSeg button').forEach(b => b.addEventListener('click', () => { soloAi = b.dataset.a === 'fill'; store.set('ironcircuit.ai', soloAi ? 'fill' : 'none'); renderBest(); }));
-  $('soloStart').addEventListener('click', soloStart);
-  renderBest();
+  document.body.classList.add('solo');
+  $('joinForm').hidden = true; $('soloStartRow').hidden = false;
+  $('joinNote').textContent = 'Clavier et souris, manette ou écran tactile. La souris est capturée pendant la course : Échap ouvre le menu.';
+  myId = 1;
+  $('soloPlay').addEventListener('click', () => { sfx.init(); soloLobby.step = 'mode'; onLobby(soloState()); });
+  lastLobby = soloState();
 }
 
 /* ================= Real GPU time (when the browser exposes it) & Auto resolution ================= */
@@ -6160,7 +6311,7 @@ function padTargets() {
 function padMove(dx, dy) {
   const list = padTargets(); if (!list.length) return;
   const cur = document.activeElement && list.includes(document.activeElement) ? document.activeElement : null;
-  if (!cur) { (['resumeBtn', 'soloStart', 'joinBtn', 'startBtn', 'backBtn', 'garageDone'].map($).find(el => el && list.includes(el)) || list[0]).focus(); return; }
+  if (!cur) { (['resumeBtn', 'soloPlay', 'joinBtn', 'nextBtn', 'gGo', 'nextRaceBtn'].map($).find(el => el && list.includes(el)) || list[0]).focus(); return; }
   const a = cur.getBoundingClientRect(), ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bs = Infinity;
   for (const el of list) {
@@ -6232,7 +6383,8 @@ function pollPad(dt) {
       }
       if (hit(1) || hit(9)) {
         if (!$('pause').hidden) closePause();
-        else if (garageOpen) closeGarage();
+        else if (garageOpen) { if (!$('gBack').hidden) $('gBack').click(); }
+        else if (!$('lobby').hidden && !$('prevBtn').hidden) $('prevBtn').click();
       }
     }
   }
@@ -6246,6 +6398,7 @@ function frame(now) {
   const dt = Math.min(0.05, rawMs / 1000); last = now; time += dt; frameDt = dt;
   const tA = performance.now();
   sfx.frame();
+  lobbyTick();
   pollPad(dt);
   touchFrame(dt);
   if (local) soloTick(dt);
@@ -6260,7 +6413,7 @@ function frame(now) {
   if (mode === 'race') {
     updateAim(); updateGunMark(); updateHUD(dt); updateLock(dt);
     const p = myCar && myCar.st;
-    sfx.engine(p ? p.vF : 0, p && p.turbo, !!(p && p.alive && !p.finished), readInput().th, C.BASE_MAX * (myCar.loadout ? S.CARS[myCar.loadout.car].spd : 1));
+    sfx.engine(p ? p.vF : 0, p && p.turbo, !!(p && p.alive && !p.finished), readInput().th, C.BASE_MAX * (myCar && myCar.loadout ? S.CARS[myCar.loadout.car].spd : 1));
   }
   const tC = performance.now();
   gpuPoll();
