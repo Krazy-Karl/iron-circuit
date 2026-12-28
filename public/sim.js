@@ -58,7 +58,19 @@ const TRACKS = {
   carriere: { name: 'La Carrière', desc: 'On part d’un plateau, on plonge au fond de la carrière (bosse et tunnel dans la roche), puis on remonte par une longue côte.',
     ctrl: [[-80,0],[60,0],[160,-10],[240,-60],[265,-140],[230,-210],[150,-230],[90,-190],[40,-130],[-30,-120],[-90,-170],[-150,-230],[-230,-230],[-280,-170],[-270,-90],[-210,-30],[-150,0]],
     hills: [[0, 6], [200, 6], [330, 0], [500, 0], [508, 0.4], [520, 2.6, 'l'], [532, 0.4, 'l'], [540, 0], [705, 0], [800, 9], [960, 9], [1080, 6], [1200, 6]],
-    tunnel: [590, 690], drums: [[390, 5], [410, -5], [430, 5]], pads: [120, 300, 450, 760, 900, 1110] }
+    tunnel: [590, 690], drums: [[390, 5], [410, -5], [430, 5]], pads: [120, 300, 450, 760, 900, 1110] },
+  aerodrome: { name: 'L’Aérodrome', desc: 'Rapide et coulé, sur un ancien aérodrome : des enchaînements en montée, un long plateau et une descente. Deux itinéraires dans le dernier secteur : le S par l’est, ou la colline à l’ouest (plus court, avec un saut).',
+    ctrl: [[-150,-250],[0,-255],[110,-250],[200,-225],[245,-160],[235,-70],[265,0],[225,70],[255,135],[215,195],[130,240],[0,250],[-110,245],[-180,215],[-205,150],[-160,90],[-80,50],[-30,-20],[-80,-100],[-190,-120],[-255,-180],[-240,-240]],
+    hills: [[0,0],[300,0],[460,8],[700,8],[760,6.5],[860,0],[1200,0]] },
+  port: { name: 'Le Port', desc: 'Circuit urbain : une montée en virage vers la place haute, une descente en lacets, un long tunnel le long des quais et un raccourci par les escaliers de la vieille ville.',
+    ctrl: [[-230,0],[-60,0],[10,20],[50,80],[110,130],[190,135],[240,100],[250,40],[290,-10],[300,-70],[255,-100],[200,-75],[120,-80],[20,-90],[-60,-80],[-110,-110],[-160,-150],[-230,-140],[-290,-90],[-290,-30]],
+    hills: [[0,0],[110,0],[330,9],[430,9],[560,1],[600,0],[1200,0]], tunnel: [700,830] },
+  plateau: { name: 'Le Plateau', desc: 'Une très longue ligne droite, un grand virage en montée, puis deux itinéraires au dernier secteur : les chicanes, ou la crête par l’intérieur (plus courte, on y décolle).',
+    ctrl: [[-200,0],[150,0],[230,20],[250,80],[200,130],[150,170],[180,240],[150,300],[60,300],[0,250],[-40,190],[-110,200],[-170,260],[-250,250],[-280,180],[-250,120],[-290,60],[-270,10]],
+    hills: [[0,0],[290,0],[450,7],[560,7],[680,0],[1200,0]] },
+  karting: { name: 'Le Karting', desc: 'Un serpentin de virages en épingle qui grimpe étage par étage, puis une longue descente avec une bosse. Au premier virage, deux itinéraires : l’épingle serrée ou le grand tour par l’extérieur.',
+    ctrl: [[-150,0],[150,0],[185,12],[195,40],[180,62],[150,70],[-80,70],[-110,75],[-130,100],[-120,128],[-90,140],[120,140],[155,150],[170,175],[155,203],[120,210],[-170,210],[-215,195],[-240,150],[-240,90],[-235,40],[-215,10],[-180,0]],
+    hills: [[0,0],[150,0],[260,3],[420,3],[520,6],[700,6],[790,9],[1000,9],[1060,6],[1100,5.5],[1112,5.9,'l'],[1124,4.8,'l'],[1180,0.5],[1200,0]] }
 };
 const CTRL = [[-60,0],[60,0],[150,0],[200,20],[220,70],[200,120],[150,135],[110,170],[120,220],[170,250],[190,300],[150,345],[80,350],[20,320],[-10,260],[-60,230],[-120,250],[-170,220],[-190,160],[-160,100],[-180,50],[-150,5]];
 const COLORS = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8];
@@ -173,6 +185,10 @@ TRACKS.docks.cuts = [[190, 350, 1.2], [915, 1060, 0.8]];
 TRACKS.canyon.cuts = [[170, 330, 1.2], [805, 970, 1.2]];
 // over the hill: a steel ramp up, a crest you fly off, and a ramp down (prof: [lane fraction, height, 's' eased | 'l' straight])
 TRACKS.raffinerie.cuts = [[810, 1010, 1]];
+TRACKS.aerodrome.cuts = [[850,1035,1,{wide:true,via:[[-215,40],[-205,-60]],prof:[[0.15,0],[0.4,6],[0.5,6.5,'l'],[0.56,4.5,'l'],[0.8,0]]}]];
+TRACKS.port.cuts = [[480,680,1]];
+TRACKS.plateau.cuts = [[880,1150,1,{wide:true,via:[[-200,175],[-215,75]],prof:[[0.12,0],[0.38,5.5],[0.47,6,'l'],[0.53,4.2,'l'],[0.85,0]]}]];
+TRACKS.karting.cuts = [[200,300,1,{wide:true,via:[[232,-6],[262,36],[232,80]]}]];
 TRACKS.fourneaux.cuts = [[640, 790, 0.8, { prof: [[0.18, 0], [0.3, 1, 's'], [0.44, 4.3, 'l'], [0.48, 6, 'l'], [0.66, 1.2, 'l'], [0.8, 0, 's']], posts: [0.24, 0.76] }]];
 const TUNNEL_H = 8, DRUM_R = 1.7, SLOPE_G = 11, GRAV_T = 25;
 // eased profile through keys [x, h(, 'l' straight)]
@@ -186,13 +202,21 @@ function profile(keys, x, wrap) {
   if (!wrap) return l[1];
   const t = (x - l[0]) / (wrap - l[0] || 1); return l[1] + (keys[0][1] - l[1]) * (0.5 - 0.5 * Math.cos(Math.PI * t));
 }
-const CUT_HALF = 4.5, CUT_STEP = 1.5, POST_R = 0.9, POST_LAT = 2.4;   // a pillar leaves a clear 3 m corridor on its other side
+// a route (spec.wide): a second way round, as wide as a real road (16 m), no pillars; it counts as track like a shortcut
+const CUT_HALF = 4.5, ROUTE_HALF = 8, CUT_STEP = 1.5, POST_R = 0.9, POST_LAT = 2.4;   // a pillar leaves a clear 3 m corridor on its other side
 function buildCut(T, a, b, k, spec) {
-  const ax = T.PX[a], az = T.PZ[a], bx = T.PX[b], bz = T.PZ[b], m = Math.hypot(bx - ax, bz - az) * k;
+  const ax = T.PX[a], az = T.PZ[a], bx = T.PX[b], bz = T.PZ[b];
+  // through optional way points (spec.via): one Hermite piece per leg, leaving and joining along the track
+  const Q = [[ax, az]].concat(spec && spec.via || [], [[bx, bz]]), nQ = Q.length;
+  const tan = Q.map((q, i) => {
+    if (i === 0 || i === nQ - 1) { const L = Math.hypot(Q[i === 0 ? 1 : i][0] - Q[i === 0 ? 0 : i - 1][0], Q[i === 0 ? 1 : i][1] - Q[i === 0 ? 0 : i - 1][1]) * k, t = i === 0 ? a : b; return [T.TX[t] * L, T.TZ[t] * L]; }
+    return [(Q[i + 1][0] - Q[i - 1][0]) / 2, (Q[i + 1][1] - Q[i - 1][1]) / 2];
+  });
   const dense = [];
-  for (let i = 0; i <= 600; i++) {
+  for (let q = 0; q < nQ - 1; q++) for (let i = q ? 1 : 0; i <= 600; i++) {
     const t = i / 600, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2;
-    dense.push([h00 * ax + h10 * m * T.TX[a] + h01 * bx + h11 * m * T.TX[b], h00 * az + h10 * m * T.TZ[a] + h01 * bz + h11 * m * T.TZ[b]]);
+    const P0 = Q[q], P1 = Q[q + 1], M0 = tan[q], M1 = tan[q + 1];
+    dense.push([h00 * P0[0] + h10 * M0[0] + h01 * P1[0] + h11 * M1[0], h00 * P0[1] + h10 * M0[1] + h01 * P1[1] + h11 * M1[1]]);
   }
   // even spacing along the curve
   const pts = [dense[0]]; let acc = 0;
@@ -202,7 +226,7 @@ function buildCut(T, a, b, k, spec) {
     acc += seg;
   }
   pts.push([bx, bz]);
-  const M = pts.length, sc = { a, b, M, half: CUT_HALF, PX: new Float32Array(M), PZ: new Float32Array(M), TX: new Float32Array(M), TZ: new Float32Array(M), NX: new Float32Array(M), NZ: new Float32Array(M) };
+  const wide = !!(spec && spec.wide), M = pts.length, sc = { a, b, M, wide, half: wide ? ROUTE_HALF : CUT_HALF, PX: new Float32Array(M), PZ: new Float32Array(M), TX: new Float32Array(M), TZ: new Float32Array(M), NX: new Float32Array(M), NZ: new Float32Array(M) };
   for (let j = 0; j < M; j++) {
     sc.PX[j] = pts[j][0]; sc.PZ[j] = pts[j][1];
     const p0 = pts[Math.max(0, j - 1)], p1 = pts[Math.min(M - 1, j + 1)], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 1;
@@ -223,7 +247,7 @@ function buildCut(T, a, b, k, spec) {
   // main-track sample that stands for a point of the shortcut (keeps lap progress counting)
   sc.mapIdx = j => (a + Math.round((b - a) * j / (M - 1))) % T.N;
   // pillars, alternating sides, spread over the middle of the lane; aiLat: the line that misses them
-  const nP = spec && spec.posts ? spec.posts.length : Math.max(2, Math.round(sc.len / 55));
+  const nP = wide ? 0 : spec && spec.posts ? spec.posts.length : Math.max(2, Math.round(sc.len / 55));
   sc.posts = [];
   for (let p = 0; p < nP; p++) {
     const j = Math.round(M * (spec && spec.posts ? spec.posts[p] : 0.25 + 0.5 * (nP === 1 ? 0.5 : p / (nP - 1)))), side = p % 2 ? -1 : 1;
@@ -339,8 +363,7 @@ function buildTrack(THREE, id) {
   const isClear0 = T.isClear;
   T.isClear = (x, z, margin) => {
     if (!isClear0(x, z, margin)) return false;
-    const m = margin - C.HALF_W + CUT_HALF, m2 = m * m;
-    for (const sc of T.cuts) for (let j = 0; j < sc.M; j += 2) { const dx = x - sc.PX[j], dz = z - sc.PZ[j]; if (dx * dx + dz * dz < m2) return false; }
+    for (const sc of T.cuts) for (let j = 0, m = margin - C.HALF_W + sc.half, m2 = m * m; j < sc.M; j += 2) { const dx = x - sc.PX[j], dz = z - sc.PZ[j]; if (dx * dx + dz * dz < m2) return false; }
     return true;
   };
   // concrete-and-steel drums standing on the road (a chicane): round obstacles
@@ -1237,7 +1260,7 @@ function createRace(T, opts) {
       if (a.cut == null) T.cuts.forEach((sc, k) => {
         let ahead = sc.a - c.idx; if (ahead < 0) ahead += N;
         const key = lap * 10 + k;
-        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; if (Math.random() < (opts.cutRate != null ? opts.cutRate : 0.3 + 0.3 * D.aggr)) a.cut = k; }
+        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; if (Math.random() < (sc.wide ? 0.5 : opts.cutRate != null ? opts.cutRate : 0.3 + 0.3 * D.aggr)) a.cut = k; }
       });
       else {
         const sc = T.cuts[a.cut]; let into = c.idx - sc.a; if (into < -N / 2) into += N;

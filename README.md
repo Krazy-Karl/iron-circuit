@@ -6,7 +6,7 @@ voitures blindées, 7 armes principales (mitrailleuse, laser, lance-flammes, Gat
 mines, fumée, flash) et plaques au sol. Six modes :
 
 - **Course** : 3 tours d'un circuit de pénitencier de nuit, le premier sous le drapeau gagne.
-  Six circuits :
+  Dix circuits :
   - **Fort-Ardoise** : le circuit d'origine, équilibré (≈ 1,4 km) ;
   - **Les Docks** : longues lignes droites et épingles serrées, la vitesse de pointe compte (≈ 1,8 km) ;
   - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km) ;
@@ -15,7 +15,23 @@ mines, fumée, flash) et plaques au sol. Six modes :
     décolle), une montée dans la grande courbe jusqu'à une chicane perchée à 7 m sur les cuves, une
     descente raide où l'on décolle encore, un tunnel sous les tuyaux et un raccourci ;
   - **La Carrière** : départ sur un plateau à 6 m, longue descente au fond de la carrière, une bosse
-    qui fait décoller, un tunnel dans la roche, puis une côte jusqu'à une crête à 9 m (≈ 1,4 km, pas de raccourci).
+    qui fait décoller, un tunnel dans la roche, puis une côte jusqu'à une crête à 9 m (≈ 1,4 km, pas de raccourci) ;
+  - **L'Aérodrome** : rapide et coulé (≈ 2 km) : des enchaînements qui montent jusqu'à un plateau à
+    8 m, une longue courbe perchée puis la descente. Dernier secteur à **deux itinéraires** : le S
+    par l'est, ou la colline à l'ouest, un peu plus courte, dont on décolle au sommet ;
+  - **Le Port** : circuit urbain (≈ 1,5 km) : une montée en virage jusqu'à la place haute à 9 m, une
+    descente en lacets, un long tunnel le long des quais, et un raccourci par la vieille ville ;
+  - **Le Plateau** : une très longue ligne droite, un grand virage en montée (7 m), puis au dernier
+    secteur **deux itinéraires** : les chicanes, ou la crête par l'intérieur, plus courte, où l'on
+    décolle (≈ 1,6 km) ;
+  - **Le Karting** : un serpentin d'épingles qui grimpe étage par étage jusqu'à 9 m, puis une longue
+    descente avec une bosse (≈ 1,7 km). Au premier virage, **deux itinéraires** : l'épingle serrée ou
+    le grand tour par l'extérieur.
+
+  **Itinéraires** : une deuxième route aussi large que la piste (16 m), signalée par un portique
+  « ITINÉRAIRE B ». Elle compte comme piste (pas de piliers, même revêtement, dessinée comme la piste
+  sur la mini-carte) ; elle fait gagner environ 1 s mais demande un autre placement, et les IA se
+  partagent entre les deux.
 
   Les quatre premiers circuits ont **deux raccourcis** (un seul pour les Hauts-Fourneaux et la Raffinerie) signalés par un portique « RACCOURCI » : une voie
   bitumée étroite (9 m) qui coupe un enchaînement de virages, sans perte de vitesse ni
