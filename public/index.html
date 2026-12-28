@@ -1700,6 +1700,17 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
       for (const y of [0.45, 1.6]) { const b = new THREE.Mesh(bandGeo, bandMat); b.position.set(p.x, py + y, p.z); trackRoot.add(b); }
       const l = new THREE.Mesh(capGeo, lampMat); l.position.set(p.x, py + 2.9, p.z); trackRoot.add(l);
     }
+    // the barricade across the mouth: steel posts, timber planks, hazard boards (kept out of the merge: it falls and comes back)
+    if (sc.gate) {
+      const g = sc.gate, grp = new THREE.Group(); grp.position.set(g.x, g.y, g.z); grp.rotation.y = Math.atan2(g.tx, g.tz); grp.userData.live = true;
+      const tex = propTex(), plank = stdMat({ map: tex.plank, roughness: 0.9 }), W = g.half * 2;
+      const part = (geo, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = o.receiveShadow = true; grp.add(o); };
+      for (const x of [-g.half, 0, g.half]) part(new THREE.BoxGeometry(0.3, 2.5, 0.3), steel, x, 1.25, 0);
+      for (const [y, rz] of [[0.5, 0.02], [1.15, -0.03], [1.8, 0.015]]) part(new THREE.BoxGeometry(W, 0.42, 0.14), plank, 0, y, 0.12, rz);
+      part(new THREE.BoxGeometry(W * 0.9, 0.36, 0.06), bandMat, 0, 2.3, 0.14);
+      for (const sx of [-1, 1]) part(new THREE.BoxGeometry(0.16, 2.6, 0.12), plank, sx * g.half * 0.5, 1.2, 0.22, sx * 0.55);   // cross braces
+      trackRoot.add(grp); (Tk.gateObjs || (Tk.gateObjs = []))[Tk.gates.indexOf(g)] = grp;
+    }
     // sign just past the point where the lane leaves the main road
     let j0 = 0; while (j0 < sc.M - 1 && Math.abs(Tk.lateral(sc.PX[j0], sc.PZ[j0], Tk.nearest(sc.PX[j0], sc.PZ[j0], sc.mapIdx(j0)))) < HALF_W + sc.half + 2) j0++;
     const gan = new THREE.Group(); gan.position.set(sc.PX[j0], sc.H ? sc.H[j0] : 0, sc.PZ[j0]); gan.rotation.y = Math.atan2(sc.TX[j0], sc.TZ[j0]); trackRoot.add(gan);
@@ -1710,6 +1721,20 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
   }
 }
 if (Tk.H) buildRelief(Tk, trackRoot);
+// flame traps: a steel grate across the road framed in hazard paint, nozzles along both kerbs, a warning lamp each side
+{
+  const [c, g] = cv(128, 64); g.fillStyle = '#1c1d20'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#3a3c40'; for (let x = 4; x < 128; x += 8) g.fillRect(x, 6, 4, 52);
+  g.fillStyle = '#d8a41e'; for (let x = -16; x < 140; x += 16) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 8, 0); g.lineTo(x + 2, 6); g.lineTo(x - 6, 6); g.fill(); g.beginPath(); g.moveTo(x, 58); g.lineTo(x + 8, 58); g.lineTo(x + 2, 64); g.lineTo(x - 6, 64); g.fill(); }
+  const grate = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(c), roughness: 0.5, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -2 });
+  const nozM = stdMat({ color: 0x2a2c30, roughness: 0.4, metalness: 0.8 });
+  Tk.trapObjs = (Tk.traps || []).map(p => {
+    const grp = new THREE.Group(); grp.position.set(p.x, p.y, p.z); grp.rotation.y = Math.atan2(p.tx, p.tz); grp.userData.live = true;
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, 7), grate); pl.rotation.x = -PI / 2; pl.position.y = 0.04; pl.receiveShadow = true; grp.add(pl);
+    for (const sx of [-1, 1]) for (let k = -2; k <= 2; k++) { const n = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.35, 8), nozM); n.position.set(sx * (HALF_W - 0.4), 0.17, k * 1.4); grp.add(n); }
+    const lamps = [-1, 1].map(sx => { const m = new THREE.MeshBasicMaterial({ color: 0x401008 }); const l = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), m); l.position.set(sx * (HALF_W + 1.4), 2.6, 0); grp.add(l); const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), nozM); post.position.set(sx * (HALF_W + 1.4), 1.2, 0); grp.add(post); return m; });
+    trackRoot.add(grp); return { grp, lamps, p };
+  });
+}
 const TH0 = buildTheme(Tk, trackRoot);
 {
   const a = tangAng(0);
@@ -1790,7 +1815,7 @@ const TH0 = buildTheme(Tk, trackRoot);
   bar.count = n; trackRoot.add(bar);
 }
 // static scenery of each map is merged into a handful of draw calls
-mergeScenery(trackRoot.children.filter(o => o.isMesh || (o.isGroup && o.children.length)), trackRoot);
+mergeScenery(trackRoot.children.filter(o => !o.userData.live && (o.isMesh || (o.isGroup && o.children.length))), trackRoot);
 }
 
 /* pads: per map, a floor tile per type, a light column and a floating hologram above each pad */
@@ -3695,6 +3720,7 @@ function onSnap(m) {
   if (mode !== 'race' || !cars.length) return;
   const now = performance.now();
   curSnap = m;
+  if (m.gb && MAP.gates) for (let i = 0; i < MAP.gates.length; i++) { const up = m.gb[i] === '1'; MAP.gates[i].alive = up; if (MAP.gateObjs && MAP.gateObjs[i]) MAP.gateObjs[i].visible = up; }
   perfSnap(now);
   if (!SOLO) {
     snaps.push(m); if (snaps.length > 40) snaps.shift();
@@ -3869,6 +3895,16 @@ function handleEvent(e) {
     case 'kick': ballS.have = false; break;
     case 'lap': if (mine(e.c)) feed(curSnap && curSnap.el ? 'Tour ' + e.lap : e.lap === LAPS ? 'Dernier tour' : 'Tour ' + e.lap + '/' + LAPS, 'good'); break;
     case 'bty': if (mine(e.c)) feed('Ta tête est mise à prix : tous sur toi !', 'bad'); else feed('Prime sur ' + carById(e.c).name + ' : +' + C.PTS_KILL + ' points à qui le détruit', ''); break;
+    case 'trap':
+      if (e.s === 1 && mine(e.c)) feed('Piège déclenché : flammes derrière toi', 'good');
+      if (e.s === 2 && MAP.traps && MAP.traps[e.i]) { const p = MAP.traps[e.i]; sfx.boom(p.x, p.z, 0.45); }
+      break;
+    case 'gate': {
+      const grp = MAP.gateObjs && MAP.gateObjs[e.i]; if (MAP.gates && MAP.gates[e.i]) MAP.gates[e.i].alive = !!e.up;
+      if (grp) grp.visible = !!e.up;
+      if (!e.up) { debris.burst(e.x, e.y + 1, e.z, 16, 1.2, [0x6a4c30, 0x82603e, 0x3a3e45, 0xd8a41e]); sfx.boom && sfx.boom(e.x, e.z, 0.6); if (e.c >= 0 && mine(e.c)) feed('Barricade enfoncée : raccourci ouvert', 'good'); }
+      break;
+    }
     case 'boost': if (mine(e.c)) feed(e.k === 'near' ? 'Frôlé ! Turbo +12 %' : e.k === 'draft' ? 'Aspiration : vitesse et turbo en hausse' : 'Belle glisse : le turbo se recharge', 'good'); break;
     case 'cut': if (mine(e.c)) feed('Coupe hors piste : ' + e.m + ' m non comptés, reviens sur la route', 'bad'); break;
     case 'fin': if (mine(e.c)) feed('Drapeau à damier !', 'good'); else feed(carById(e.c).name + ' passe la ligne', ''); break;
@@ -5359,6 +5395,17 @@ function updateVisuals(dt, time) {
     if (bountyMark) {
       bountyMark.visible = !!(bc && bc.st && bc.st.alive);
       if (bountyMark.visible) { bountyMark.position.set(bc.g.position.x, bc.g.position.y + 6.2, bc.g.position.z); const k = 2.2 * (1 + 0.08 * Math.sin(time * 6)); bountyMark.scale.set(k, k * 1.25, 1); }
+    }
+  }
+  // flame traps: the lamps flash once lit, then jets of fire right across the road
+  if (MODE === 'race' && curSnap && curSnap.tp && MAP.trapObjs) for (let i = 0; i < MAP.trapObjs.length; i++) {
+    const o = MAP.trapObjs[i], st = +curSnap.tp[i] || 0, p = o.p;
+    for (const m of o.lamps) m.color.setHex(st === 1 ? ((time * 8) % 1 < 0.5 ? 0xff3a1a : 0x401008) : st === 2 ? 0xff7a24 : 0x401008);
+    // (by time, not per frame: about 150 flames a second, whatever the frame rate, so the shared pool keeps room)
+    if (st === 2) { o.acc = (o.acc || 0) + dt * (Q.hq ? 150 : 90); } else o.acc = 0;
+    for (; o.acc >= 1 && st === 2; o.acc--) {
+      const la = rnd(-HALF_W + 0.5, HALF_W - 0.5), al = rnd(-3, 3), x = p.x + p.tz * la + p.tx * al, z = p.z - p.tx * la + p.tz * al;
+      fx.spawn(x, p.y + 0.2, z, rnd(-0.5, 0.5), rnd(5, 10), rnd(-0.5, 0.5), rnd(0.5, 0.8), 2.4, 0.5, Math.random() < 0.5 ? 0xff6a1a : 0xffb43a, 0.9);
     }
   }
   const vt = MODE === 'arena' && curSnap && mode === 'race' ? curSnap.vt || 0 : 0;

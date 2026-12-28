@@ -52,6 +52,18 @@ mines, fumée, flash) et plaques au sol. Six modes :
   les murs exactement tels qu'ils sont dessinés (pas de mur invisible aux jonctions, même en
   revenant en marche arrière).
 
+  **Barricades** : sur les circuits fermés, chaque raccourci étroit est fermé par une barricade
+  (poteaux en acier, planches, bandeau jaune et noir). On l'ouvre en la détruisant : tirs
+  (60 points de résistance), roquettes, ou en fonçant dedans à plus de ~80 km/h (la voiture
+  perd 30 % de sa vitesse et 8 de blindage). Elle se reconstruit 25 s plus tard, quand plus
+  personne n'est juste devant. Les IA tentent moins le raccourci quand elle est debout, et
+  passent en force quand elles s'y engagent. Les routes larges (Grand Prix) n'en ont pas.
+
+  **Pièges à flammes** : deux grilles jaune et noir par circuit fermé, en travers de la route.
+  La première voiture qui roule dessus allume les feux rouges des deux côtés ; une seconde plus
+  tard, des jets de flammes couvrent toute la largeur pendant 3 s et brûlent ceux qui suivent
+  (comme un lance-flammes, crédité à celui qui l'a déclenché). Puis 10 s de recharge.
+
   **Les Hauts-Fourneaux** a du relief :
   - une **bosse** sur la ligne droite qui mène au croisement : à pleine vitesse on décolle
     (≈ 0,7 s en l'air au turbo) ;
@@ -243,6 +255,21 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
   **Échap** libère la souris. Il n'y a pas de pause en multijoueur : la course continue.
 - Une voiture détruite repart après 2,5 secondes, invincible pendant 2 secondes.
 - Personne ne peut tirer pendant les 5 premières secondes.
+- **Turbo mérité** : la jauge de turbo se remplit aussi en conduisant bien. Rouler dans
+  l'aspiration d'une voiture (4 à 16 m derrière, bien aligné, à plus de 65 km/h) la remplit et
+  donne +5 % de vitesse de pointe ; frôler une voiture en la doublant (2,4 à 3,4 m de côté) en
+  donne un bon coup ; un long dérapage aussi. Un message le signale de temps en temps.
+- **Coupe hors piste (Grand Prix)** : la progression ne compte qu'à petits pas tant qu'on est
+  hors de la route. Couper à travers l'herbe ne fait donc jamais gagner de place au
+  classement ; un message dit combien de mètres n'ont pas été comptés (« reviens sur la
+  route »). La ligne d'arrivée est plus profonde, avec des damiers sur les bas-côtés.
+- **Prime (Arène)** : quand un joueur mène avec au moins 30 points et 10 d'avance, sa tête est
+  mise à prix (cible rouge « PRIME » au-dessus de lui, cercle rouge sur la mini-carte). Celui
+  qui le détruit marque la destruction en double. Nouvelle prime 6 s plus tard au plus tôt.
+- **Entraînement** (mode à part, sur les arènes) : les IA roulent au pas et ne tirent pas, ta
+  voiture ne prend aucun dégât, roquettes et objets sont illimités, pas de limite de temps.
+  Touches `1`, `2`, `3` : changer d'arme principale, de lanceur, d'objet E (liste à gauche
+  de l'écran, avec la description de chaque arme).
 - La course se termine quand tous les joueurs ont passé la ligne. Quand le premier
   joueur arrive, les autres ont **45 secondes** pour finir, sinon ils sont « non classés ».
 - Si un joueur quitte la partie, l'IA prend le volant de sa voiture.
