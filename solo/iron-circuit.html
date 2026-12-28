@@ -169,6 +169,15 @@ body.solo .lanOnly{display:none!important}
 .pcards li.me{background:#2a2a22}
 .pcards li.ai{color:var(--dim)}
 .lnav{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom,0px));z-index:2;margin:0 calc(-1 * clamp(18px,5vw,40px)) -30px;padding:14px clamp(18px,5vw,40px) 18px;background:#13161b;border-top:1px solid var(--line)}
+.teams{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.teams>div{border-top:4px solid var(--tc);background:var(--plate-2);padding:6px 10px 8px;display:grid;gap:3px;align-content:start}
+.teams h4{margin:0;font:700 13px var(--f-ui);letter-spacing:.14em;color:var(--tc)}
+.teams p{margin:0;display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:15px;font-weight:600;min-height:26px}
+.teams p.ai{color:var(--dim);font-weight:500}.teams p.me{color:var(--sodium)}
+.teams p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.teams p em{font-style:normal;font-size:11px;letter-spacing:.12em;color:var(--dim);margin-left:6px}
+.kickish,.teams button{font:600 12px var(--f-ui);letter-spacing:.08em;background:transparent;color:var(--dim);border:1px solid var(--line);padding:4px 8px;cursor:pointer;white-space:nowrap}
+.kickish:hover,.teams button:hover{color:var(--bone);border-color:var(--bone)}
 .pcards.compact{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.pcards.compact .pc-lo{display:none}.pcards.compact li{padding:6px 10px}
 .pcards .kick{font:600 12px var(--f-ui);letter-spacing:.1em;background:transparent;color:var(--dim);border:1px solid var(--line);padding:4px 8px;cursor:pointer}
 .pcards .kick:hover,.pcards .kick.arm{color:var(--blood);border-color:var(--blood)}
@@ -520,6 +529,19 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   <div class="panel">
     <ol class="steps" aria-label="Étapes"><li data-s="mode"><b>1</b>Mode</li><li data-s="map"><b>2</b>Carte</li><li data-s="garage"><b>3</b>Garage</li></ol>
     <h2>GARAGE</h2>
+    <div class="gsec" id="gTeamSec" hidden>
+      <span class="lbl">ÉQUIPE · MODE BALLE</span>
+      <div class="row" style="gap:10px">
+        <div class="seg" id="gTeam" role="group" aria-label="Ton équipe">
+          <button type="button" data-v="0">Orange</button>
+          <button type="button" data-v="1">Bleu</button>
+          <button type="button" data-v="-1">Peu importe</button>
+        </div>
+        <button type="button" class="kickish" id="gShuffle" hidden>Mélanger les équipes</button>
+      </div>
+      <div class="teams" id="gTeams"></div>
+      <p class="note" id="gTeamNote"></p>
+    </div>
     <div class="gsec"><span class="lbl">VÉHICULE</span><div class="seg" id="gCar" role="group" aria-label="Véhicule"></div><p class="note" id="gCarDesc"></p><dl class="gstats" id="gCarStats"></dl></div>
     <div class="gsec"><span class="lbl">ARME PRINCIPALE · CLIC GAUCHE</span><div class="seg" id="gGun" role="group" aria-label="Arme principale"></div><p class="note" id="gGunDesc"></p><dl class="gstats" id="gGunStats"></dl></div>
     <div class="gsec"><span class="lbl">ARME SECONDAIRE · CLIC DROIT</span><div class="seg" id="gRocket" role="group" aria-label="Arme secondaire"></div><p class="note" id="gRocketDesc"></p><dl class="gstats" id="gRocketStats"></dl></div>
@@ -687,6 +709,17 @@ const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const MODES = ['race', 'arena', 'ring', 'ball'];
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
+// Ball teams (0 orange, 1 blue). prefs: one entry per human, 0, 1 or -1 (no preference).
+// Humans who chose keep their team; the others, then the AI cars, each go to the smaller team
+// (orange on a tie). The lobby, the server and the race all use this, so the screen shows the real teams.
+function ballTeams(prefs, nAI) {
+  const n = [0, 0], hum = prefs.map(p => (p === 0 || p === 1) ? p : -1);
+  for (const t of hum) if (t >= 0) n[t]++;
+  for (let i = 0; i < hum.length; i++) if (hum[i] < 0) { hum[i] = n[1] < n[0] ? 1 : 0; n[hum[i]]++; }
+  const ai = [];
+  for (let i = 0; i < nAI; i++) { const t = n[1] < n[0] ? 1 : 0; ai.push(t); n[t]++; }
+  return { humans: hum, ai };
+}
 const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
 const PAD_ORDER = [['rocket', 'item', 'repair'], ['item', 'repair', 'rocket'], ['repair', 'rocket', 'item']];
 const REAR_KEYS = ['oil', 'mines', 'smoke', 'flash'], REAR_N = { oil: 2, mines: 3, smoke: 1, flash: 2 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3, flash: 4 };
@@ -1362,6 +1395,7 @@ function createRace(T, opts) {
   let aiN = 0;
   // opts.ai: how many AI cars may fill the grid (0 = humans only)
   const total = Math.max(1, Math.min(C.MAX_CARS, humans.length + (opts.ai === undefined ? C.MAX_CARS : opts.ai)));
+  const teams = ballTeams(humans.map(h => h.team), total - humans.length), tkN = [0, 0];
   for (let k = 0; k < total; k++) {
     const h = humans[k];
     const L = h ? hl[k] : opts.aiLoadouts ? cleanLoadout(Object.assign({ color: freeColors[aiN] }, opts.aiLoadouts[aiN % opts.aiLoadouts.length])) : { car: pick(CARS), gun: pick(GUNS), rocket: pick(ROCKETS), item: pick(ITEMS), color: freeColors[aiN] };
@@ -1370,18 +1404,20 @@ function createRace(T, opts) {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
       gun: carGun(L), rkt: ROCKETS[L.rocket], ammoB: (CARS[L.car].wmod || {}).ammo || 0, sdmg: (CARS[L.car].wmod || {}).sdmg || 1, item: L.item, maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass, ramK: CARS[L.car].ramK, ramHit: CARS[L.car].ramHit,
-      team: BALL ? k % 2 : -1, tk: BALL ? Math.floor(k / 2) : 0, nitroK: BALL ? 3 : 1, rkT: 0,
+      team: BALL ? (h ? teams.humans[k] : teams.ai[aiN]) : -1, tk: 0, nitroK: BALL ? 3 : 1, rkT: 0,
       ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0 }
     };
     if (!h) aiN++;
-    if (BALL) car.color = TEAM_COLORS[car.team];
+    if (BALL) { car.color = TEAM_COLORS[car.team]; car.tk = tkN[car.team]++; }
     placeCar(car);
     R.cars.push(car);
   }
 
+  // kick-off spot: three per team; a 4th or 5th car on one side lines up 12 m further back
+  function kickSpot(c) { const k = T.kick[c.team][c.tk % 3], back = Math.floor(c.tk / 3) * 12 * (c.team ? 1 : -1); return [k[0] + back, k[1]]; }
   function placeCar(c) {
     if (ARENA_MODE) {
-      const sp = BALL ? T.kick[c.team][c.tk % 3] : T.spawns[c.slot], h = BALL ? (c.team ? -PI / 2 : PI / 2) : Math.atan2(-sp[0], -sp[1]);
+      const sp = BALL ? kickSpot(c) : T.spawns[c.slot], h = BALL ? (c.team ? -PI / 2 : PI / 2) : Math.atan2(-sp[0], -sp[1]);
       Object.assign(c, {
         idx: 0, prevIdx: 0, x: sp[0], z: sp[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
         progress: 0, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
@@ -2446,7 +2482,7 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { arenaScore, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
 </script>
 <script>
@@ -4111,7 +4147,7 @@ function showOnly(id) {
 /* ---------- loadout & garage ---------- */
 let loadout = (() => { try { return S.cleanLoadout(JSON.parse(store.get('ironcircuit.loadout') || '{}')); } catch (e) { return S.cleanLoadout({}); } })();
 const LO_ROCKET_HUD = { std: 'ROQUETTES', homing: 'GUIDÉES', salvo: 'SALVES', sticky: 'COLLANTES', harpoon: 'HARPONS', emp: 'EMP', wave: 'ONDES', vortex: 'TROUS NOIRS' };
-let garageOpen = false, previewCar = null;
+let garageOpen = false, previewCar = null, garageTeam = -1, teamOf = new Map();
 const SHOW = new THREE.Vector3(0, 0, -320);
 function saveLoadout() { store.set('ironcircuit.loadout', JSON.stringify(loadout)); if (!SOLO && myId !== null) wsSend({ t: 'loadout', l: loadout }); }
 function loadoutLine(l) { return S.CARS[l.car].name + ' · ' + S.GUNS[l.gun].name + ' · ' + S.ROCKETS[l.rocket].name + ' · ' + (S.ITEMS[l.item] || S.ITEMS.mines).name; }
@@ -4193,7 +4229,7 @@ function renderGarage() {
 function buildPreview() {
   const rot = previewCar ? previewCar.g.rotation.y : 0.6;
   if (previewCar) scene.remove(previewCar.g);
-  previewCar = buildCar({ color: loadout.color, car: loadout.car, gun: loadout.gun, rocket: loadout.rocket });
+  previewCar = buildCar({ color: garageTeam >= 0 ? S.TEAM_COLORS[garageTeam] : loadout.color, car: loadout.car, gun: loadout.gun, rocket: loadout.rocket });
   previewCar.g.position.copy(SHOW); previewCar.g.rotation.y = rot;
 }
 function openGarage() { garageOpen = true; renderGarage(); showOnly('garage'); }
@@ -4251,7 +4287,7 @@ function playerCards(ul, m, isHost, showReady) {
   const ids = racerIds(m);
   for (const p of m.players) {
     const racer = ids.has(p.id), li = document.createElement('li');
-    li.style.setProperty('--c', hex(p.color));
+    li.style.setProperty('--c', hex(teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color));
     if (p.id === myId) li.classList.add('me');
     if (showReady && racer && p.ready) li.classList.add('rdy');
     const top = document.createElement('div'); top.className = 'pc-top';
@@ -4320,6 +4356,7 @@ function onLobby(m) {
     $('slotsNote').textContent = nR + ' pilote' + (nR > 1 ? 's' : '') + ' · ' + ai + ' IA' + (nSpec ? ' · ' + nSpec + ' spectateur' + (nSpec > 1 ? 's' : '') : '');
   }
   // step 3: garage
+  renderTeams(m, isHost, meP, ids);
   $('gGo').textContent = SOLO ? (m.mode === 'race' ? 'Démarrer la course' : 'Démarrer le match') : meReady ? 'Prêt ✓ · annuler' : 'Prêt';
   $('gGo').classList.toggle('isReady', meReady); $('gGo').hidden = !SOLO && !meRacer;
   $('gBack').hidden = !isHost; $('gForce').hidden = SOLO || !isHost || m.step !== 'garage';
@@ -4343,6 +4380,45 @@ function onLobby(m) {
     if (garageOpen) closeGarage();
     setMap(m.mode, m.map); endRaceView(); mode = 'lobby'; showOnly('lobby');
   }
+}
+// ball mode: who plays with whom. The same rule as the race (S.ballTeams), so this is the real line-up.
+document.querySelectorAll('#gTeam button').forEach(b => b.addEventListener('click', () => act('team', { v: +b.dataset.v })));
+$('gShuffle').addEventListener('click', () => act('shuffle'));
+function renderTeams(m, isHost, meP, ids) {
+  const ball = m.mode === 'ball';
+  $('gTeamSec').hidden = !ball;
+  const prevTeam = garageTeam;
+  teamOf = new Map();
+  if (!ball) { garageTeam = -1; if (garageOpen && prevTeam !== garageTeam) buildPreview(); return; }
+  const racers = m.players.filter(p => ids.has(p.id)), nAI = m.ai === 'none' ? 0 : Math.max(0, C.MAX_CARS - racers.length);
+  const T = S.ballTeams(racers.map(p => p.team), nAI);
+  racers.forEach((p, i) => teamOf.set(p.id, T.humans[i]));
+  garageTeam = meP && teamOf.has(meP.id) ? teamOf.get(meP.id) : -1;
+  const pref = meP ? (meP.team === 0 || meP.team === 1 ? meP.team : -1) : -1;
+  document.querySelectorAll('#gTeam button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.v === pref)));
+  $('gTeam').hidden = !meP || !ids.has(meP.id);
+  $('gShuffle').hidden = SOLO || !isHost || racers.length < 2;
+  const box = $('gTeams'); box.textContent = '';
+  const cols = [0, 1].map(t => {
+    const d = document.createElement('div'); d.style.setProperty('--tc', hex(S.TEAM_COLORS[t]));
+    const h = document.createElement('h4'); h.textContent = t ? 'BLEU' : 'ORANGE'; d.appendChild(h); box.appendChild(d); return d;
+  });
+  racers.forEach((p, i) => {
+    const t = T.humans[i], row = document.createElement('p'); if (p.id === myId) row.className = 'me';
+    const nm = document.createElement('span'); nm.textContent = p.name;
+    const tag = document.createElement('em'); tag.textContent = p.id === myId ? (SOLO ? '' : 'TOI') : (p.team === 0 || p.team === 1) ? '' : 'AUTO'; nm.appendChild(tag);
+    row.appendChild(nm);
+    if (!SOLO && isHost && p.id !== myId) {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = t ? '← Orange' : 'Bleu →';
+      b.title = 'Changer ' + p.name + ' d’équipe'; b.addEventListener('click', () => act('team', { id: p.id, v: t ? 0 : 1 }));
+      row.appendChild(b);
+    }
+    cols[t].appendChild(row);
+  });
+  T.ai.forEach((t, i) => { const row = document.createElement('p'); row.className = 'ai'; const nm = document.createElement('span'); nm.textContent = 'IA · ' + S.AI_NAMES[i]; row.appendChild(nm); cols[t].appendChild(row); });
+  const n = [0, 1].map(t => T.humans.filter(x => x === t).length + T.ai.filter(x => x === t).length);
+  $('gTeamNote').textContent = (n[0] !== n[1] ? 'Équipes inégales : ' + n[0] + ' contre ' + n[1] + '. ' : '') + (nAI ? 'Les IA complètent l’équipe la moins nombreuse. ' : '') + 'En mode Balle, la voiture prend la couleur de son équipe.';
+  if (garageOpen && prevTeam !== garageTeam) buildPreview();
 }
 // countdown text, refreshed every frame while one is running
 function lobbyTick() {
@@ -4368,12 +4444,12 @@ function syncLineup(m) {
   const ids = racerIds(m), others = m.players.filter(p => p.id !== myId && ids.has(p.id) && p.loadout), seen = new Set();
   const a = 0.9, bx = -Math.sin(a), bz = -Math.cos(a), sx = Math.cos(a), sz = -Math.sin(a);
   others.forEach((p, k) => {
-    const key = JSON.stringify(p.loadout) + '|' + p.name + '|' + p.color;
+    const key = JSON.stringify(p.loadout) + '|' + p.name + '|' + p.color + '|' + (teamOf.has(p.id) ? teamOf.get(p.id) : '');
     let e = lineup.get(p.id);
     if (!e || e.key !== key) {
       if (e) scene.remove(e.c.g);
-      const c = buildCar({ color: p.color, car: p.loadout.car, gun: p.loadout.gun, rocket: p.loadout.rocket });
-      c.name = p.name; c.color = p.color; makeLabel(c); c.label.sp.position.y = 3.3;
+      const c = buildCar({ color: teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color, car: p.loadout.car, gun: p.loadout.gun, rocket: p.loadout.rocket });
+      c.name = p.name; c.color = teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color; makeLabel(c); c.label.sp.position.y = 3.3;
       e = { key, c, ready: null }; lineup.set(p.id, e);
     }
     if (e.ready !== !!p.ready) { e.ready = !!p.ready; lineupTag(e.c, e.ready); }
@@ -6105,9 +6181,10 @@ const bestKey = () => 'ironcircuit.best.' + soloDiff + (soloMaps.race === 'ardoi
 let soloTime = S.TIMES.includes(+store.get('ironcircuit.time')) ? +store.get('ironcircuit.time') : 180;
 // solo: the same three screens as on the LAN, driven by local state instead of the server
 const soloLobby = { step: 'mode' };
+let soloTeam = [-1, 0, 1].includes(+store.get('ironcircuit.team')) && store.get('ironcircuit.team') !== null ? +store.get('ironcircuit.team') : -1;
 function soloState() {
   return { t: 'lobby', phase: 'lobby', step: soloLobby.step, cd: null, diff: soloDiff, host: 1, addrs: [], decide: 'host', mode: soloMode, map: soloMaps[soloMode],
-    ai: soloAi ? 'fill' : 'none', time: soloTime, players: [{ id: 1, name: 'TOI', color: loadout.color, loadout, spec: false, vote: soloMode, ready: false }] };
+    ai: soloAi ? 'fill' : 'none', time: soloTime, players: [{ id: 1, name: 'TOI', color: loadout.color, loadout, spec: false, vote: soloMode, ready: false, team: soloTeam }] };
 }
 function soloAct(t, o) {
   if (t === 'mode' && S.MODES.includes(o.m)) { soloMode = o.m; store.set('ironcircuit.mode', soloMode); }
@@ -6116,11 +6193,12 @@ function soloAct(t, o) {
   else if (t === 'ai') { soloAi = !!o.on; store.set('ironcircuit.ai', soloAi ? 'fill' : 'none'); }
   else if (t === 'diff' && S.DIFFS[o.d]) { soloDiff = o.d; store.set('ironcircuit.diff', soloDiff); }
   else if (t === 'step' && STEPS.includes(o.s)) soloLobby.step = o.s;
+  else if (t === 'team' && [-1, 0, 1].includes(o.v)) { soloTeam = o.v; store.set('ironcircuit.team', String(soloTeam)); }
   onLobby(soloState());
 }
 function soloStart() {
   sfx.init();
-  local.race = S.createRace(getMap(soloMode, soloMaps[soloMode]), { humans: [{ id: 1, name: 'TOI', loadout }], diff: soloDiff, ai: soloAi ? C.MAX_CARS : 0, time: soloTime });
+  local.race = S.createRace(getMap(soloMode, soloMaps[soloMode]), { humans: [{ id: 1, name: 'TOI', loadout, team: soloTeam }], diff: soloDiff, ai: soloAi ? C.MAX_CARS : 0, time: soloTime });
   local.acc = 0; local.prev = local.cur = null; local.paused = false; local.ending = false; local.rk = rocketCount; local.re = rearCount;
   myId = 1;
   onStart({ cars: local.race.info(), spectator: false, mode: soloMode, map: soloMaps[soloMode] });

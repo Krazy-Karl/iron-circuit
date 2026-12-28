@@ -131,6 +131,17 @@ const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const MODES = ['race', 'arena', 'ring', 'ball'];
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
+// Ball teams (0 orange, 1 blue). prefs: one entry per human, 0, 1 or -1 (no preference).
+// Humans who chose keep their team; the others, then the AI cars, each go to the smaller team
+// (orange on a tie). The lobby, the server and the race all use this, so the screen shows the real teams.
+function ballTeams(prefs, nAI) {
+  const n = [0, 0], hum = prefs.map(p => (p === 0 || p === 1) ? p : -1);
+  for (const t of hum) if (t >= 0) n[t]++;
+  for (let i = 0; i < hum.length; i++) if (hum[i] < 0) { hum[i] = n[1] < n[0] ? 1 : 0; n[hum[i]]++; }
+  const ai = [];
+  for (let i = 0; i < nAI; i++) { const t = n[1] < n[0] ? 1 : 0; ai.push(t); n[t]++; }
+  return { humans: hum, ai };
+}
 const PAD_GROUPS = [160, 340, 520, 700, 880, 1060], PAD_LAT = [-6, 0, 6];
 const PAD_ORDER = [['rocket', 'item', 'repair'], ['item', 'repair', 'rocket'], ['repair', 'rocket', 'item']];
 const REAR_KEYS = ['oil', 'mines', 'smoke', 'flash'], REAR_N = { oil: 2, mines: 3, smoke: 1, flash: 2 }, REAR_CODE = { oil: 1, mines: 2, smoke: 3, flash: 4 };
@@ -806,6 +817,7 @@ function createRace(T, opts) {
   let aiN = 0;
   // opts.ai: how many AI cars may fill the grid (0 = humans only)
   const total = Math.max(1, Math.min(C.MAX_CARS, humans.length + (opts.ai === undefined ? C.MAX_CARS : opts.ai)));
+  const teams = ballTeams(humans.map(h => h.team), total - humans.length), tkN = [0, 0];
   for (let k = 0; k < total; k++) {
     const h = humans[k];
     const L = h ? hl[k] : opts.aiLoadouts ? cleanLoadout(Object.assign({ color: freeColors[aiN] }, opts.aiLoadouts[aiN % opts.aiLoadouts.length])) : { car: pick(CARS), gun: pick(GUNS), rocket: pick(ROCKETS), item: pick(ITEMS), color: freeColors[aiN] };
@@ -814,18 +826,20 @@ function createRace(T, opts) {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
       gun: carGun(L), rkt: ROCKETS[L.rocket], ammoB: (CARS[L.car].wmod || {}).ammo || 0, sdmg: (CARS[L.car].wmod || {}).sdmg || 1, item: L.item, maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass, ramK: CARS[L.car].ramK, ramHit: CARS[L.car].ramHit,
-      team: BALL ? k % 2 : -1, tk: BALL ? Math.floor(k / 2) : 0, nitroK: BALL ? 3 : 1, rkT: 0,
+      team: BALL ? (h ? teams.humans[k] : teams.ai[aiN]) : -1, tk: 0, nitroK: BALL ? 3 : 1, rkT: 0,
       ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0 }
     };
     if (!h) aiN++;
-    if (BALL) car.color = TEAM_COLORS[car.team];
+    if (BALL) { car.color = TEAM_COLORS[car.team]; car.tk = tkN[car.team]++; }
     placeCar(car);
     R.cars.push(car);
   }
 
+  // kick-off spot: three per team; a 4th or 5th car on one side lines up 12 m further back
+  function kickSpot(c) { const k = T.kick[c.team][c.tk % 3], back = Math.floor(c.tk / 3) * 12 * (c.team ? 1 : -1); return [k[0] + back, k[1]]; }
   function placeCar(c) {
     if (ARENA_MODE) {
-      const sp = BALL ? T.kick[c.team][c.tk % 3] : T.spawns[c.slot], h = BALL ? (c.team ? -PI / 2 : PI / 2) : Math.atan2(-sp[0], -sp[1]);
+      const sp = BALL ? kickSpot(c) : T.spawns[c.slot], h = BALL ? (c.team ? -PI / 2 : PI / 2) : Math.atan2(-sp[0], -sp[1]);
       Object.assign(c, {
         idx: 0, prevIdx: 0, x: sp[0], z: sp[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
         progress: 0, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
@@ -1890,5 +1904,5 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { arenaScore, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

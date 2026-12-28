@@ -151,6 +151,11 @@ tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suiv
    affiche le choix de chacun. Quand tu as fini, clique sur **Prêt** (le garage se verrouille ;
    « annuler » pour changer d'avis). **La course part 3 secondes après que tous les pilotes
    sont prêts.** L'hôte peut aussi **forcer le départ** sans attendre quelqu'un d'absent.
+   En mode **Balle**, le garage affiche aussi les **deux équipes**, IA comprises, telles
+   qu'elles joueront : chacun choisit **Orange**, **Bleu** ou **Peu importe** (placé dans
+   l'équipe la moins nombreuse). Les IA complètent ensuite l'équipe la moins nombreuse.
+   L'hôte peut **changer un joueur d'équipe** (bouton à côté de son nom) ou **mélanger les
+   équipes** au hasard (équilibré). Les voitures prennent la couleur de leur équipe, aperçu compris.
 
 **Après une partie**, les résultats restent affichés avec :
 - **Prêt pour la suivante** : même mode, même carte, même voiture ; la course suivante part

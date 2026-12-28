@@ -54,7 +54,7 @@ server.on('upgrade', (req, socket) => {
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
   socket.setNoDelay(true);
-  const cl = { socket, id: nextPid++, open: true, joined: false, name: '', color: 0, buf: Buffer.alloc(0), input: {}, queue: [], ack: 0, rk: 0, re: 0, wantRocket: false, wantRear: false, spec: false, lateEv: [], vote: 'race', ready: false, ip: String(req.socket.remoteAddress || '') };
+  const cl = { socket, id: nextPid++, open: true, joined: false, name: '', color: 0, buf: Buffer.alloc(0), input: {}, queue: [], ack: 0, rk: 0, re: 0, wantRocket: false, wantRear: false, spec: false, lateEv: [], vote: 'race', ready: false, team: -1, ip: String(req.socket.remoteAddress || '') };
   clients.add(cl);
   socket.on('data', d => { cl.buf = Buffer.concat([cl.buf, d]); parseFrames(cl); });
   socket.on('close', () => drop(cl));
@@ -132,7 +132,7 @@ function currentMode() {
 }
 function lobbyState() {
   const h = host();
-  return { t: 'lobby', phase, step, cd: startAt === null ? null : Math.max(0, startAt - Date.now()), diff, addrs: lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, vote: p.vote, ready: p.ready })), results,
+  return { t: 'lobby', phase, step, cd: startAt === null ? null : Math.max(0, startAt - Date.now()), diff, addrs: lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, vote: p.vote, ready: p.ready, team: p.team })), results,
     mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime, map: currentMap(currentMode()) };
 }
 function broadcastLobby() { broadcast(lobbyState()); }
@@ -177,6 +177,15 @@ function onMessage(cl, txt) {
     cl.loadout = Sim.cleanLoadout(m.l); broadcastLobby();
   } else if (m.t === 'ready' && phase === 'lobby' && step === 'garage') {
     cl.ready = !!m.on; checkReady(); broadcastLobby();
+  } else if (m.t === 'team' && phase === 'lobby' && [-1, 0, 1].includes(m.v)) {
+    // ball teams: anyone picks their own; the host can also move someone else (m.id)
+    const who = m.id !== undefined && isHost ? players().find(p => p.id === m.id) : cl;
+    if (who && !(who.ready && who !== cl)) { who.team = m.v; broadcastLobby(); }
+  } else if (m.t === 'shuffle' && isHost && phase === 'lobby') {
+    // random but balanced: shuffle the drivers, then alternate
+    const r = racersOf().sort(() => Math.random() - 0.5);
+    r.forEach((p, i) => { p.team = i % 2; });
+    broadcastLobby();
   } else if (m.t === 'step' && isHost && phase === 'lobby' && STEPS.includes(m.s)) {
     setStep(m.s); broadcastLobby();
   } else if (m.t === 'kick' && isHost) {
@@ -225,7 +234,7 @@ function startRace() {
   if (!racers.length) { send(host(), { t: 'notice', txt: 'Il faut au moins un pilote pour lancer la course.' }); return; }
   const mode = currentMode();
   raceMap = currentMap(mode);
-  race = Sim.createRace(mapFor(mode, raceMap), { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime });
+  race = Sim.createRace(mapFor(mode, raceMap), { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout, team: p.team })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime });
   for (const p of players()) { p.input = {}; p.queue = []; p.ack = 0; p.nextSq = undefined; p.starving = false; p.starveAt = []; p.wantRocket = p.wantRear = false; }
   phase = 'race'; finishDeadline = null; results = null; ending = false; paused = false;
   broadcastLobby();
