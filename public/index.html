@@ -1805,6 +1805,7 @@ const trackPads = trackSet.ardoise.pads;
 let arenaSolidMeshes = [];
 const ventGlowMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
 let barrelIM = null;
+let arenaTex = null;
 function buildArenaScenery(AR, arenaRoot) {
   const arenaSolidMeshes = [];
   let barrelIM = null;
@@ -1837,23 +1838,171 @@ function buildArenaScenery(AR, arenaRoot) {
   // solids: deck, slab, ramps, jump ramps, cover; ramps are boxes whose top follows the slope
   const deckMat = stdMat({ color: 0x3d434c, roughness: 0.6, metalness: 0.5 }), rampMat = stdMat({ color: 0x5b6169, roughness: 0.55, metalness: 0.5 });
   const kickMat = stdMat({ color: 0xc89a2c, roughness: 0.6, metalness: 0.3 });
+  const edgeStripe = new THREE.MeshBasicMaterial({ map: stripeTex }), boatMat = stdMat({ color: 0xffffff, vertexColors: true, roughness: 0.7, metalness: 0.3, side: THREE.DoubleSide });
   const bunkerMat = stdMat({ map: concreteTex, color: 0x8c877d, roughness: 0.95 });
   const coverCols = [0x7a2e22, 0x24505c, 0x4d4f52, 0x2f4a33], coverMats = coverCols.map(c => stdMat({ color: c, roughness: 0.75, metalness: 0.4 }));
   // scrapyard: piles of crushed, rusted wrecks and walls of old tyres
   const wreckMats = [0x9a5a3a, 0x7a6a5a, 0x8a4a3a, 0x5a6a68].map(c => stdMat({ map: concreteTex, color: c, roughness: 0.85, metalness: 0.55 })), tyreMat = stdMat({ color: 0x1c1c1e, roughness: 0.95, metalness: 0.05 });
   const topOf = (sd, x, z) => { if (!sd.ax) return sd.h1; const t = clamp(((sd.ax === 'z' ? z : x) - sd.a0) / (sd.a1 - sd.a0), 0, 1); return sd.h0 + (sd.h1 - sd.h0) * t; };
-  AR.solids.forEach((sd, k) => {
-    const g = new THREE.BoxGeometry(sd.x1 - sd.x0, 1, sd.z1 - sd.z0), pa = g.attributes.position;
-    const cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
-    for (let v = 0; v < pa.count; v++) {
-      const x = cx + pa.getX(v), z = cz + pa.getZ(v);
-      pa.setXYZ(v, x, pa.getY(v) > 0 ? topOf(sd, x, z) : sd.b, z);
+  // ---- what each block really is: the collision box stays, the drawing becomes an object ----
+  const T_ = (w, h, draw, rx = 1, ry = 1) => { const [c, g] = cv(w, h); draw(g, w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); return t; };
+  const tex = arenaTex || (arenaTex = {
+    // shipping container side: corrugated ribs, a little rust and grime (tinted by the material colour)
+    corr: T_(128, 64, (g, w, h) => { g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { g.fillStyle = '#e6e6e6'; g.fillRect(x, 0, 3, h); g.fillStyle = '#8e8e8e'; g.fillRect(x + 5, 0, 2, h); } g.fillStyle = 'rgba(90,50,30,.35)'; for (let i = 0; i < 14; i++) g.fillRect(Math.random() * w, Math.random() * h * 0.5, rnd(1, 3), rnd(6, 30)); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 3); g.fillRect(0, h - 4, w, 4); }),
+    // container doors: two leaves, four locking bars, handles
+    door: T_(128, 128, (g, w, h) => { g.fillStyle = '#c4c4c4'; g.fillRect(0, 0, w, h); g.fillStyle = '#7a7a7a'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.fillRect(0, 0, 6, h); g.fillRect(w - 6, 0, 6, h); g.fillRect(w / 2 - 1, 0, 2, h); g.fillStyle = '#555'; for (const x of [22, 44, 84, 106]) { g.fillRect(x, 6, 4, h - 12); g.fillRect(x - 3, 60, 10, 5); } g.fillStyle = 'rgba(90,50,30,.3)'; for (let i = 0; i < 10; i++) g.fillRect(Math.random() * w, Math.random() * h, rnd(1, 3), rnd(5, 20)); }),
+    // ramps: steel diamond plate
+    plate: T_(64, 64, (g, w, h) => { g.fillStyle = '#8a8d92'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8; x < w; x += 16) { g.fillStyle = '#b4b7bc'; g.fillRect(x + 2, y + 3, 9, 2); g.fillStyle = '#5c5f64'; g.fillRect(x + 2, y + 5, 9, 1); } speckle(g, w, h, 120, ['#6c6f74', '#9a9da2']); }),
+    // kickers: worn planks
+    plank: T_(64, 64, (g, w, h) => { for (let y = 0; y < h; y += 16) { g.fillStyle = ['#7a5a3a', '#6a4c30', '#82603e', '#5e4228'][y / 16 % 4]; g.fillRect(0, y, w, 15); g.fillStyle = '#2e2216'; g.fillRect(0, y + 15, w, 1); g.fillRect((y * 7) % w, y, 1, 15); } speckle(g, w, h, 150, ['#4a3420', '#8a6a48']); }),
+    // furnaces: soot-black brick
+    brick: T_(64, 64, (g, w, h) => { g.fillStyle = '#2a201c'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) for (let x = (y / 8 % 2) * 8 - 8; x < w; x += 16) { g.fillStyle = ['#5a2e22', '#4a2620', '#62362a', '#3e221c'][Math.floor(Math.random() * 4)]; g.fillRect(x + 1, y + 1, 14, 6); } }),
+    // concrete with formwork lines and stains
+    conc: T_(64, 64, (g, w, h) => { g.fillStyle = '#8a8680'; g.fillRect(0, 0, w, h); speckle(g, w, h, 400, ['#77736d', '#9a968f', '#6a6660']); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 31, w, 1); g.fillRect(31, 0, 1, h); g.fillStyle = 'rgba(40,30,20,.15)'; g.fillRect(0, h - 10, w, 10); })
+  });
+  // a box whose texture keeps its real size (1 repeat = tile metres) on every face
+  const boxUV = (w, h, d, tile) => { const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]]; for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) { const i = f * 4 + v; uv.setXY(i, uv.getX(i) * dims[f][0] / tile, uv.getY(i) * dims[f][1] / tile); } return g; };
+  const mesh = (g, m, x, y, z, ry = 0, rx = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz, 'YXZ'); return add(o); };
+  const steelDark = stdMat({ color: 0x2c2f34, roughness: 0.55, metalness: 0.7 }), rail = stdMat({ color: 0xd8a41e, roughness: 0.5, metalness: 0.4 });
+  const plateMat = stdMat({ map: tex.plate, roughness: 0.45, metalness: 0.75 }), plankMat = stdMat({ map: tex.plank, roughness: 0.9 });
+  const concMat = stdMat({ map: tex.conc, roughness: 0.95 }), brickMat = stdMat({ map: tex.brick, roughness: 0.95 });
+  const contCols2 = [0x9a3a28, 0x2e6474, 0x6e7072, 0xa8862e, 0x3e6440, 0x7e4a2c, 0x2a3e66];
+  const corrMats = contCols2.map(c => stdMat({ map: tex.corr, color: c, roughness: 0.65, metalness: 0.45 })), doorMats = contCols2.map(c => stdMat({ map: tex.door, color: c, roughness: 0.65, metalness: 0.45 }));
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0xff7a24 });
+  const wedge = (sd, mat, tile) => {
+    const w = sd.x1 - sd.x0, d = sd.z1 - sd.z0, g = boxUV(w, 1, d, tile), pa = g.attributes.position, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
+    for (let v = 0; v < pa.count; v++) { const x = cx + pa.getX(v), z = cz + pa.getZ(v); pa.setXYZ(v, x, pa.getY(v) > 0 ? topOf(sd, x, z) : sd.b, z); }
+    g.computeVertexNormals(); return add(new THREE.Mesh(g, mat));
+  };
+  // a shipping container (l along its length axis), doors at one end
+  const container = (x, z, l, wd, h, alongX, ci) => {
+    const w = alongX ? l : wd, d = alongX ? wd : l;
+    mesh(boxUV(w - 0.06, h, d - 0.06, 2.6), corrMats[ci], x, h / 2, z);
+    const dg = new THREE.PlaneGeometry(wd - 0.2, h - 0.15), s = srand() < 0.5 ? 1 : -1;
+    if (alongX) mesh(dg, doorMats[ci], x + s * (l / 2 - 0.02), h / 2, z, s * PI / 2); else mesh(dg, doorMats[ci], x, h / 2, z + s * (l / 2 - 0.02), s > 0 ? 0 : PI);
+    // corner posts and a top rail: the steel frame every container has
+    for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) mesh(new THREE.BoxGeometry(0.16, h, 0.16), steelDark, x + ox * (w / 2 - 0.08), h / 2, z + oz * (d / 2 - 0.08));
+  };
+  // a concrete road barrier (the sloped "jersey" profile), in 3 m sections
+  const barrier = (sd) => {
+    const alongX = sd.x1 - sd.x0 >= sd.z1 - sd.z0, L = alongX ? sd.x1 - sd.x0 : sd.z1 - sd.z0, S = alongX ? sd.z1 - sd.z0 : sd.x1 - sd.x0, h = sd.h1;
+    const sh = new THREE.Shape([[-S / 2, 0], [S / 2, 0], [S * 0.3, h * 0.28], [S * 0.16, h], [-S * 0.16, h], [-S * 0.3, h * 0.28]].map(p => new THREE.Vector2(p[0], p[1])));
+    const n = Math.max(1, Math.round(L / 3)), seg = L / n, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
+    for (let i = 0; i < n; i++) {
+      const g = new THREE.ExtrudeGeometry(sh, { depth: seg - 0.08, bevelEnabled: false }); g.translate(0, 0, -(seg - 0.08) / 2);
+      const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * 0.5, uv.getY(k) * 0.5);
+      const t = -L / 2 + (i + 0.5) * seg;
+      mesh(g, concMat, alongX ? cx + t : cx, 0, alongX ? cz : cz + t, alongX ? PI / 2 : 0).rotation.z = srnd(-0.02, 0.02);
     }
-    g.computeVertexNormals();
-    const top = Math.max(sd.h0, sd.h1);
-    const big = (sd.x1 - sd.x0) * (sd.z1 - sd.z0) > 100;
-    const mat = sd.ax ? (top < 2 ? kickMat : rampMat) : sd.k === 'bunker' ? bunkerMat : sd.k === 'wreck' ? wreckMats[k % wreckMats.length] : sd.k === 'tyre' ? tyreMat : sd.k === 'deck' || big ? deckMat : coverMats[k % coverMats.length];
-    add(new THREE.Mesh(g, mat));
+  };
+  // stacks of old tyres
+  const tyreGeo = new THREE.CylinderGeometry(0.46, 0.46, 0.3, 12);
+  const tyres = (sd) => {
+    const alongX = sd.x1 - sd.x0 >= sd.z1 - sd.z0, L = alongX ? sd.x1 - sd.x0 : sd.z1 - sd.z0, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2, n = Math.round(L / 0.95);
+    for (let i = 0; i < n; i++) { const t = -L / 2 + (i + 0.5) * L / n, hN = 3 + (srand() < 0.5 ? 1 : 0); for (let k = 0; k < hN; k++) mesh(tyreGeo, tyreMat, (alongX ? cx + t : cx) + srnd(-0.06, 0.06), 0.15 + k * 0.3, (alongX ? cz : cz + t) + srnd(-0.06, 0.06)); }
+  };
+  // a scaffold platform: the deck, I-beam legs, cross braces; a bridge (tunnel slab) gets beams below and handrails
+  const scaffold = (sd) => {
+    const w = sd.x1 - sd.x0, d = sd.z1 - sd.z0, h = sd.h1, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2, b = sd.b || 0;
+    mesh(boxUV(w, Math.min(0.5, h - b), d, 2), deckMat, cx, h - Math.min(0.5, h - b) / 2, cz);
+    if (b > 0) {
+      const alongX = w > d;
+      for (let t = 1.5; t < (alongX ? w : d); t += 3) mesh(new THREE.BoxGeometry(alongX ? 0.3 : w, 0.45, alongX ? d : 0.3), steelDark, alongX ? sd.x0 + t : cx, h - 0.72, alongX ? cz : sd.z0 + t);
+      for (const s of [-1, 1]) {   // handrails along the long sides
+        const L = alongX ? w : d;
+        mesh(new THREE.BoxGeometry(alongX ? L : 0.08, 0.08, alongX ? 0.08 : L), rail, alongX ? cx : cx + s * (w / 2 - 0.1), h + 1.0, alongX ? cz + s * (d / 2 - 0.1) : cz);
+        for (let t = 0; t <= L; t += 2.5) mesh(new THREE.BoxGeometry(0.07, 1.0, 0.07), rail, alongX ? sd.x0 + t : cx + s * (w / 2 - 0.1), h + 0.5, alongX ? cz + s * (d / 2 - 0.1) : sd.z0 + t);
+      }
+      return;
+    }
+    // legs every ~6 m along the edges, with a diagonal brace in every bay
+    const legs = (x0, z0, x1, z1) => {
+      const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 6)), ang = Math.atan2(x1 - x0, z1 - z0);
+      for (let i = 0; i <= n; i++) mesh(new THREE.BoxGeometry(0.36, h - 0.5, 0.36), steelDark, x0 + (x1 - x0) * i / n, (h - 0.5) / 2, z0 + (z1 - z0) * i / n);
+      for (let i = 0; i < n; i++) {
+        const mx = x0 + (x1 - x0) * (i + 0.5) / n, mz = z0 + (z1 - z0) * (i + 0.5) / n, bl = L / n, len = Math.hypot(bl, h - 0.5);
+        mesh(new THREE.BoxGeometry(0.12, len, 0.12), steelDark, mx, (h - 0.5) / 2, mz, ang, Math.atan2(bl, h - 0.5) * (i % 2 ? 1 : -1));
+      }
+    };
+    const o = 0.05;
+    legs(sd.x0 - o, sd.z0 - o, sd.x1 + o, sd.z0 - o); legs(sd.x0 - o, sd.z1 + o, sd.x1 + o, sd.z1 + o);
+    legs(sd.x0 - o, sd.z0 - o, sd.x0 - o, sd.z1 + o); legs(sd.x1 + o, sd.z0 - o, sd.x1 + o, sd.z1 + o);
+    // the space under the deck: dark sheeting, so you can't see through the legs
+    mesh(boxUV(w - 0.3, h - 0.5, d - 0.3, 2.6), steelDark, cx, (h - 0.5) / 2, cz);
+  };
+  // a ramp: diamond plate, kerb rails along both sides
+  const ramp = (sd) => {
+    wedge(sd, plateMat, 2);
+    const alongX = sd.ax === 'x', run = sd.a1 - sd.a0, rise = sd.h1 - sd.h0, len = Math.hypot(run, rise), ang = Math.atan2(rise, Math.abs(run)) * Math.sign(run);
+    const mid = (sd.a0 + sd.a1) / 2, my = (sd.h0 + sd.h1) / 2 + 0.14;
+    for (const e of alongX ? [sd.z0 + 0.15, sd.z1 - 0.15] : [sd.x0 + 0.15, sd.x1 - 0.15]) {
+      if (alongX) mesh(new THREE.BoxGeometry(len, 0.28, 0.3), edgeStripe, mid, my, e, 0, 0, ang);
+      else mesh(new THREE.BoxGeometry(0.3, 0.28, len), edgeStripe, e, my, mid, 0, -ang, 0);
+    }
+  };
+  const kicker = (sd) => {
+    wedge(sd, plankMat, 2);
+    const hiX = sd.ax === 'x', a = sd.h1 > sd.h0 ? sd.a1 : sd.a0, top = Math.max(sd.h0, sd.h1);
+    if (hiX) mesh(new THREE.BoxGeometry(0.3, 0.1, sd.z1 - sd.z0), edgeStripe, a - Math.sign(a - (sd.a0 + sd.a1) / 2) * 0.15, top + 0.02, (sd.z0 + sd.z1) / 2);
+    else mesh(new THREE.BoxGeometry(sd.x1 - sd.x0, 0.1, 0.3), edgeStripe, (sd.x0 + sd.x1) / 2, top + 0.02, a - Math.sign(a - (sd.a0 + sd.a1) / 2) * 0.15);
+  };
+  // a furnace: soot-black brick, a glowing mouth facing the middle, a chimney
+  const furnace = (sd) => {
+    const w = sd.x1 - sd.x0, d = sd.z1 - sd.z0, h = sd.h1, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
+    mesh(boxUV(w, h, d, 2), brickMat, cx, h / 2, cz);
+    const s = cx > 0 ? -1 : 1;
+    mesh(new THREE.PlaneGeometry(d * 0.45, h * 0.32), glowMat, cx + s * (w / 2 + 0.02), h * 0.3, cz, s > 0 ? PI / 2 : -PI / 2);
+    mesh(new THREE.CylinderGeometry(Math.min(w, d) * 0.22, Math.min(w, d) * 0.28, 7, 12), brickMat, cx, h + 3.5, cz);
+    mesh(new THREE.BoxGeometry(w + 0.3, 0.3, d + 0.3), steelDark, cx, h + 0.15, cz);
+  };
+  // a concrete bunker: formwork concrete, a dark firing slit, a roof lip
+  const bunker = (sd) => {
+    const w = sd.x1 - sd.x0, d = sd.z1 - sd.z0, h = sd.h1, b = sd.b || 0, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
+    mesh(boxUV(w, h - b, d, 3), concMat, cx, (h + b) / 2, cz);
+    if (!b) for (const s of [-1, 1]) { if (w > d) mesh(new THREE.BoxGeometry(w * 0.6, 0.22, 0.06), steelDark, cx, h - 0.6, cz + s * (d / 2 + 0.02)); else mesh(new THREE.BoxGeometry(0.06, 0.22, d * 0.6), steelDark, cx + s * (w / 2 + 0.02), h - 0.6, cz); }
+    mesh(new THREE.BoxGeometry(w + 0.25, 0.18, d + 0.25), concMat, cx, h + 0.09, cz);
+  };
+  // a fishing boat run aground, tilted, half sunk in the ground; hull built section by section
+  const boat = (sd) => {
+    const w = sd.x1 - sd.x0, d = sd.z1 - sd.z0, alongX = w > d, len = (alongX ? w : d) + 1, beam = (alongX ? d : w) * 1.05, depth = sd.h1 + 1.5, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
+    const N = 16, M = 10, pos = [], col = [], idx = [], c = new THREE.Color();
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, z = -len / 2 + t * len, hb = beam / 2 * (t < 0.45 ? 1 - 0.18 * (1 - t / 0.45) ** 2 : Math.sqrt(Math.max(0.004, 1 - ((t - 0.45) / 0.55) ** 1.6))), top = depth + 1.8 * t ** 2.5, bot = 1.6 * t ** 2;
+      for (let j = 0; j <= M; j++) {
+        const a = -PI / 2 + PI * j / M, y = bot + (top - bot) * Math.pow(1 - Math.cos(a), 0.55);
+        pos.push(hb * Math.sin(a), y, z);
+        c.setHex(y > top - 0.35 ? 0xd8d2c4 : y > depth * 0.45 ? 0x1e3c5e : 0x7a2c1e).multiplyScalar(0.8 + 0.2 * Math.sin(i * 1.7 + j)); col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b2 = a + M + 1; idx.push(a, b2, a + 1, a + 1, b2, b2 + 1); }
+    // transom (the flat stern)
+    const sc = pos.length / 3; pos.push(0, depth * 0.6, -len / 2); c.setHex(0x1e3c5e); col.push(c.r, c.g, c.b);
+    for (let j = 0; j < M; j++) idx.push(sc, j + 1, j);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const grp = new THREE.Group(); grp.position.set(cx, -0.9, cz); grp.rotation.set(-0.05, (alongX ? PI / 2 : 0) + 0.06, 0.2, 'YXZ'); add(grp);
+    const hm = new THREE.Mesh(g, boatMat); grp.add(hm);
+    const dk = new THREE.Mesh(new THREE.BoxGeometry(beam * 0.92, 0.12, len * 0.62), plankMat); dk.position.set(0, depth - 0.05, -len * 0.12); grp.add(dk);
+    const wh = new THREE.Mesh(boxUV(beam * 0.6, 2.2, 3.2, 2.6), corrMats[2]); wh.position.set(0, depth + 1.1, -len * 0.18); grp.add(wh);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(beam * 0.62, 0.6, 3.25), steelDark); win.position.set(0, depth + 1.65, -len * 0.18); grp.add(win);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6, 8), steelDark); mast.position.set(0, depth + 3, len * 0.12); grp.add(mast);
+    const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 5, 6), steelDark); boom.position.set(0, depth + 2.2, len * 0.12 - 2); boom.rotation.x = PI / 2 - 0.35; grp.add(boom);
+  };
+  AR.solids.forEach((sd, k) => {
+    const top = Math.max(sd.h0, sd.h1), w = sd.x1 - sd.x0, d = sd.z1 - sd.z0, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
+    if (sd.ax) return top < 2 ? kicker(sd) : ramp(sd);
+    if (sd.k === 'wreck') return add(new THREE.Mesh(boxUV(w - 0.6, top, d - 0.6, 2), wreckMats[k % wreckMats.length])).position.set(cx, top / 2, cz);
+    if (sd.k === 'tyre') return tyres(sd);
+    if (sd.k === 'boat') return boat(sd);
+    if (sd.k === 'furnace') return furnace(sd);
+    if (sd.k === 'bunker') return bunker(sd);
+    if (sd.k === 'deck' || (!sd.k && w * d > 100)) return scaffold(sd);
+    if (top <= 1.4) return barrier(sd);
+    // everything else that hides a car: shipping containers, laid end to end, side by side when wide
+    const alongX = w >= d, L = alongX ? w : d, S = alongX ? d : w, n = Math.max(1, Math.round(L / 6.1)), m = Math.max(1, Math.round(S / 2.7));
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const t = -L / 2 + (i + 0.5) * L / n, u = -S / 2 + (j + 0.5) * S / m;
+      container(alongX ? cx + t : cx + u, alongX ? cz + u : cz + t, L / n, S / m, top, alongX, Math.floor(srand() * contCols2.length));
+    }
   });
   // piles of wrecks: crushed car shells stacked four high around each pile's core, all in one instanced mesh
   const wrecks = AR.solids.filter(sd => sd.k === 'wreck');
@@ -1875,7 +2024,7 @@ function buildArenaScenery(AR, arenaRoot) {
   // yellow-and-black edges around platform and hill tops
   const edgeMat = new THREE.MeshBasicMaterial({ map: stripeTex });
   for (const sd of AR.solids) {
-    if (sd.ax || sd.k === 'bunker' || sd.b > 0 || ((sd.x1 - sd.x0) * (sd.z1 - sd.z0) <= 100 && sd.k !== 'deck')) continue;
+    if (sd.ax || sd.b > 0 || !(sd.k === 'deck' || (!sd.k && (sd.x1 - sd.x0) * (sd.z1 - sd.z0) > 100))) continue;
     const y = sd.h1 + 0.03, w = sd.x1 - sd.x0, d = sd.z1 - sd.z0, cx = (sd.x0 + sd.x1) / 2, cz = (sd.z0 + sd.z1) / 2;
     for (const [bw, bd, x, z] of [[w, 0.5, cx, sd.z0 + 0.25], [w, 0.5, cx, sd.z1 - 0.25], [0.5, d, sd.x0 + 0.25, cz], [0.5, d, sd.x1 - 0.25, cz]]) add(new THREE.Mesh(new THREE.BoxGeometry(bw, 0.06, bd), edgeMat)).position.set(x, y, z);
   }
@@ -1930,7 +2079,8 @@ function buildArenaScenery(AR, arenaRoot) {
     cont.setMatrixAt(n, dummy.matrix); cont.setColorAt(n, new THREE.Color(contCols[Math.floor(srand() * contCols.length)])); n++;
   }
   cont.count = n; arenaRoot.add(cont);
-  mergeScenery(arenaRoot.children.filter(o => o.isMesh && !o.isInstancedMesh), arenaRoot);
+  mergeScenery(arenaRoot.children.filter(o => (o.isMesh && !o.isInstancedMesh) || o.isGroup), arenaRoot);
+  for (const o of arenaRoot.children.slice()) if (o.isGroup && !o.children.length) arenaRoot.remove(o);
   for (const o of arenaRoot.children) if (o.isMesh && !o.isInstancedMesh && o.material !== ventGlowMat) arenaSolidMeshes.push(o);
   // destructible barrels
   barrelIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.6, 0.6, 1.3, 12), stdMat({ color: 0xffffff, roughness: 0.6, metalness: 0.5 }), AR.barrels.length);

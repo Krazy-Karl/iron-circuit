@@ -80,6 +80,13 @@ mines, fumée, flash) et plaques au sol. Six modes :
 
   Toutes ont des tonneaux explosifs. L'Arène ronde n'est plus un mode à part : c'est une carte
   d'arène comme les autres.
+
+  Les obstacles sont de vrais objets, pas des blocs : conteneurs ondulés avec leurs portes,
+  glissières en béton, rampes en tôle striée bordées de jaune et noir, tremplins en planches,
+  plateformes sur échafaudage, passerelles à garde-corps, bunkers à meurtrière, fours en briques
+  avec cheminée et bouche incandescente, piles d'épaves, murs de pneus, et un chalutier échoué
+  à La Casse. Les formes de collision n'ont pas changé : seul l'habillage est nouveau, fusionné
+  par matériau pour rester aussi léger qu'avant.
 - **Balle** : façon foot en voitures. Deux équipes (orange contre bleu, 3 contre 3 avec
   les IA), un ballon géant et un but à chaque bout du stade. On pousse le ballon avec la
   voiture, et **tes tirs et tes roquettes le poussent aussi** (ils ne font pas de dégâts
