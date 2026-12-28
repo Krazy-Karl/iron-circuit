@@ -2465,7 +2465,7 @@ if (!window.THREE || !S) { $('joinNote').textContent = 'Les fichiers du jeu sont
 const C = S.C, F = S.F, FL = S.FL, clamp = S.clamp, wrapA = S.wrapA;
 const PI = Math.PI, TAU = PI * 2;
 const rnd = (a, b) => a + Math.random() * (b - a);
-const fmtTime = t => { const m = Math.floor(t / 60), s = t - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
+const fmtTime = t => { const d = Math.round(Math.max(0, t) * 10), m = Math.floor(d / 600), s = (d - m * 600) / 10; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); };
 const ordinal = n => n === 1 ? '1er' : n + 'e';
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 const store = {
