@@ -164,7 +164,7 @@ function cleanLoadout(l) {
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const BALL_GUN = 'mg';
-const MODES = ['race', 'arena', 'ball', 'hill', 'surv'];   // (the round arena, once a mode, is now an arena map)
+const MODES = ['race', 'arena', 'ball', 'hill', 'surv', 'train'];   // (the round arena, once a mode, is now an arena map)
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
 // Ball teams (0 orange, 1 blue). prefs: one entry per human, 0, 1 or -1 (no preference).
@@ -699,10 +699,10 @@ const ARENAS = { cour: { name: 'La Cour', desc: 'Plateformes aux grilles brûlan
   casse: { name: 'La Casse', desc: 'De jour, des allées étroites entre les tas d’épaves, deux grues en hauteur, une butte de voitures broyées au centre.' },
   ring: { name: 'Arène ronde', desc: 'Un grand cercle sans obstacle : rien pour se cacher, tout dans l’esquive.' } };
 // which maps each mode offers (the first is the default)
-const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ball: ['stadium'], hill: Object.keys(ARENAS), surv: Object.keys(ARENAS) };
+const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ball: ['stadium'], hill: Object.keys(ARENAS), surv: Object.keys(ARENAS), train: Object.keys(ARENAS) };
 // king of the hill and survival are played on the arena maps: which map family a mode/map pair uses
 // (the round arena is one of the arena maps, but built differently: its own family 'ring')
-const mapMode = (mode, id) => mode === 'arena' || mode === 'hill' || mode === 'surv' ? (id === 'ring' ? 'ring' : 'arena') : mode;
+const mapMode = (mode, id) => mode === 'arena' || mode === 'hill' || mode === 'surv' || mode === 'train' ? (id === 'ring' ? 'ring' : 'arena') : mode;
 const MAP_NAMES = { stadium: 'Stade' };
 for (const k in TRACKS) MAP_NAMES[k] = TRACKS[k].name;
 for (const k in ARENAS) MAP_NAMES[k] = ARENAS[k].name;
@@ -1037,12 +1037,14 @@ function createRace(T, opts) {
   const ARENA_MODE = T.kind === 'arena', ARM = ARENA_MODE ? C.ARENA_ARM : C.ARM_DELAY, BALL = !!T.ball;
   const HILL = ARENA_MODE && !BALL && opts.rules === 'hill', SURV = ARENA_MODE && !BALL && opts.rules === 'surv';
   // free-for-all arena: a bounty on the leader's head, worth a second kill to whoever takes it
-  const BOUNTY = ARENA_MODE && !BALL && !HILL && !SURV;
+  // training: the player cannot be hurt and never runs out of ammo; the other cars are unarmed targets
+  const TRAIN = ARENA_MODE && !BALL && opts.rules === 'train';
+  const BOUNTY = ARENA_MODE && !BALL && !HILL && !SURV && !TRAIN;
   const ELIM = !ARENA_MODE && !!opts.elim, EVENTS = !ARENA_MODE && !!opts.events;
   const R = {
     mode: HILL ? 'hill' : SURV ? 'surv' : ARENA_MODE ? T.mode : 'race', over: false, warned: 0, vent: 0,
     elim: ELIM, events: EVENTS, zone: null, wave: 0, lives: C.SURV_LIVES, waveT: 3, elimNext: C.ARM_DELAY + C.ELIM_T, elimN: 0, rx: null, rxNext: C.ARM_DELAY + 20 + Math.random() * 20, rxLast: '',
-    timeLimit: TIMES.includes(+opts.time) ? +opts.time : BALL ? C.BALL_TIME : C.ARENA_TIME,
+    timeLimit: opts.rules === 'train' ? 3600 : TIMES.includes(+opts.time) ? +opts.time : BALL ? C.BALL_TIME : C.ARENA_TIME,
     ball: BALL ? { x: 0, y: C.BALL_R, z: 0, vx: 0, vy: 0, vz: 0, last: null } : null, score: [0, 0], goalT: 0, ot: false,
     barrels: ARENA_MODE ? T.barrels.map(b => ({ x: b[0], z: b[1], y: b[2] || 0, hp: 20, alive: true, t: 0, by: null })) : [],
     cars: [], bullets: [], rockets: [], proj: [], mines: [], slicks: [], puffs: [], events: [],
@@ -1277,7 +1279,7 @@ function createRace(T, opts) {
     return true;
   }
   function damage(c, amt, src) {
-    if (BALL) return;
+    if (BALL || (TRAIN && c.human)) return;
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
     if (SURV && src && src !== c && src.side === c.side) return;   // survival: humans together against the AI
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
@@ -1604,6 +1606,17 @@ function createRace(T, opts) {
     }
   }
   // Arena AI: hunt a target (circling it), grab pads when hurt, wander otherwise; steer around cover.
+  // training: swap weapons on the fly ("gun|rocket|item") and keep the racks full
+  function trainKit(c, wp) {
+    if (typeof wp === 'string' && wp !== c.trainWp) {
+      const [g, r, it] = wp.split('|');
+      if (GUNS[g] && ROCKETS[r] && ITEMS[it]) {
+        c.trainWp = wp; const L = c.loadout = Object.assign({}, c.loadout, { gun: g, rocket: r, item: it });
+        c.gun = carGun(L); c.rkt = ROCKETS[r]; c.item = it; c.rear = it; c.heat = 0; c.overheat = 0; c.beamL = 0; c.teth = null;
+      }
+    }
+    c.rockets = Math.max(c.rockets, ammoMax(c.rkt) + c.ammoB); c.rear = c.item; c.rearN = Math.max(c.rearN, REAR_N[c.item] || 1);
+  }
   function aiArena(c, dt, armed) {
     const a = c.ai, spd = c.vF;
     const ctl = { throttle: true, brake: false, steer: 0, drift: false, turbo: false };
@@ -1953,12 +1966,13 @@ function createRace(T, opts) {
         ctl = { throttle: !!inp.th, brake: !!inp.br, steer: clamp(+inp.st || 0, -1, 1), drift: !!inp.dr, turbo: !!inp.tu, jump: !!inp.ju };
         if (typeof inp.ay === 'number' && isFinite(inp.ay)) c.aimYaw = inp.ay;
         if (typeof inp.ap === 'number' && isFinite(inp.ap)) c.aimPitch = inp.ap;
+        if (TRAIN) trainKit(c, inp.wp);
         if (c.alive && R.raceTime >= ARM) {
           if (inp.fi) fireGun(c, 1, typeof inp.vt === 'number' && isFinite(inp.vt) ? clamp(R.tick - inp.vt, 0, MAX_REW) : 0);
           if (inp.rk) fireRocket(c, inp.lk);
           if (inp.re) useRear(c);
         }
-      } else ctl = (BALL ? aiBall : ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive);
+      } else { ctl = (BALL ? aiBall : ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive && !TRAIN); if (TRAIN) { ctl.turbo = false; ctl.throttle = ctl.throttle && c.vF < 15; } }
       const rate = c.gun.turn * (c.human ? 1 : 1.25);
       const arc = gunArc(c.gun), aim = c.gun.mount === 'fixed' ? c.h + fixedAssist(c) : c.aimYaw;
       const relT = clamp(wrapA(aim - c.h), -arc, arc), relC = clamp(wrapA(c.turretYaw - c.h), -arc, arc);
@@ -2135,8 +2149,8 @@ function createRace(T, opts) {
     // arena: time limit or kill target
     if (ARENA_MODE && R.phase === 'race' && !R.over && !(R.goalT > 0)) {
       const left = R.timeLimit - R.raceTime;
-      if (left <= 30 && R.warned < 1 && !SURV) { R.warned = 1; ev({ e: 'left', s: 30 }); }
-      if (left <= 10 && R.warned < 2 && !SURV) { R.warned = 2; ev({ e: 'left', s: 10 }); }
+      if (left <= 30 && R.warned < 1 && !SURV && !TRAIN) { R.warned = 1; ev({ e: 'left', s: 30 }); }
+      if (left <= 10 && R.warned < 2 && !SURV && !TRAIN) { R.warned = 2; ev({ e: 'left', s: 10 }); }
       if (BALL) {
         if (left <= 0 && R.score[0] !== R.score[1]) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
         else if (left <= 0 && !R.ot) { R.ot = true; ev({ e: 'ot' }); }
@@ -2145,7 +2159,7 @@ function createRace(T, opts) {
       } else {
         const top = R.cars.reduce((m, c) => Math.max(m, score(c)), -1e9);
         if (HILL) hillStep(dt);
-        if (left <= 0 || top >= (HILL ? C.HILL_PTS : C.ARENA_PTS)) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
+        if (left <= 0 || (!TRAIN && top >= (HILL ? C.HILL_PTS : C.ARENA_PTS))) { R.over = true; R.phase = 'done'; ev({ e: 'over' }); }
       }
     }
     if (!ARENA_MODE && R.phase === 'race' && !R.over) { if (ELIM) elimStep(); if (EVENTS) eventStep(dt); }

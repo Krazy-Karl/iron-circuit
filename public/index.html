@@ -69,6 +69,12 @@ body.racing #game{cursor:none}
 .slot.empty b{color:var(--dim)}
 .slot.flash{border-color:var(--sodium)}
 #feed{top:calc(16px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);display:grid;gap:4px;justify-items:center;width:min(520px,60vw);z-index:6}
+#trainBox{left:16px;bottom:calc(150px + env(safe-area-inset-bottom,0px));width:min(330px,40vw);background:rgba(8,9,12,.72);padding:10px 12px;display:grid;gap:7px;font-size:13px;line-height:1.3;z-index:5}
+#trainBox[hidden]{display:none}
+#trainBox b{display:block;font-size:12px;letter-spacing:.12em;color:#ffb22e}
+#trainBox kbd{font:700 11px/1 inherit;border:1px solid #6a675e;padding:1px 5px;margin-right:6px;color:#ece6d6}
+#trainBox span{color:#b9b4a6}
+body.touch #trainBox{display:none}
 #feed div{font-size:18px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;background:rgba(8,9,12,.7);padding:4px 14px;animation:feedIn .18s ease-out;text-align:center}
 #feed .good{color:var(--sodium)}
 #feed .bad{color:var(--blood)}
@@ -370,6 +376,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   <div id="spect" class="hud" hidden>Spectateur</div>
   <div id="pausedBanner" class="hud" hidden>PARTIE EN PAUSE PAR L’HÔTE</div>
   <div id="feed" class="hud"></div>
+  <div id="trainBox" class="hud" hidden></div>
   <div id="hit" class="hud"></div>
   <div id="blindFx" class="hud"></div>
 </div>
@@ -453,6 +460,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
         <button type="button" data-m="arena"><b>Arène</b><span>Match à mort dans la Cour ou le Dépôt. 10 points par destruction, 5 par assistance, 1 par 50 dégâts. Premier à 100.</span><i class="vc"></i></button>
         <button type="button" data-m="ball"><b>Balle</b><span>Deux équipes, un ballon géant, des buts. Tes tirs poussent le ballon, Espace pour sauter.</span><i class="vc"></i></button>
         <button type="button" data-m="hill"><b>Roi de la colline</b><span>Une zone qui change de place toutes les 40 s. 1 point par seconde seul dedans, 5 par destruction. Premier à 100.</span><i class="vc"></i></button>
+        <button type="button" data-m="train"><b>Entraînement</b><span>Des voitures cibles qui roulent sans tirer, toi invulnérable et sans limite de munitions. Touches 1, 2, 3 pour changer d’arme principale, secondaire et objet.</span><i class="vc"></i></button>
         <button type="button" data-m="surv"><b>Survie</b><span>Tous les joueurs ensemble contre des vagues d’IA de plus en plus fortes. Vies partagées : tenez le plus longtemps possible.</span><i class="vc"></i></button>
       </div>
       <div class="diff lanOnly">
@@ -651,7 +659,7 @@ const ARS = {}; for (const id of S.MAP_LIST.arena) if (S.mapMode('arena', id) ==
 const T = TRK.ardoise, AR = ARS.cour, RG = S.buildRing(), STD = S.buildStadium();
 const MAPS = { race: T, arena: AR, ring: RG, ball: STD };
 const getMap = (mode, id) => { id = S.cleanMap(mode, id); mode = S.mapMode(mode, id); return mode === 'race' ? TRK[id] : mode === 'arena' ? ARS[id] : MAPS[mode] || T; };
-const MODE_NAME = { race: 'Course', arena: 'Arène', ring: 'Arène ronde', ball: 'Balle', hill: 'Roi de la colline', surv: 'Survie' };
+const MODE_NAME = { race: 'Course', arena: 'Arène', ring: 'Arène ronde', ball: 'Balle', hill: 'Roi de la colline', surv: 'Survie', train: 'Entraînement' };
 let MAP = T, MODE = 'race', MAPID = 'ardoise', RULES = 'race';   // MODE: the map family (race, arena, ring, ball); RULES: the game mode played on it
 const isArena = () => MODE !== 'race';
 const armDelay = () => isArena() ? C.ARENA_ARM : C.ARM_DELAY;
@@ -3510,9 +3518,9 @@ function onLobby(m) {
   $('roptBox').hidden = m.mode !== 'race';
   document.querySelectorAll('#roptSeg button').forEach(b => { b.setAttribute('aria-pressed', String(!!m[b.dataset.k])); b.disabled = !isHost; });
   $('roptNote').textContent = [m.elim ? 'Élimination : toutes les ' + C.ELIM_T + ' s, le dernier est éliminé, jusqu’au dernier survivant.' : '', m.events ? 'Événements : pluie, portion de piste en feu ou caisse spéciale en pleine course.' : ''].filter(Boolean).join(' ') || 'Course normale en ' + ((S.TRACKS[m.map] || {}).laps || C.LAPS) + ' tours.';
-  $('aiBox').hidden = m.mode === 'surv';
+  $('aiBox').hidden = m.mode === 'surv' || m.mode === 'train';
   fillMapSeg($('mapSeg'), m.mode, m.map, !isHost, id => act('map', { m: id }));
-  $('timeBox').hidden = m.mode === 'race' || m.mode === 'surv';
+  $('timeBox').hidden = m.mode === 'race' || m.mode === 'surv' || m.mode === 'train';
   document.querySelectorAll('#timeSeg button').forEach(b => { b.setAttribute('aria-pressed', String(+b.dataset.t === m.time)); b.disabled = !isHost; });
   document.querySelectorAll('#aiSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.a === m.ai)); b.disabled = !isHost; });
   document.querySelectorAll('#lobbySeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.diff)); b.disabled = !isHost; });
@@ -3658,6 +3666,7 @@ function onStart(m) {
   myCar = cars.find(c => c.mine) || null;
   $('posBox').querySelector('small').textContent = '/' + cars.length;
   if (myCar) { $('slotRocket').querySelector('.lbl').textContent = LO_ROCKET_HUD[myCar.loadout.rocket] || S.ROCKETS[myCar.loadout.rocket].name.toUpperCase(); myStats = S.carStats(myCar.loadout); }
+  trainPanel();
   curSnap = null; snaps = []; clockOff = null; pending.length = 0; pc.valid = false; stepAcc = 0;
   H.standings.textContent = ''; standRows.length = 0;
   for (const c of cars) {
@@ -4128,6 +4137,7 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'KeyE' && driving()) rearCount++;
+  if (RULES === 'train' && driving() && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) trainSwap(+e.code.slice(5));
   if (e.code === 'KeyC' && driving() && curSnap) { lookOff = 0; lookPitch = 0.14; }
   if (e.code === 'KeyB' && driving() && MODE === 'ball') { ballCam = !ballCam; store.set('ironcircuit.ballcam', ballCam ? 'on' : 'off'); lookOff = 0; feed(ballCam ? 'Caméra balle' : 'Caméra voiture', ''); }
   if (e.key && e.key.toLowerCase() === 'm') { sfx.init(); feed(sfx.toggleMute() ? 'Son coupé' : 'Son activé', ''); }
@@ -4187,6 +4197,26 @@ function updateLock(dt) {
 }
 addEventListener('contextmenu', e => { if (e.target === canvas || driving()) e.preventDefault(); });
 const k = c => keys.has(c);
+// training: cycle a weapon, rebuild my car so the new gun shows, keep the prediction in step
+function trainSwap(slot) {
+  if (!myCar) return;
+  const list = slot === 1 ? Object.keys(S.GUNS) : slot === 2 ? Object.keys(S.ROCKETS) : Object.keys(S.ITEMS), key = slot === 1 ? 'gun' : slot === 2 ? 'rocket' : 'item';
+  const lo = Object.assign({}, myCar.loadout); lo[key] = list[(list.indexOf(lo[key]) + 1) % list.length];
+  const old = myCar, fresh = buildCar({ color: old.color, mine: true, car: lo.car, gun: lo.gun, rocket: lo.rocket }), own = new Set(Object.keys(fresh));
+  for (const k of Object.keys(old)) if (!own.has(k)) fresh[k] = old[k];
+  fresh.loadout = lo; scene.remove(old.g);
+  cars[cars.indexOf(old)] = fresh; myCar = fresh; myStats = S.carStats(lo);
+  for (const r of standRows) if (r.c === old) r.c = fresh;
+  $('slotRocket').querySelector('.lbl').textContent = LO_ROCKET_HUD[lo.rocket] || S.ROCKETS[lo.rocket].name.toUpperCase();
+  const it = slot === 1 ? S.GUNS[lo.gun] : slot === 2 ? S.ROCKETS[lo.rocket] : S.ITEMS[lo.item];
+  feed(it.name, 'good'); trainPanel();
+}
+function trainPanel() {
+  const box = $('trainBox'); box.hidden = !(RULES === 'train' && myCar);
+  if (box.hidden) return;
+  const L = myCar.loadout, row = (k, lbl, it) => '<div><b><kbd>' + k + '</kbd>' + lbl + ' : ' + it.name.toUpperCase() + '</b><span>' + (it.desc || '') + '</span></div>';
+  box.innerHTML = row(1, 'Principale', S.GUNS[L.gun]) + row(2, 'Secondaire', S.ROCKETS[L.rocket]) + row(3, 'Objet E', S.ITEMS[L.item]);
+}
 function readInput() {
   if (!$('pause').hidden) return { th: 0, br: 0, st: 0, dr: 0, ju: 0, tu: 0, fi: 0, ay: r3(aimYaw), ap: r3(aimPitch) };
   const kst = (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0);
@@ -4198,7 +4228,7 @@ function readInput() {
     ju: (k('Space') || gp.a || tc.dr) && MODE === 'ball' ? 1 : 0,
     tu: k('ShiftLeft') || k('ShiftRight') || gp.tu || tc.tu ? 1 : 0,
     fi: mouseDown || gp.fi || tc.fi ? 1 : 0,
-    ay: r3(aimYaw), ap: r3(aimPitch), lk: lockFire
+    ay: r3(aimYaw), ap: r3(aimPitch), lk: lockFire, wp: RULES === 'train' && myCar ? myCar.loadout.gun + '|' + myCar.loadout.rocket + '|' + myCar.loadout.item : undefined
   };
 }
 document.addEventListener('pointerlockchange', () => {
@@ -5485,7 +5515,7 @@ function updateHUD(dt) {
     });
     drawMinimap();
   }
-  const arena = isArena(), ball = MODE === 'ball', left = Math.max(0, (curSnap.tl || C.ARENA_TIME) - rt);
+  const arena = isArena(), ball = MODE === 'ball', left = RULES === 'train' ? rt : Math.max(0, (curSnap.tl || C.ARENA_TIME) - rt);
   if (ball) {
     const sc = curSnap.sc || [0, 0], box = $('scoreBox'); box.hidden = false;
     $('sc0').textContent = sc[0]; $('sc1').textContent = sc[1];
@@ -5499,8 +5529,8 @@ function updateHUD(dt) {
   if (hudT <= 0) {
   hudT = 0.05;
   H.pos.textContent = rank.indexOf(myCar) + 1;
-  $('hLapLbl').textContent = ball ? 'BUTS' : RULES === 'surv' ? 'VAGUE' : arena ? 'SCORE' : 'TOUR';
-  H.lap.textContent = ball ? String(p.kills) : RULES === 'surv' ? String((curSnap.sv || [0])[0]) : arena ? p.score + '/' + (RULES === 'hill' ? C.HILL_PTS : C.ARENA_PTS) : curSnap.el ? String(Math.max(1, Math.floor(p.progress / N) + 1)) : Math.min(LAPS, Math.max(1, Math.floor(p.progress / N) + 1)) + '/' + LAPS;
+  $('hLapLbl').textContent = ball ? 'BUTS' : RULES === 'surv' ? 'VAGUE' : RULES === 'train' ? 'CIBLES' : arena ? 'SCORE' : 'TOUR';
+  H.lap.textContent = ball || RULES === 'train' ? String(p.kills) : RULES === 'surv' ? String((curSnap.sv || [0])[0]) : arena ? p.score + '/' + (RULES === 'hill' ? C.HILL_PTS : C.ARENA_PTS) : curSnap.el ? String(Math.max(1, Math.floor(p.progress / N) + 1)) : Math.min(LAPS, Math.max(1, Math.floor(p.progress / N) + 1)) + '/' + LAPS;
   H.time.textContent = fmtTime(arena ? (ball && curSnap.ot ? rt - (curSnap.tl || 0) : left) : p.finished ? p.finishTime : rt);
   const a = Math.max(0, Math.ceil(p.armor)), mx = myCar.maxArmor || 100, pct = a / mx * 100;
   H.armor.style.width = pct + '%'; H.armor.classList.toggle('low', pct <= 30); H.armorN.textContent = a + (p.shield > 0 ? ' +' + p.shield + ' · ' + Math.ceil(p.shieldT) + ' s' : '');
