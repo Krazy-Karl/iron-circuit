@@ -194,6 +194,12 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
 - La course se termine quand tous les joueurs ont passé la ligne. Quand le premier
   joueur arrive, les autres ont **45 secondes** pour finir, sinon ils sont « non classés ».
 - Si un joueur quitte la partie, l'IA prend le volant de sa voiture.
+- **Ralenti de fin** : quand le match se termine, le moment décisif repasse au ralenti
+  (0,4×) pendant quelques secondes, caméra en orbite : la dernière destruction en arène,
+  colline et survie, le dernier but en Balle, la dernière élimination, ou le premier à
+  passer la ligne en course. `Échap`, `Entrée`, `Espace` ou « Passer » vont directement
+  aux résultats ; Réglages → « Ralenti de fin » le coupe. Il est rejoué sur chaque écran à
+  partir de ce qui y a été affiché : rien de plus ne passe par le réseau. Pas de ralenti si l'hôte arrête la partie.
 - **L'hôte peut mettre en pause ou arrêter la partie** : `Échap` (ou `P`) ouvre son menu,
   avec « Mettre la partie en pause pour tous » (tout se fige chez tout le monde, un bandeau
   l'indique, le chrono s'arrête) et « Arrêter la partie » (deux clics pour confirmer) :

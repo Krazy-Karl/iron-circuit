@@ -273,6 +273,11 @@ body.ballmode .hud-bl .gauge:first-child,body.ballmode #slotRear{display:none}
 #scoreBox .t0{background:#ff6a1a}#scoreBox .t1{background:#2f6fd6}
 #scoreBox span{font-size:18px;letter-spacing:.08em;color:#ece6d6}
 body.ink #scoreBox{background:#f4f1ea;color:#0a0a0b;border:3px solid #0a0a0b}body.ink #scoreBox span{color:#0a0a0b}
+#replay{position:fixed;inset:0;z-index:30;pointer-events:none}
+#replay .rbar{position:absolute;left:0;right:0;top:0;height:9vh;background:#000}#replay .rbar.b{top:auto;bottom:0}
+#replay .rtag{position:absolute;left:24px;top:calc(9vh + 14px);margin:0;font:400 34px/1 var(--f-display);color:var(--sodium);letter-spacing:.08em}
+#replay .rtag span{display:block;font:600 17px/1.3 var(--f-ui);color:var(--bone);letter-spacing:.04em;margin-top:6px}
+#replay button{position:absolute;right:20px;bottom:calc(9vh + 14px);pointer-events:auto}
 #ruleBox{position:fixed;top:14px;left:50%;transform:translateX(-50%);font:700 22px/1.15 "Saira Condensed","Arial Narrow",sans-serif;letter-spacing:.06em;padding:6px 16px;background:rgba(10,11,14,.72);border-radius:6px;pointer-events:none;text-align:center;white-space:nowrap;color:var(--bone)}
 #ruleBox small{display:block;font-size:15px;font-weight:600;color:var(--dim);letter-spacing:.04em}
 #ruleBox.warn{color:var(--sodium)}#ruleBox.bad{color:#ff5a3a;border:2px solid #ff5a3a}
@@ -397,6 +402,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
 </div>
 <div id="rotateHint" hidden><div>TOURNE TON APPAREIL EN PAYSAGE<small>Le jeu se joue à l’horizontale.</small></div></div>
 <div id="countdown" hidden></div>
+<div id="replay" hidden><div class="rbar"></div><div class="rbar b"></div><p class="rtag">RALENTI <span id="replayWhat"></span></p><button type="button" class="btn ghost" id="replaySkip">Passer ▸</button></div>
 
 <div id="join" class="overlay">
   <div class="panel">
@@ -2738,7 +2744,8 @@ const settings = {
   quality: store.get('ironcircuit.quality') || 'auto',
   style: store.get('ironcircuit.style') === 'ink' ? 'ink' : 'classic',
   mblur: store.get('ironcircuit.mblur') === null || store.get('ironcircuit.mblur') === undefined ? store.get('ironcircuit.quality') !== 'low' && !matchMedia('(pointer: coarse)').matches : store.get('ironcircuit.mblur') === '1',
-  ctrl: ['auto', 'kbm', 'pad', 'touch'].includes(store.get('ironcircuit.ctrl')) ? store.get('ironcircuit.ctrl') : 'auto'
+  ctrl: ['auto', 'kbm', 'pad', 'touch'].includes(store.get('ironcircuit.ctrl')) ? store.get('ironcircuit.ctrl') : 'auto',
+  replay: store.get('ironcircuit.replay') === 'off' ? 'off' : 'on'
 };
 if (!['auto', 'low', 'med', 'high', 'ultra'].includes(settings.quality)) settings.quality = 'auto';
 // graphics presets; materials and antialiasing are chosen when the page loads
@@ -4534,6 +4541,7 @@ function readyLine(m) {
 }
 function onLobby(m) {
   lastLobby = m; hostId = m.host;
+  if (replay.on && m.phase !== 'race') return;
   const isHost = SOLO || (myId !== null && m.host === myId), meP = meIn(m), ids = racerIds(m);
   const meRacer = !!meP && ids.has(meP.id), meReady = !!(meP && meP.ready);
   cdEnd = m.cd === null || m.cd === undefined ? null : performance.now() + m.cd;
@@ -4687,6 +4695,7 @@ function syncLineup(m) {
 /* ---------- race ---------- */
 const standRows = [];
 function onStart(m) {
+  replay.abort(); replay.reset();
   if (garageOpen) closeGarage();
   afterRace = false; cdEnd = null;
   setServerPaused(false);
@@ -4780,6 +4789,7 @@ const carById = id => cars[id];
 const REAR_INFO = { oil: 'HUILE', mines: 'MINES', smoke: 'FUMÉE', flash: 'FLASH' }, REAR_BY_CODE = [null, 'oil', 'mines', 'smoke', 'flash'];
 function handleEvent(e) {
   const mine = id => myCar && id === myCar.id;
+  replay.mark(e);
   switch (e.e) {
     case 'cd':
       if (e.n > 0) { showCountdown(String(e.n)); sfx.beep(false); }
@@ -4904,6 +4914,13 @@ function handleEvent(e) {
 }
 function showCountdown(txt) { const cd = $('countdown'); cd.hidden = false; cd.textContent = ''; const s = document.createElement('span'); s.textContent = txt; cd.appendChild(s); }
 function onResults(m) {
+  if (replay.on) return;
+  if (garageOpen) closeGarage();
+  endRaceView();
+  if (!m.stopped && cars.length && replay.start(() => showResults(m))) { mode = 'replay'; afterRace = true; showOnly(null); return; }
+  showResults(m);
+}
+function showResults(m) {
   mode = 'results'; afterRace = true;
   if (garageOpen) closeGarage();
   endRaceView();
@@ -5011,6 +5028,89 @@ function renderSeason(list) {
   });
 }
 $('seasonReset').addEventListener('click', () => { if (SOLO) { soloSeason = {}; renderSeason([]); } else wsSend({ t: 'seasonReset' }); });
+/* ================= Slow-motion replay of the decisive moment =================
+   Every frame of the race stores the drawn pose of each car (and the ball) for the last 4 s.
+   A kill, a goal, an elimination or the first finish marks a moment: 0.6 s later the frames
+   around it are copied. When the match ends, that moment plays again at 0.4x before the results. */
+const replay = (() => {
+  const KEEP = 4, PRE = 2.2, POST = 0.6, SPEED = 0.4;
+  let buf = [], evs = [], moment = null, pend = null, play = null;
+  const F_ = ['x', 'y', 'z', 'h', 'tur', 'tp', 'vF', 'vL', 'steer', 'armor'];
+  function grab(t0, t1) { return { frames: buf.filter(f => f.t >= t0 && f.t <= t1), evs: evs.filter(e => e.t >= t0 && e.t <= t1) }; }
+  return {
+    get on() { return !!play; },
+    reset() { buf = []; evs = []; moment = null; pend = null; },
+    // called by handleEvent: what counts as decisive in this mode
+    mark(e) {
+      const t = time;
+      if (e.e === 'boom') evs.push({ t, x: e.x, y: e.y || 0, z: e.z, b: e.b || 1 });
+      let focus = null, what = '';
+      if (e.e === 'kill' && RULES !== 'race') { focus = e.v; const k = e.k >= 0 && e.k !== e.v ? carById(e.k) : null; what = (k ? k.name + ' détruit ' : '') + carById(e.v).name + (k ? '' : ' se détruit'); }
+      else if (e.e === 'goal') { focus = 'ball'; const sc = e.c >= 0 ? carById(e.c) : null; what = 'But' + (sc ? ' de ' + sc.name : ''); }
+      else if (e.e === 'elim') { focus = e.c; what = carById(e.c).name + ' est éliminé'; }
+      else if (e.e === 'fin' && RULES === 'race' && !(moment && moment.fin) && !(pend && pend.fin)) { focus = e.c; what = carById(e.c).name + ' passe la ligne en premier'; }
+      if (focus === null) return;
+      if (moment && moment.fin) return;     // a race keeps its winner
+      pend = { t, focus, what, fin: e.e === 'fin' };
+    },
+    record() {
+      if (mode !== 'race' || !cars.length) return;
+      const f = { t: time, c: cars.map(c => { const s = c.st; if (!s) return null; const o = {}; for (const k of F_) o[k] = s[k] || 0; o.alive = s.alive; o.res = s.res; return o; }) };
+      if (MODE === 'ball' && ballS.have) f.b = [ballS.vis.x, ballS.vis.y, ballS.vis.z];
+      buf.push(f);
+      while (buf.length && buf[0].t < time - KEEP) buf.shift();
+      while (evs.length && evs[0].t < time - KEEP) evs.shift();
+      if (pend && time >= pend.t + POST) { moment = Object.assign(grab(pend.t - PRE, pend.t + POST), pend); pend = null; }
+    },
+    // returns true if a replay starts; done() runs when it ends or is skipped
+    start(done) {
+      if (pend) { moment = Object.assign(grab(pend.t - PRE, time), pend); pend = null; }
+      const M = moment; moment = null;
+      if (!M || M.frames.length < 20 || settings.replay === 'off') return false;
+      const fp = M.focus === 'ball' ? M.frames[M.frames.length - 1].b : M.frames[M.frames.length - 1].c[M.focus];
+      if (!fp) return false;
+      play = { M, t: M.frames[0].t, i: 0, ei: 0, done, ang: Math.atan2(camera.position.x - (fp.x ?? fp[0]), camera.position.z - (fp.z ?? fp[2])) };
+      $('replayWhat').textContent = M.what; $('replay').hidden = false;
+      for (const e of M.evs) e.done = false;
+      return true;
+    },
+    stop() { if (!play) return; const d = play.done; play = null; $('replay').hidden = true; if (d) d(); },
+    abort() { play = null; $('replay').hidden = true; },
+    frame(dt) {
+      const P = play; if (!P) return false;
+      const fr = P.M.frames; P.t += dt * SPEED;
+      while (P.i < fr.length - 2 && fr[P.i + 1].t <= P.t) P.i++;
+      const A = fr[P.i], B = fr[P.i + 1] || A, a = B.t > A.t ? clamp((P.t - A.t) / (B.t - A.t), 0, 1) : 0;
+      cars.forEach((c, k) => {
+        const p = A.c[k], q = B.c[k]; if (!p || !q || !c.st) return;
+        const s = c.st, jump = Math.hypot(q.x - p.x, q.z - p.z) > 12;
+        for (const key of F_) s[key] = jump ? q[key] : key === 'h' || key === 'tur' ? p[key] + wrapA(q[key] - p[key]) * a : p[key] + (q[key] - p[key]) * a;
+        s.alive = a < 0.5 ? p.alive : q.alive; s.res = p.res; s.invuln = 0; s.shield = 0; s.turbo = false; s.drifting = false; s.smokeT = 0; s.beam = 0;
+      });
+      if (A.b && B.b) { const ox = ballS.vis.x, oz = ballS.vis.z; ballS.vis.set(A.b[0] + (B.b[0] - A.b[0]) * a, A.b[1] + (B.b[1] - A.b[1]) * a, A.b[2] + (B.b[2] - A.b[2]) * a); placeBall(ox, oz); ballMesh.visible = ballShadow.visible = true; }
+      for (const e of P.M.evs) if (!e.done && e.t <= P.t) { e.done = true; explosion(e.x, e.z, e.b, e.y); }
+      // camera: a slow orbit around the focus, low and close
+      const cur = P.M.focus === 'ball' ? (A.b ? { x: ballS.vis.x, y: ballS.vis.y - C.BALL_R, z: ballS.vis.z } : null) : cars[P.M.focus] && cars[P.M.focus].st;
+      if (cur) {
+        P.ang += dt * 0.35;
+        const y0 = cur.y || 0, see = (ang, r) => !MAP.clearLine || MAP.clearLine(cur.x, cur.z, cur.x + Math.sin(ang) * r, cur.z + Math.cos(ang) * r, y0);
+        if (!P.picked) {   // start from the clearest side
+          P.picked = true;
+          for (let k = 0; k < 16; k++) { const a2 = P.ang + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * PI / 8; if (see(a2, 10) && see(a2 + 1, 10)) { P.ang = a2; break; } }
+        }
+        let r = P.M.focus === 'ball' ? 16 : 10, h = P.M.focus === 'ball' ? 6 : 3.6;
+        if (!see(P.ang, r)) { r = 6; if (!see(P.ang, r)) { r = 4; h = 12; } }   // blocked: closer, then from above
+        const tx = cur.x + Math.sin(P.ang) * r, ty = y0 + h, tz = cur.z + Math.cos(P.ang) * r;
+        if (!P.cp) P.cp = new THREE.Vector3(tx, ty, tz); else P.cp.lerp(tmpV.set(tx, ty, tz), Math.min(1, dt * 5));
+        camera.position.copy(P.cp);
+        camera.lookAt(cur.x, y0 + 1.2, cur.z);
+      }
+      if (P.t >= fr[fr.length - 1].t) this.stop();
+      return true;
+    }
+  };
+})();
+$('replaySkip').addEventListener('click', () => replay.stop());
 function endRaceView() {
   $('pause').hidden = true;
   $('hudRoot').hidden = true; $('cross').hidden = true; gunMark.hidden = true; $('countdown').hidden = true;
@@ -5787,6 +5887,9 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<div class="set"><span class="lbl">FLOU DE MOUVEMENT</span><span></span><div class="seg" data-mblur>' +
     '<button type="button" data-m="0">Non</button><button type="button" data-m="1">Oui</button></div>' +
     '<span class="note" style="grid-column:1/-1">Le décor file à grande vitesse, ta voiture reste nette. Pas en style Encre.</span></div>' +
+    '<div class="set"><span class="lbl">RALENTI DE FIN</span><span></span><div class="seg" data-replay>' +
+    '<button type="button" data-r="off">Non</button><button type="button" data-r="on">Oui</button></div>' +
+    '<span class="note" style="grid-column:1/-1">À la fin du match, le moment décisif repasse au ralenti (Échap ou Entrée pour passer).</span></div>' +
     '<div class="set"><span class="lbl">CONTRÔLES</span><span></span><div class="seg" data-ctrl>' +
     '<button type="button" data-c="auto">Auto</button><button type="button" data-c="kbm">Clavier + souris</button><button type="button" data-c="pad">Manette</button><button type="button" data-c="touch">Tactile</button></div>' +
     '<span class="note" style="grid-column:1/-1" data-cnote></span></div>';
@@ -5796,6 +5899,7 @@ function renderSettings() {
   document.querySelectorAll('[data-quality] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === settings.quality)));
   document.querySelectorAll('[data-style] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === settings.style)));
   document.querySelectorAll('[data-mblur] button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === '1') === settings.mblur)));
+  document.querySelectorAll('[data-replay] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === settings.replay)));
   document.querySelectorAll('[data-ctrl] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === settings.ctrl)));
   document.querySelectorAll('[data-cnote]').forEach(n => { n.textContent = { auto: 'Auto suit ce que tu touches : écran tactile, clavier et souris, ou manette.', kbm: 'Boutons tactiles cachés, touches du clavier affichées.', pad: 'Boutons de la manette affichés dans le jeu.', touch: 'Joystick et boutons à l’écran, pour téléphone et tablette.' }[settings.ctrl]; });
   document.querySelectorAll('[data-qnote]').forEach(n => { n.textContent = settings.quality !== QUALITY_LOADED ? 'Recharge la page pour appliquer complètement ce réglage.' : settings.quality === 'auto' ? 'Auto ajuste la résolution pour garder 60 images/s.' : settings.quality === 'ultra' ? 'Prototype : piste mouillée avec reflets, halos lumineux. Demande une bonne carte graphique.' : 'Baisse la qualité si le jeu saccade.'; });
@@ -5822,6 +5926,10 @@ document.querySelectorAll('[data-ctrl] button').forEach(b => b.addEventListener(
 document.querySelectorAll('[data-mblur] button').forEach(b => b.addEventListener('click', () => {
   settings.mblur = b.dataset.m === '1'; store.set('ironcircuit.mblur', b.dataset.m); renderSettings();
 }));
+document.querySelectorAll('[data-replay] button').forEach(b => b.addEventListener('click', () => {
+  settings.replay = b.dataset.r; store.set('ironcircuit.replay', b.dataset.r); renderSettings();
+}));
+addEventListener('keydown', e => { if (replay.on && ['Escape', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); replay.stop(); } }, true);
 renderSettings();
 
 /* ================= Interpolation & prediction ================= */
@@ -6426,7 +6534,7 @@ function ceilingAt(x, z, y) {
 }
 // (test hook: screenshots can place the camera)
 let camOverride = null;
-window.ironDebug = { map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local };
+window.ironDebug = { replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local };
 function updateCamera(dt, time) {
   if (camOverride) { camOverride(camera); return; }
   let focus = null;
@@ -6887,10 +6995,11 @@ function frame(now) {
   netTick(dt);
   if (mode === 'race') interp(now);
   partScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * PI / 360));
+  const rp = replay.frame(dt);
   updateVisuals(dt, time);
   ruleFx.frame(dt, time);
-  updateBall(dt);
-  updateCamera(dt, time);
+  if (!rp) { updateBall(dt); updateCamera(dt, time); }
+  replay.record();
   wind(dt); groundLines();
   if (mode === 'race') {
     updateAim(); updateGunMark(); updateHUD(dt); updateLock(dt);
