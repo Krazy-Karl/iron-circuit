@@ -29,6 +29,13 @@ mines, fumée, flash) et plaques au sol. Six modes :
     au-dessus de sa propre piste. Dans la boucle ouest, **deux itinéraires** : le grand tour rapide par
     l'extérieur (avec une bosse et des plaques), ou le slalom par l'intérieur, une épingle et des
     enchaînements serrés.
+  - **Le Grand Circuit** : le plus long (≈ 4,5 km, **2 tours**), le tracé d'un vrai circuit de
+    Grand Prix, en pleine campagne. Il est **semi-ouvert** : pas de murs. Sortir de la route
+    ralentit fort dans l'herbe ; le **lac** et le **ravin** détruisent la voiture ; plus loin, des
+    collines boisées trop raides marquent la limite. Couper à travers champs ne fait pas avancer
+    au classement. **Deux itinéraires** dans la grande ligne droite : la piste, ou la **voie des
+    stands** (sans limitation, avec un S et des piliers), plus deux raccourcis (dans l'épingle et
+    un chemin de service au nord).
 
   **Itinéraires** : une deuxième route aussi large que la piste (16 m), signalée par un portique
   « ITINÉRAIRE B ». Elle compte comme piste (pas de piliers, même revêtement, dessinée comme la piste
@@ -225,8 +232,10 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
 - Si un joueur quitte la partie, l'IA prend le volant de sa voiture.
 - **Ralenti de fin** : quand le match se termine, le moment décisif repasse au ralenti
   (0,4×) pendant quelques secondes, caméra en orbite : la dernière destruction en arène,
-  colline et survie, le dernier but en Balle, la dernière élimination, ou le premier à
-  passer la ligne en course. `Échap`, `Entrée`, `Espace` ou « Passer » vont directement
+  colline et survie, le dernier but en Balle. En course, c'est **le meilleur moment de toute la
+  course** : une arrivée serrée (moins de 1,2 s d'écart) passe avant tout, puis un doublé, une
+  destruction qui te concerne, le leader abattu, une voiture au lac ou au ravin. Une victoire
+  avec beaucoup d'avance ne repasse que s'il ne s'est rien passé d'autre. `Échap`, `Entrée`, `Espace` ou « Passer » vont directement
   aux résultats ; Réglages → « Ralenti de fin » le coupe. Il est rejoué sur chaque écran à
   partir de ce qui y a été affiché : rien de plus ne passe par le réseau. Pas de ralenti si l'hôte arrête la partie.
 - **L'hôte peut mettre en pause ou arrêter la partie** : `Échap` (ou `P`) ouvre son menu,
@@ -563,8 +572,9 @@ Si F3 affiche environ 30 images/s très régulières, c'est le navigateur ou Win
 **Le jeu rame ou saccade**
 - Appuie sur **F3** pendant la course : le panneau indique si le problème vient de
   l'affichage, du réseau ou du PC hôte, et quoi faire.
-- La **Qualité graphique** est sur **Auto** par défaut : la résolution baisse toute seule si
-  les images/s chutent. Si ça ne suffit pas, passe-la sur **Basse** (menu Échap) et recharge la page.
+- La **Qualité graphique** est sur **Auto** par défaut : quand les images/s chutent, les ombres
+  sautent d'abord, puis la résolution baisse (jamais sous 75 % sur téléphone, où l'image
+  deviendrait floue et pixelisée ; un téléphone démarre directement sans ombres). Si ça ne suffit pas, passe-la sur **Basse** (menu Échap) et recharge la page.
 - **Ultra** (prototype) : sol mouillé qui reflète la scène, halos autour des lumières,
   étalonnage façon film. Il dessine la scène deux fois : réservé aux bonnes cartes graphiques.
 - Sur le PC qui héberge, coche « Je regarde seulement » ou n'ouvre pas le jeu.

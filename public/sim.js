@@ -71,7 +71,15 @@ const TRACKS = {
   karting: { name: 'Le Karting', desc: 'Un circuit en 8 : on monte vers le pont et on passe au-dessus de sa propre piste. Dans la boucle ouest, deux itinéraires : le grand tour rapide par l’extérieur, ou le slalom par l’intérieur (épingle et enchaînements serrés).',
     ctrl: [[220,-32],[220,48],[212,120],[184,164],[140,172],[108,140],[72,88],[0,0],[-64,-76],[-120,-136],[-200,-152],[-260,-108],[-272,-32],[-256,72],[-204,142],[-120,152],[-60,76],[0,0],[60,-76],[104,-128],[160,-160],[208,-136],[224,-88]],
     hills: [[0,0],[200,0],[290,6.5],[360,6.5],[440,0],[540,0],[600,3],[700,3],[770,0],[1000,0],[1080,3.5],[1130,3.5],[1150,2.6,'l'],[1172,0.3,'l'],[1195,0],[1200,0]],
-    pads: [60, 200, 620, 960, 1040, 1150] }
+    pads: [60, 200, 620, 960, 1040, 1150] },
+  grandprix: { name: 'Le Grand Circuit', open: true, laps: 2, bound: 70,
+    desc: 'Le plus long : un vrai circuit de Grand Prix, semi-ouvert. Pas de murs : sortir de la route ralentit dans l’herbe, le lac et le ravin détruisent la voiture. Deux itinéraires dans la grande ligne droite (la piste ou la voie des stands), un chemin de service qui coupe la boucle et un raccourci dans le S.',
+    ctrl: [[-199,-315],[-157,-399],[-63,-556],[-10,-635],[42,-656],[95,-640],[126,-588],[168,-514],[197,-475],[229,-436],[263,-409],[278,-402],[299,-415],[320,-427],[352,-409],[378,-357],[386,-315],[368,-283],[284,-173],[158,-10],[126,2],[74,2],[37,-3],[-31,0],[-73,21],[-126,58],[-173,105],[-194,100],[-210,53],[-229,16],[-252,16],[-273,58],[-283,147],[-262,173],[-105,315],[74,483],[116,502],[152,494],[163,462],[166,420],[179,394],[210,383],[242,399],[247,441],[221,499],[189,557],[137,604],[74,623],[-52,635],[-210,650],[-262,635],[-294,599],[-315,525],[-336,420],[-346,284],[-357,242],[-380,200],[-378,147],[-359,95],[-362,42],[-388,0],[-397,-31],[-383,-68],[-346,-89],[-304,-115],[-262,-189]],
+    hills: [[0,0],[150,0],[420,0],[470,0],[540,2],[620,7],[650,7.5],[770,7.5],[800,6],[850,4],[870,4.3,'l'],[882,2.4,'l'],[930,0.5],[960,0],[1030,3],[1080,3],[1130,0],[1200,0]],
+    cuts: [[175, 402, 1, { wide: true, via: [[270,-388],[312,-320],[300,-280],[240,-266],[292,-224],[222,-196],[262,-148],[204,-112],[162,-66],[143,-46],[118,-36]], posts: [0.6, 0.67, 0.74, 0.81], prof: [[0.08, 0], [0.3, 5, 's'], [0.45, 5.2], [0.55, 0, 's']] }], [466, 534, 0.8, { posts: [0.3, 0.5, 0.7] }], [872, 958, 1, { via: [[-270, 575]] }]],
+    water: [[[-110,-670],[-30,-679],[50,-682],[120,-674],[180,-655],[226,-634],[275,-664],[230,-740],[90,-780],[-60,-770],[-140,-730]]],
+    voids: [[[412,-430],[414,-370],[413,-310],[400,-262],[440,-228],[492,-290],[497,-390],[462,-452]]],
+    pads: [80, 300, 560, 760, 900, 1060] }
 };
 const CTRL = [[-60,0],[60,0],[150,0],[200,20],[220,70],[200,120],[150,135],[110,170],[120,220],[170,250],[190,300],[150,345],[80,350],[20,320],[-10,260],[-60,230],[-120,250],[-170,220],[-190,160],[-160,100],[-180,50],[-150,5]];
 const COLORS = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8];
@@ -391,6 +399,24 @@ function buildTrack(THREE, id) {
     for (const sc of T.cuts) for (let j = 0, m = margin - C.HALF_W + sc.half, m2 = m * m; j < sc.M; j += 2) { const dx = x - sc.PX[j], dz = z - sc.PZ[j]; if (dx * dx + dz * dz < m2) return false; }
     return true;
   };
+  // semi-open circuits: no walls; off the road the car slows down, water and ravines destroy it,
+  // and far from any road the land rises into slopes nobody can climb (a hard limit)
+  T.open = !!def.open; T.laps = def.laps || C.LAPS; T.bound = def.bound || 70;
+  const polys = (list, kind) => (list || []).map(pts => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    return { pts, kind, x0, x1, z0, z1 };
+  });
+  T.hazards = polys(def.water, 'water').concat(polys(def.voids, 'void'));
+  T.hazardAt = (x, z) => {
+    for (const p of T.hazards) {
+      if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue;
+      let inside = false; const P = p.pts;
+      for (let a = 0, b = P.length - 1; a < P.length; b = a++) if ((P[a][1] > z) !== (P[b][1] > z) && x < (P[b][0] - P[a][0]) * (z - P[a][1]) / (P[b][1] - P[a][1]) + P[a][0]) inside = !inside;
+      if (inside) return p.kind;
+    }
+    return null;
+  };
   // concrete-and-steel drums standing on the road (a chicane): round obstacles
   T.drums = (def.drums || []).map(([i, lat]) => ({ i, lat, x: PX[i] + NX[i] * lat, z: PZ[i] + NZ[i] * lat, r: DRUM_R, y: H ? H[i] : 0 }));
   if (H) {
@@ -404,6 +430,14 @@ function buildTrack(THREE, id) {
       return sc.H[j] + (sc.H[k] - sc.H[j]) * Math.abs(f);
     };
     T.groundAt = (x, z, i) => {
+      if (T.open) {
+        const hz = T.hazards.length ? T.hazardAt(x, z) : null;
+        if (hz) return hz === 'water' ? -1.4 : -40;
+        const ni = T.nearest(x, z, i), out = Math.abs(T.lateral(x, z, ni)) - C.HALF_W - 0.4;
+        let g = hAt(x, z, ni);
+        if (T.cuts.length) { const h = T.inCut(x, z, 0); if (h && h.o <= 0.3 && out > 0) return laneH(h.sc, x, z, h.j); }
+        return out > 0 ? Math.max(0, g - out / T.EMB) : g;
+      }
       if (T.cuts.length) {
         const h = T.inCut(x, z, 0);
         // (i may be a car's progress index on a lane, not the sample under it: use the nearest one)
@@ -419,7 +453,7 @@ function buildTrack(THREE, id) {
       return (T.groundAt(c.x + fx, c.z + fz, c.idx) - T.groundAt(c.x - fx, c.z - fz, c.idx)) / 3;
     };
   }
-  T.collide = (c, onWall, dt) => { collideWalls(T, c, onWall); updateProgress(T, c); if (H) trackVertical(T, c, onWall, dt); };
+  T.collide = (c, onWall, dt) => { (T.open ? collideOpen : collideWalls)(T, c, onWall); updateProgress(T, c); if (H) trackVertical(T, c, onWall, dt); };
   // floor under a projectile (o.idx: its nearest-sample hint)
   T.floor = H ? o => T.groundAt(o.x, o.z, o.idx = T.nearest(o.x, o.z, o.idx, o.y)) : () => 0;
   // projectile vs walls; o carries a nearest-sample hint in o.idx
@@ -730,14 +764,16 @@ function carPhysics(T, c, ctl, dt, onWall) {
   const turbo = !air && ctl.turbo && c.nitro > 0.02 && vF > 2 && ctl.throttle;
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
   else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
-  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul;
+  const offK = !air && c.off ? c.off : 0;   // semi-open circuit: on the grass, gravel or sand
+  const maxF = (C.BASE_MAX * (c.spd || 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK);
   if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
-  vF -= vF * 0.06 * dt;
+  vF -= vF * (0.06 + 0.5 * offK) * dt;
   if (vF > maxF) vF -= (vF - maxF) * 2.2 * dt;
   let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1);
   if (ctl.drift) vF -= vF * 0.2 * dt;
+  if (offK) grip *= 1 - 0.45 * offK;
   if (c.oil > 0) grip = 0.45;
   if (air) grip = 0.3;
   else if (T.gradAt) vF -= SLOPE_G * T.gradAt(c) * dt;   // slower up the hill, faster down
@@ -818,6 +854,33 @@ function collideWalls(T, c, onWall) {
     if (onWall) onWall(c, vn, c.x + NX * s * C.CAR_R, c.z + NZ * s * C.CAR_R);
   }
 }
+// Semi-open circuit: nothing holds the car on the road. c.off (0..1) says how far onto the verge it
+// is (the physics slow it down there); c.hazard is set over water or a ravine. Far from every road
+// the ground rises into banks too steep to climb: there the car is pushed back like off a wall.
+const OPEN_VERGE = 3;
+function collideOpen(T, c, onWall) {
+  const i = T.nearest(c.x, c.z, c.idx, c.y), d = T.lateral(c.x, c.z, i);
+  let idx = i, out = Math.abs(d) - C.HALF_W, NX = T.NX[i], NZ = T.NZ[i], s = Math.sign(d);
+  c.dirt = false;
+  for (const p of T.drums) { let k = Math.abs(p.i - i); if (k > T.N / 2) k = T.N - k; if (k < 12 && Math.abs((c.y || 0) - p.y) < 2.5) pushOff(p, c, onWall, 0.85); }
+  if (out > 0 && T.cuts.length) {
+    const h = T.inCut(c.x, c.z, 0);
+    if (h && h.o < out) {
+      out = h.o; if (h.o < 1) { idx = h.sc.mapIdx(h.j); c.dirt = true; }
+      hitPosts(h.sc, h.j, c, onWall);
+      NX = h.sc.NX[h.j]; NZ = h.sc.NZ[h.j]; s = Math.sign(h.l);
+    }
+  }
+  c.idx = idx;
+  c.off = clamp(out / OPEN_VERGE, 0, 1);
+  c.hazard = T.hazards.length && out > 0 ? T.hazardAt(c.x, c.z) : null;
+  if (out > T.bound) {
+    const pen = out - T.bound;
+    c.x -= NX * s * pen; c.z -= NZ * s * pen;
+    const vn = (c.vx * NX + c.vz * NZ) * s;
+    if (vn > 0) { c.vx -= NX * s * vn * 1.3; c.vz -= NZ * s * vn * 1.3; c.vx *= 0.97; c.vz *= 0.97; if (onWall) onWall(c, vn, c.x, c.z); }
+  }
+}
 // concrete pillars on a shortcut: round obstacles, a hit is like hitting a wall
 function hitPosts(sc, j, c, onWall) {
   for (const p of sc.posts) if (Math.abs(j - p.j) <= 8) pushOff(p, c, onWall, 0.9);
@@ -856,6 +919,7 @@ function updateProgress(T, c) {
   const N = T.N;
   let d = c.idx - c.prevIdx;
   if (d < -N / 2) d += N; else if (d > N / 2) d -= N;
+  if (T.open && c.off > 0.5) d = clamp(d, -2, 2);
   c.progress += d; c.prevIdx = c.idx;
 }
 
@@ -1282,7 +1346,8 @@ function createRace(T, opts) {
       const dx = s.x - c.x, dz = s.z - c.z;
       if (dx * dx + dz * dz < 900 && s.owner !== c && dx * Math.sin(c.h) + dz * Math.cos(c.h) > 0) a.laneTarget = clamp(a.lane + (T.lateral(s.x, s.z, c.idx) > a.lane ? -5 : 5), -7, 7);
     }
-    const look = Math.floor(12 + Math.abs(spd) * 0.55);
+    // (look-ahead in samples, scaled so it is the same distance in metres on a long circuit)
+    const segK = T.SEG > 2 ? 1.75 / T.SEG : 1, look = Math.floor((12 + Math.abs(spd) * 0.55) * segK);
     // shortcuts: decide once per lap on the way in, then follow the lane to its end
     if (T.cuts.length && !c.finished) {
       const lap = Math.floor(c.progress / N);
@@ -1314,7 +1379,7 @@ function createRace(T, opts) {
       // lining up for a shortcut: stay near the middle so the entry is clean
       const lane = sc ? a.lane * 0.3 : a.lane;
       tx = T.PX[ti] + T.NX[ti] * lane; tz = T.PZ[ti] + T.NZ[ti] * lane;
-      const far = (c.idx + look * 2 + 20) % N;
+      const far = (c.idx + look * 2 + Math.round(20 * segK)) % N;
       bend = Math.abs(wrapA(T.tangAng(far) - T.tangAng(c.idx)));
     }
     let diff = wrapA(Math.atan2(tx - c.x, tz - c.z) - c.h);
@@ -1766,6 +1831,8 @@ function createRace(T, opts) {
       c.turretYaw = wrapA(c.h + relC + clamp(arc >= PI ? wrapA(relT - relC) : relT - relC, -rate * dt, rate * dt));
       c.turretPitch += clamp(clamp(c.aimPitch, C.PITCH_MIN, C.PITCH_MAX) - c.turretPitch, -1.6 * dt, 1.6 * dt);
       stepCar(c, c.alive ? ctl : NOCTL, dt);
+      // semi-open circuit: into the water, or down the ravine
+      if (c.alive && c.hazard && (c.hazard === 'water' || (c.y || 0) < -6)) { ev({ e: c.hazard === 'water' ? 'splash' : 'fall', x: r2(c.x), z: r2(c.z), c: c.id }); kill(c, null); }
     }
     carCollisions();
     if (BALL && R.phase !== 'countdown') ballStep(dt);
@@ -1942,7 +2009,7 @@ function createRace(T, opts) {
     if (!ARENA_MODE && R.phase === 'race') {
       for (const c of R.cars) {
         if (c.finished || c.out) continue;
-        if (!ELIM && c.progress >= C.LAPS * N) {
+        if (!ELIM && c.progress >= T.laps * N) {
           c.finished = true; c.finishTime = R.raceTime;
           ev({ e: 'fin', c: c.id });
         } else {
