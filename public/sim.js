@@ -76,7 +76,7 @@ const TRACKS = {
     desc: 'Le plus long : un vrai circuit de Grand Prix, semi-ouvert. Pas de murs : sortir de la route ralentit dans l’herbe, le lac et le ravin détruisent la voiture. Deux itinéraires dans la grande ligne droite (la piste ou la voie des stands), un chemin de service qui coupe la boucle et un raccourci dans le S.',
     ctrl: [[-199,-315],[-157,-399],[-63,-556],[-10,-635],[42,-656],[95,-640],[126,-588],[168,-514],[197,-475],[229,-436],[263,-409],[278,-402],[299,-415],[320,-427],[352,-409],[378,-357],[386,-315],[368,-283],[284,-173],[158,-10],[126,2],[74,2],[37,-3],[-31,0],[-73,21],[-126,58],[-173,105],[-194,100],[-210,53],[-229,16],[-252,16],[-273,58],[-283,147],[-262,173],[-105,315],[74,483],[116,502],[152,494],[163,462],[166,420],[179,394],[210,383],[242,399],[247,441],[221,499],[189,557],[137,604],[74,623],[-52,635],[-210,650],[-262,635],[-294,599],[-315,525],[-336,420],[-346,284],[-357,242],[-380,200],[-378,147],[-359,95],[-362,42],[-388,0],[-397,-31],[-383,-68],[-346,-89],[-304,-115],[-262,-189]],
     hills: [[0,0],[150,0],[420,0],[470,0],[540,2],[620,7],[650,7.5],[770,7.5],[800,6],[850,4],[870,4.3,'l'],[882,2.4,'l'],[930,0.5],[960,0],[1030,3],[1080,3],[1130,0],[1200,0]],
-    cuts: [[175, 402, 1, { wide: true, via: [[270,-388],[312,-320],[300,-280],[240,-266],[292,-224],[222,-196],[262,-148],[204,-112],[162,-66],[143,-46],[118,-36]], posts: [0.6, 0.67, 0.74, 0.81], prof: [[0.08, 0], [0.3, 5, 's'], [0.45, 5.2], [0.55, 0, 's']] }], [466, 534, 0.8, { posts: [0.3, 0.5, 0.7] }], [872, 958, 1, { via: [[-270, 575]] }]],
+    cuts: [[175, 402, 1, { wide: true, via: [[270,-388],[312,-320],[300,-280],[240,-266],[292,-224],[222,-196],[262,-148],[204,-112],[162,-66],[143,-46],[118,-36]], posts: [0.6, 0.67, 0.74, 0.81], prof: [[0.08, 0], [0.3, 5, 's'], [0.45, 5.2], [0.55, 0, 's']] }], [1078, 1136, 0.8, { posts: [0.25, 0.42, 0.58, 0.75] }], [872, 958, 1, { via: [[-270, 575]] }]],
     water: [[[-110,-670],[-30,-679],[50,-682],[120,-674],[180,-655],[226,-634],[275,-664],[230,-740],[90,-780],[-60,-770],[-140,-730]]],
     voids: [[[412,-430],[414,-370],[413,-310],[400,-262],[440,-228],[492,-290],[497,-390],[462,-452]]],
     pads: [80, 300, 560, 760, 900, 1060] }
@@ -265,7 +265,7 @@ function buildCut(T, a, b, k, spec) {
   // main-track sample that stands for a point of the shortcut (keeps lap progress counting)
   sc.mapIdx = j => (a + Math.round(((b - a + T.N) % T.N) * j / (M - 1))) % T.N;
   // pillars, alternating sides, spread over the middle of the lane; aiLat: the line that misses them
-  const nP = wide ? 0 : spec && spec.posts ? spec.posts.length : Math.max(2, Math.round(sc.len / 55));
+  const nP = wide && !(spec && spec.posts) ? 0 : spec && spec.posts ? spec.posts.length : Math.max(2, Math.round(sc.len / 55));
   sc.posts = [];
   for (let p = 0; p < nP; p++) {
     const j = Math.round(M * (spec && spec.posts ? spec.posts[p] : 0.25 + 0.5 * (nP === 1 ? 0.5 : p / (nP - 1)))), side = p % 2 ? -1 : 1;
@@ -863,11 +863,12 @@ function collideOpen(T, c, onWall) {
   let idx = i, out = Math.abs(d) - C.HALF_W, NX = T.NX[i], NZ = T.NZ[i], s = Math.sign(d);
   c.dirt = false;
   for (const p of T.drums) { let k = Math.abs(p.i - i); if (k > T.N / 2) k = T.N - k; if (k < 12 && Math.abs((c.y || 0) - p.y) < 2.5) pushOff(p, c, onWall, 0.85); }
+  // pillars: wherever the car is (a lane can run alongside the main road, where the road is nearer)
+  for (const sc of T.cuts) if (sc.posts && sc.posts.length) { const j = sc.nearest(c.x, c.z); if (j >= 0) hitPosts(sc, j, c, onWall); }
   if (out > 0 && T.cuts.length) {
     const h = T.inCut(c.x, c.z, 0);
     if (h && h.o < out) {
       out = h.o; if (h.o < 1) { idx = h.sc.mapIdx(h.j); c.dirt = true; }
-      hitPosts(h.sc, h.j, c, onWall);
       NX = h.sc.NX[h.j]; NZ = h.sc.NZ[h.j]; s = Math.sign(h.l);
     }
   }

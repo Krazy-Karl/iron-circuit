@@ -675,8 +675,12 @@ const settings = {
   style: store.get('ironcircuit.style') === 'ink' ? 'ink' : 'classic',
   mblur: store.get('ironcircuit.mblur') === null || store.get('ironcircuit.mblur') === undefined ? store.get('ironcircuit.quality') !== 'low' && !matchMedia('(pointer: coarse)').matches : store.get('ironcircuit.mblur') === '1',
   ctrl: ['auto', 'kbm', 'pad', 'touch'].includes(store.get('ironcircuit.ctrl')) ? store.get('ironcircuit.ctrl') : 'auto',
-  replay: store.get('ironcircuit.replay') === 'off' ? 'off' : 'on'
+  replay: store.get('ironcircuit.replay') === 'off' ? 'off' : 'on',
+  // images per second: auto = 30 on a phone or tablet (half the work: it heats far less), 60 elsewhere
+  fps: ['auto', '60', '30'].includes(store.get('ironcircuit.fps')) ? store.get('ironcircuit.fps') : 'auto'
 };
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+const fpsCap = () => settings.fps === '30' || (settings.fps === 'auto' && IS_TOUCH) ? 30 : 60;
 if (!['auto', 'low', 'med', 'high', 'ultra'].includes(settings.quality)) settings.quality = 'auto';
 // graphics presets; materials and antialiasing are chosen when the page loads
 const QUALITY = {
@@ -688,6 +692,7 @@ const QUALITY = {
   ultra: { ratio: 1.5, aa: false, pbr: true,  particles: 1,    cones: true,  boom: true,  pools: true, hq: true }
 };
 const Q = QUALITY[settings.quality], QUALITY_LOADED = settings.quality;
+if (Q.auto && IS_TOUCH) Q.particles = 0.5;   // phone: fewer particles (smoke and dust overdraw is costly on small GPUs)
 function stdMat(o) {
   if (Q.pbr) return new THREE.MeshStandardMaterial(o);
   const l = Object.assign({}, o); delete l.roughness; delete l.metalness;
@@ -953,7 +958,7 @@ const SKY_FS = [
   'uniform vec3 uTop, uMid, uHor, uFog, uSunDir, uSunCol; uniform float uNight, uCloud, uTime, uHdr; varying vec3 vDir;',
   'float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
   'float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }',
-  'float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += vn(p) * a; p *= 2.07; a *= 0.5; } return s; }',
+  'float fbm(vec2 p){ float a = 0.5, s = 0.0; for (int i = 0; i < ' + (matchMedia('(pointer: coarse)').matches ? 2 : 4) + '; i++) { s += vn(p) * a; p *= 2.07; a *= 0.5; } return s; }',
   'void main(){',
   '  vec3 d = normalize(vDir); float e = d.y;',
   '  vec3 c = mix(uHor, uMid, smoothstep(0.0, 0.2, e)); c = mix(c, uTop, smoothstep(0.2, 0.85, e));',
@@ -1509,9 +1514,9 @@ function buildTheme(Tk, root) {
     for (const sc of Tk.cuts) for (let j = 0; j < sc.M; j += 3) rp.push(sc.PX[j], sc.PZ[j], sc.half);
     const dRoad = (x, z) => { let m = 1e9; for (let q = 0; q < rp.length; q += 3) { const d = Math.hypot(x - rp[q], z - rp[q + 1]) - rp[q + 2]; if (d < m) m = d; } return m; };
     // rolling hills just past the limit, woods behind them
-    const hillM = M({ map: hillTex, color: 0x76844e, roughness: 1 }), hillGeo = new THREE.SphereGeometry(1, 16, 8, 0, TAU, 0, PI / 2);
+    const hillM = M({ map: hillTex, color: 0x76844e, roughness: 1 }), hillGeo = new THREE.SphereGeometry(1, 10, 5, 0, TAU, 0, PI / 2);
     const leaf = M({ color: 0x2e5428, roughness: 0.95 }), leaf2 = M({ color: 0x3e6a2e, roughness: 0.95 }), bark = M({ color: 0x4a3626, roughness: 1 });
-    const crown = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), ball = new THREE.IcosahedronGeometry(1, 0), trunk = new THREE.CylinderGeometry(0.12, 0.18, 1, 5).translate(0, 0.5, 0);
+    const crown = new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0), ball = new THREE.IcosahedronGeometry(1, 0), trunk = new THREE.CylinderGeometry(0.12, 0.18, 1, 5, 1, true).translate(0, 0.5, 0);
     const MAXH = 700, MAXT = 2600;
     const hills = new THREE.InstancedMesh(hillGeo, hillM, MAXH), firs = new THREE.InstancedMesh(crown, leaf, MAXT), oaks = new THREE.InstancedMesh(ball, leaf2, MAXT), trunks = new THREE.InstancedMesh(trunk, bark, MAXT * 2);
     const d3 = new THREE.Object3D(); let nh = 0, nf = 0, no = 0, nt = 0;
@@ -4520,6 +4525,9 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<div class="set"><span class="lbl">FLOU DE MOUVEMENT</span><span></span><div class="seg" data-mblur>' +
     '<button type="button" data-m="0">Non</button><button type="button" data-m="1">Oui</button></div>' +
     '<span class="note" style="grid-column:1/-1">Le décor file à grande vitesse, ta voiture reste nette. Pas en style Encre.</span></div>' +
+    '<div class="set"><span class="lbl">IMAGES / S</span><span></span><div class="seg" data-fps>' +
+    '<button type="button" data-f="auto">Auto</button><button type="button" data-f="60">60</button><button type="button" data-f="30">30</button></div>' +
+    '<span class="note" style="grid-column:1/-1">30 : deux fois moins de travail, le téléphone chauffe et se vide beaucoup moins, et l’image peut rester plus nette. Auto : 30 sur téléphone, 60 ailleurs. Jamais plus de 60 (les écrans 120 Hz ne doublent pas le travail).</span></div>' +
     '<div class="set"><span class="lbl">RALENTI DE FIN</span><span></span><div class="seg" data-replay>' +
     '<button type="button" data-r="off">Non</button><button type="button" data-r="on">Oui</button></div>' +
     '<span class="note" style="grid-column:1/-1">À la fin du match, le moment décisif repasse au ralenti (Échap ou Entrée pour passer).</span></div>' +
@@ -4532,6 +4540,7 @@ function renderSettings() {
   document.querySelectorAll('[data-quality] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === settings.quality)));
   document.querySelectorAll('[data-style] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === settings.style)));
   document.querySelectorAll('[data-mblur] button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === '1') === settings.mblur)));
+  document.querySelectorAll('[data-fps] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === settings.fps)));
   document.querySelectorAll('[data-replay] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === settings.replay)));
   document.querySelectorAll('[data-ctrl] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === settings.ctrl)));
   document.querySelectorAll('[data-cnote]').forEach(n => { n.textContent = { auto: 'Auto suit ce que tu touches : écran tactile, clavier et souris, ou manette.', kbm: 'Boutons tactiles cachés, touches du clavier affichées.', pad: 'Boutons de la manette affichés dans le jeu.', touch: 'Joystick et boutons à l’écran, pour téléphone et tablette.' }[settings.ctrl]; });
@@ -4558,6 +4567,9 @@ document.querySelectorAll('[data-ctrl] button').forEach(b => b.addEventListener(
 }));
 document.querySelectorAll('[data-mblur] button').forEach(b => b.addEventListener('click', () => {
   settings.mblur = b.dataset.m === '1'; store.set('ironcircuit.mblur', b.dataset.m); renderSettings();
+}));
+document.querySelectorAll('[data-fps] button').forEach(b => b.addEventListener('click', () => {
+  settings.fps = b.dataset.f; store.set('ironcircuit.fps', b.dataset.f); renderSettings(); fitRes();
 }));
 document.querySelectorAll('[data-replay] button').forEach(b => b.addEventListener('click', () => {
   settings.replay = b.dataset.r; store.set('ironcircuit.replay', b.dataset.r); renderSettings();
@@ -5181,7 +5193,7 @@ function ceilingAt(x, z, y) {
 }
 // (test hook: screenshots can place the camera)
 let camOverride = null;
-window.ironDebug = { replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
+window.ironDebug = { renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
 function updateCamera(dt, time) {
   if (camOverride) { camOverride(camera); return; }
   let focus = null;
@@ -5424,14 +5436,18 @@ function gpuPoll() {
 // so the shadows go first and the resolution never drops that far)
 const TOUCHDEV = matchMedia('(pointer: coarse)').matches;
 const autoRes = { ratio: Math.min(window.devicePixelRatio || 1, Q.ratio), max: Math.min(window.devicePixelRatio || 1, 1.5), min: TOUCHDEV ? 0.75 : 0.5, good: 0, ceil: 9, ceilUntil: 0, slowN: 0 };
+// at 30 images/s a phone can afford a sharper picture (1.25 px per CSS px costs less than 1 px at 60)
+function fitRes() { if (!Q.auto) return; const r = Math.min(window.devicePixelRatio || 1, fpsCap() === 30 ? 1.25 : Q.ratio); autoRes.max = fpsCap() === 30 ? r : Math.min(window.devicePixelRatio || 1, 1.5); if (r !== autoRes.ratio) setRatio(r); }
 function setRatio(r) { autoRes.ratio = r; renderer.setPixelRatio(r); resize(); }
+fitRes();
 // Auto quality: lower the resolution when frames are slow, raise it back when there is headroom.
 function autoTune(avg, worst, cpuMs) {
   if (!Q.auto || mode !== 'race') return;
   const now = performance.now(), g = gpuQ.ms;
-  const capped = g === null && avg > 30 && avg < 36 && worst - avg < 4 && cpuMs < 6;   // browser power-saving cap: resolution won't help
-  const slow = g !== null ? g > 13 : avg > 19 && !capped;
-  const fast = g !== null ? g < 8 : avg < 17.6;
+  const T = 1000 / fpsCap(), held = T > 20;   // capped at 30: a frame time near 33 ms is the cap, not slowness
+  const capped = !held && g === null && avg > 30 && avg < 36 && worst - avg < 4 && cpuMs < 6;   // browser power-saving cap: resolution won't help
+  const slow = g !== null ? g > (held ? 26 : 13) : avg > T * 1.14 && !capped;
+  const fast = held ? false : g !== null ? g < 8 : avg < 17.6;
   // the first thing to give up when frames are slow: the sun's shadows (a second render of the scene)
   if (slow && !shadowOff && ++autoRes.slowN >= 2) { shadowOff = true; moon.castShadow = false; autoRes.good = 0; return; }
   if (slow && autoRes.ratio > autoRes.min) {
@@ -5642,8 +5658,13 @@ function pollPad(dt) {
 }
 addEventListener('mousemove', () => document.body.classList.remove('padnav'));
 
+let skipT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  // frame cap: never more than 60 (a 120 Hz screen would double the work), 30 when asked or on a phone,
+  // and 30 in the menus (the scene behind them barely moves)
+  const cap = mode === 'race' ? fpsCap() : 30, gap = 1000 / cap;
+  if (now - last < gap - 4) return;
   const rawMs = now - last;
   const dt = Math.min(0.05, rawMs / 1000); last = now; time += dt; frameDt = dt;
   const tA = performance.now();

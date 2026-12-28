@@ -34,8 +34,8 @@ mines, fumée, flash) et plaques au sol. Six modes :
     ralentit fort dans l'herbe ; le **lac** et le **ravin** détruisent la voiture ; plus loin, des
     collines boisées trop raides marquent la limite. Couper à travers champs ne fait pas avancer
     au classement. **Deux itinéraires** dans la grande ligne droite : la piste, ou la **voie des
-    stands** (sans limitation, avec un S et des piliers), plus deux raccourcis (dans l'épingle et
-    un chemin de service au nord).
+    stands** (sans limitation, avec un S et quatre piliers), plus deux raccourcis à piliers (à
+    travers le S du sud-ouest et un chemin de service au nord).
 
   **Itinéraires** : une deuxième route aussi large que la piste (16 m), signalée par un portique
   « ITINÉRAIRE B ». Elle compte comme piste (pas de piliers, même revêtement, dessinée comme la piste
@@ -574,7 +574,12 @@ Si F3 affiche environ 30 images/s très régulières, c'est le navigateur ou Win
   l'affichage, du réseau ou du PC hôte, et quoi faire.
 - La **Qualité graphique** est sur **Auto** par défaut : quand les images/s chutent, les ombres
   sautent d'abord, puis la résolution baisse (jamais sous 75 % sur téléphone, où l'image
-  deviendrait floue et pixelisée ; un téléphone démarre directement sans ombres). Si ça ne suffit pas, passe-la sur **Basse** (menu Échap) et recharge la page.
+  deviendrait floue et pixelisée ; un téléphone démarre directement sans ombres).
+- **Images / s** (réglages) : *Auto* = 30 sur téléphone ou tablette, 60 ailleurs. À 30, le jeu
+  fait deux fois moins de travail : le téléphone chauffe et se vide beaucoup moins, et l'image est
+  plus nette (1,25 pixel par point au lieu de 1). Le jeu ne dépasse jamais 60, même sur un écran
+  120 Hz, et les menus tournent à 30. Sur téléphone, il y a aussi moins de particules et des
+  nuages plus simples. Si ça ne suffit pas, passe-la sur **Basse** (menu Échap) et recharge la page.
 - **Ultra** (prototype) : sol mouillé qui reflète la scène, halos autour des lumières,
   étalonnage façon film. Il dessine la scène deux fois : réservé aux bonnes cartes graphiques.
 - Sur le PC qui héberge, coche « Je regarde seulement » ou n'ouvre pas le jeu.
