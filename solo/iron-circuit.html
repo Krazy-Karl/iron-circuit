@@ -4468,7 +4468,8 @@ const debris = (() => {
       if (p.y < p.floor + half) {
         // bounce, then slide and tip over onto a flat side
         p.y = p.floor + half; p.vy = Math.abs(p.vy) > 3 ? -p.vy * 0.32 : 0;
-        p.vx *= 0.6; p.vz *= 0.6; p.wx *= 0.55; p.wy *= 0.55; p.wz *= 0.55;
+        const fr = Math.pow(0.6, dt * 60), fw = Math.pow(0.55, dt * 60);   // ground friction, the same at 30 or 60 images/s
+        p.vx *= fr; p.vz *= fr; p.wx *= fw; p.wy *= fw; p.wz *= fw;
         if (p.vy === 0) { p.rx += (Math.round(p.rx / (PI / 2)) * (PI / 2) - p.rx) * Math.min(1, dt * 8); p.rz += (Math.round(p.rz / (PI / 2)) * (PI / 2) - p.rz) * Math.min(1, dt * 8); }
       }
       p.rx += p.wx * dt; p.ry += p.wy * dt; p.rz += p.wz * dt;
