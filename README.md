@@ -343,8 +343,11 @@ et métallique, Furet et Anguille un quatre cylindres turbo râpeux qui siffle, 
 un V8 grave qui gronde. Le son est fabriqué au chargement, sans fichier audio. Les explosions de
 chaque cylindre, un peu inégales, passent par les résonances fixes de l'échappement, puis
 quelques boucles à différents régimes sont mélangées selon les tours/minute. La boîte a 6
-rapports serrés. Un passage dure environ 0,1 s : coupure d'allumage, claquement d'échappement,
-dump valve du turbo, et le régime chute de 15 à 20 % comme sur une vraie voiture de circuit. En
+rapports serrés. Les voitures atteignent leur pointe en à peine plus d'une seconde, alors le son
+suit sa propre montée, comme une vraie voiture : environ 5 s pour passer les 6 rapports, plus lente
+dans les hauts rapports. À chaque passage : coupure d'allumage, claquement d'échappement, dump
+valve du turbo, et le régime redescend de 15 à 20 % en glissant (plus long sur les premiers
+rapports) au lieu de sauter d'une note à l'autre. En
 rétrogradant, il y a un coup de gaz et des pétarades. Au lever de pied, l'échappement crépite. À
 fond, le 6e rapport tient le moteur près de la zone rouge et grimpe encore lentement. Avec le
 turbo au-delà de la pointe, on tape le rupteur. S'y ajoutent le vent, qui augmente avec la
