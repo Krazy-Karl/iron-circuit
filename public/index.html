@@ -542,7 +542,8 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
       <p class="note" id="gTeamNote"></p>
     </div>
     <div class="gsec"><span class="lbl">VÉHICULE</span><div class="seg" id="gCar" role="group" aria-label="Véhicule"></div><p class="note" id="gCarDesc"></p><dl class="gstats" id="gCarStats"></dl></div>
-    <div class="gsec"><span class="lbl">ARME PRINCIPALE · CLIC GAUCHE</span><div class="seg" id="gGun" role="group" aria-label="Arme principale"></div><p class="note" id="gGunDesc"></p><dl class="gstats" id="gGunStats"></dl></div>
+    <p class="note gload" id="gBallGun" hidden>Mode Balle : tout le monde a la <b>Mitrailleuse</b> en arme principale (clic gauche) pour pousser le ballon. Tu choisis l’arme secondaire et l’objet.</p>
+    <div class="gsec" id="gGunSec"><span class="lbl">ARME PRINCIPALE · CLIC GAUCHE</span><div class="seg" id="gGun" role="group" aria-label="Arme principale"></div><p class="note" id="gGunDesc"></p><dl class="gstats" id="gGunStats"></dl></div>
     <div class="gsec"><span class="lbl">ARME SECONDAIRE · CLIC DROIT</span><div class="seg" id="gRocket" role="group" aria-label="Arme secondaire"></div><p class="note" id="gRocketDesc"></p><dl class="gstats" id="gRocketStats"></dl></div>
     <div class="gsec"><span class="lbl">OBJET · TOUCHE E</span><div class="seg" id="gItem" role="group" aria-label="Objet"></div><p class="note" id="gItemDesc"></p></div>
     <p class="note gload" id="gLoad"></p>
@@ -2239,7 +2240,9 @@ const LO_ROCKET_HUD = { std: 'ROQUETTES', homing: 'GUIDÉES', salvo: 'SALVES', s
 let garageOpen = false, previewCar = null, garageTeam = -1, teamOf = new Map();
 const SHOW = new THREE.Vector3(0, 0, -320);
 function saveLoadout() { store.set('ironcircuit.loadout', JSON.stringify(loadout)); if (!SOLO && myId !== null) wsSend({ t: 'loadout', l: loadout }); }
-function loadoutLine(l) { return S.CARS[l.car].name + ' · ' + S.GUNS[l.gun].name + ' · ' + S.ROCKETS[l.rocket].name + ' · ' + (S.ITEMS[l.item] || S.ITEMS.mines).name; }
+const ballLo = () => !!(lastLobby && lastLobby.mode === 'ball');
+const effLo = l => ballLo() ? Object.assign({}, l, { gun: S.BALL_GUN }) : l;
+function loadoutLine(l) { l = effLo(l); return S.CARS[l.car].name + ' · ' + S.GUNS[l.gun].name + ' · ' + S.ROCKETS[l.rocket].name + ' · ' + (S.ITEMS[l.item] || S.ITEMS.mines).name; }
 function statRows(el, rows) {
   el.textContent = '';
   for (const [label, frac, text] of rows) {
@@ -2261,9 +2264,10 @@ function renderGarage() {
     }
   };
   segFill('gCar', S.CARS, 'car'); segFill('gGun', S.GUNS, 'gun'); segFill('gRocket', S.ROCKETS, 'rocket'); segFill('gItem', S.ITEMS, 'item');
-  const car = S.CARS[loadout.car], gun = S.carGun(loadout), rk = S.ROCKETS[loadout.rocket], it = S.ITEMS[loadout.item], wm = car.wmod || {};
+  $('gGunSec').hidden = ballLo(); $('gBallGun').hidden = !ballLo();
+  const car = S.CARS[loadout.car], gun = S.carGun(effLo(loadout)), rk = S.ROCKETS[loadout.rocket], it = S.ITEMS[loadout.item], wm = car.wmod || {};
   const cars = Object.values(S.CARS), guns = Object.keys(S.GUNS).map(k => S.carGun({ car: loadout.car, gun: k }));
-  const st = S.carStats(loadout);
+  const st = S.carStats(effLo(loadout));
   const dps = g => g.dmg * g.pellets * g.rate + (g.burn || 0) * 0.6, range = g => g.kind === 'beam' ? g.range : g.kind === 'grenade' ? 58 : g.speed * g.life;
   const note = (id, tag, txt) => { const el = $(id); el.textContent = ''; if (tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = tag + ' · '; el.appendChild(b); } el.appendChild(document.createTextNode(txt)); };
   note('gCarDesc', '', car.desc + ' ');
@@ -2318,7 +2322,7 @@ function renderGarage() {
 function buildPreview() {
   const rot = previewCar ? previewCar.g.rotation.y : 0.6;
   if (previewCar) scene.remove(previewCar.g);
-  previewCar = buildCar({ color: garageTeam >= 0 ? S.TEAM_COLORS[garageTeam] : loadout.color, car: loadout.car, gun: loadout.gun, rocket: loadout.rocket });
+  previewCar = buildCar({ color: garageTeam >= 0 ? S.TEAM_COLORS[garageTeam] : loadout.color, car: loadout.car, gun: effLo(loadout).gun, rocket: loadout.rocket });
   previewCar.g.position.copy(SHOW); previewCar.g.rotation.y = rot;
 }
 function openGarage() { garageOpen = true; renderGarage(); showOnly('garage'); }
@@ -2533,11 +2537,11 @@ function syncLineup(m) {
   const ids = racerIds(m), others = m.players.filter(p => p.id !== myId && ids.has(p.id) && p.loadout), seen = new Set();
   const a = 0.9, bx = -Math.sin(a), bz = -Math.cos(a), sx = Math.cos(a), sz = -Math.sin(a);
   others.forEach((p, k) => {
-    const key = JSON.stringify(p.loadout) + '|' + p.name + '|' + p.color + '|' + (teamOf.has(p.id) ? teamOf.get(p.id) : '');
+    const key = JSON.stringify(effLo(p.loadout)) + '|' + p.name + '|' + p.color + '|' + (teamOf.has(p.id) ? teamOf.get(p.id) : '');
     let e = lineup.get(p.id);
     if (!e || e.key !== key) {
       if (e) scene.remove(e.c.g);
-      const c = buildCar({ color: teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color, car: p.loadout.car, gun: p.loadout.gun, rocket: p.loadout.rocket });
+      const c = buildCar({ color: teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color, car: p.loadout.car, gun: effLo(p.loadout).gun, rocket: p.loadout.rocket });
       c.name = p.name; c.color = teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color; makeLabel(c); c.label.sp.position.y = 3.3;
       e = { key, c, ready: null }; lineup.set(p.id, e);
     }

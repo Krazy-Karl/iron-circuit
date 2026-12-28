@@ -128,6 +128,7 @@ function cleanLoadout(l) {
   return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', item: ITEMS[l.item] ? l.item : 'mines', color: okColor(+l.color) ? +l.color : PALETTE[0] };
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
+const BALL_GUN = 'mg';
 const MODES = ['race', 'arena', 'ring', 'ball'];
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
@@ -821,6 +822,7 @@ function createRace(T, opts) {
   for (let k = 0; k < total; k++) {
     const h = humans[k];
     const L = h ? hl[k] : opts.aiLoadouts ? cleanLoadout(Object.assign({ color: freeColors[aiN] }, opts.aiLoadouts[aiN % opts.aiLoadouts.length])) : { car: pick(CARS), gun: pick(GUNS), rocket: pick(ROCKETS), item: pick(ITEMS), color: freeColors[aiN] };
+    if (BALL) L.gun = BALL_GUN;   // ball mode: same main gun for everyone, only the secondary and the item are chosen
     const cd = carStats(L);
     const car = {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
@@ -1904,5 +1906,5 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

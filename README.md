@@ -156,6 +156,9 @@ tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suiv
    l'équipe la moins nombreuse). Les IA complètent ensuite l'équipe la moins nombreuse.
    L'hôte peut **changer un joueur d'équipe** (bouton à côté de son nom) ou **mélanger les
    équipes** au hasard (équilibré). Les voitures prennent la couleur de leur équipe, aperçu compris.
+   L'**arme principale n'est pas au choix en mode Balle** : tout le monde a la Mitrailleuse
+   (clic gauche) pour pousser le ballon ; on choisit l'arme secondaire et l'objet. Ton arme
+   principale habituelle reste mémorisée pour les autres modes.
 
 **Après une partie**, les résultats restent affichés avec :
 - **Prêt pour la suivante** : même mode, même carte, même voiture ; la course suivante part
