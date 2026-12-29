@@ -2622,9 +2622,10 @@ const sfx = (() => {
     four:   { cyl: 4, res: [[150, 3, 1], [480, 3, 0.75], [1400, 3, 0.6], [3200, 2, 0.32]], rasp: 0.85, drive: 2.8, low: 1, red: 8600, wh: 0.8, blow: 0.048 },   // Furet: turbo four, raspy, whistles
     rotor:  { cyl: 4, res: [[170, 2.5, 0.9], [620, 3, 0.8], [1800, 2.5, 0.7], [4000, 2, 0.4]], rasp: 1.25, drive: 3.4, low: 0.8, red: 9200, pops: 1.6, vol: 0.85 },   // Anguille: twin rotary, buzzing "brap", pops a lot
     diesel: { pops: 0.3, cyl: 6, res: [[70, 3, 1], [210, 3, 0.9], [600, 3, 0.5], [1500, 2, 0.35]], rasp: 1.15, drive: 3, low: 1.6, red: 4800, wh: 0.6, blow: 0.03, vol: 1.2 },   // Bélier: turbo diesel on tracks, clattering growl
+    blown:  { cyl: 8, res: [[90, 3, 1], [280, 3, 0.85], [760, 3, 0.5], [1900, 2, 0.28]], rasp: 1.1, drive: 3.4, low: 1.4, uneven: 0.4, red: 7200, wh: 0.45, pops: 0.9, vol: 1.25 },   // Sanglier: supercharged V8, lumpy idle, blower whine
     v8:     { cyl: 8, res: [[75, 3, 1], [230, 3, 0.85], [650, 3, 0.45], [1600, 2, 0.22]], rasp: 0.95, drive: 3.3, low: 1.5, uneven: 0.3, red: 6400, vol: 1.3 }   // Mastodonte: big-block V8, deep burble
   };
-  const CAR_ENG = { prowler: 'six', interceptor: 'v12', scout: 'four', drifter: 'rotor', ram: 'diesel', heavy: 'v8' };
+  const CAR_ENG = { prowler: 'six', interceptor: 'v12', scout: 'four', drifter: 'rotor', ram: 'diesel', heavy: 'v8', boar: 'blown' };
   const LAYERS = [1100, 2300, 3900, 5900, 8400];
   const bufs = {};
   function biquad(x, type, f, q) {   // RBJ cookbook filter over a whole array
@@ -2843,7 +2844,58 @@ function hullGeo(profile, width, bevel = 0.06) {
   geo.translate(0, 0, -(width - 2 * bevel) / 2); geo.rotateY(-PI / 2);
   return geo;
 }
-// the six bodies: [lower body, its width, cabin, its width] as side profiles, plus their own details
+// A curved body: cross-sections along the car (front first), each a rounded box (a superellipse: n 2 is an
+// ellipse, higher is squarer; nb for the bottom half; tt/bt narrow its top/bottom, for the tumblehome of a
+// real car), joined into a smooth skin. With t0/t1 only part of each section is skinned (a roof panel over
+// the glass), pushed out by grow. Every triangle is turned to face out, so the winding cannot go wrong.
+function secPt(s, t, grow = 0) {
+  const c = Math.cos(t), si = Math.sin(t), n = si < 0 ? (s.nb || s.n || 4) : (s.n || 4);
+  const ex = Math.sign(c) * Math.pow(Math.abs(c), 2 / n), ey = Math.sign(si) * Math.pow(Math.abs(si), 2 / n);
+  const hh = (s.yt - s.yb) / 2, ym = s.yb + hh, k = 1 - (1 - (ey > 0 ? (s.tt || 1) : (s.bt || 1))) * ey * ey;
+  let x = ex * s.hw * k, y = ym + ey * hh;
+  if (grow) { const L = Math.hypot(x, y - ym) || 1; x += x / L * grow; y += (y - ym) / L * grow; }
+  return [x, y, ym];
+}
+function loftGeo(st, o = {}) {
+  const segs = o.segs || 24, closed = o.t1 === undefined, t0 = o.t0 || 0, t1 = closed ? t0 + TAU : o.t1, N = closed ? segs : segs + 1;
+  const pos = [], idx = [], mid = [];
+  for (const s of st) for (let j = 0; j < N; j++) { const p = secPt(s, t0 + (t1 - t0) * j / segs, o.grow); pos.push(p[0], p[1], s.z); mid.push(p[2]); }
+  for (let i = 0; i < st.length - 1; i++) for (let j = 0; j < segs; j++) { const a = i * N + j, b = i * N + (j + 1) % N, c = (i + 1) * N + (j + 1) % N, d = (i + 1) * N + j; idx.push(a, b, c, a, c, d); }
+  const nSide = idx.length;
+  if (closed && o.caps !== false) for (const i of [0, st.length - 1]) {
+    const s = st[i], base = pos.length / 3; pos.push(0, (s.yb + s.yt) / 2, s.z); mid.push(0);
+    for (let j = 0; j < N; j++) { const p = secPt(s, t0 + TAU * j / segs); pos.push(p[0], p[1], s.z); mid.push(0); }
+    for (let j = 0; j < segs; j++) idx.push(base, base + 1 + j, base + 1 + (j + 1) % N);
+  }
+  // face every triangle out: away from the section's centre on the skin, along the car on the end caps
+  const P = (v, k) => pos[v * 3 + k];
+  for (let f = 0; f < idx.length; f += 3) {
+    const [a, b, c] = [idx[f], idx[f + 1], idx[f + 2]];
+    const ux = P(b, 0) - P(a, 0), uy = P(b, 1) - P(a, 1), uz = P(b, 2) - P(a, 2), vx = P(c, 0) - P(a, 0), vy = P(c, 1) - P(a, 1), vz = P(c, 2) - P(a, 2);
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    let ox, oy, oz;
+    if (f < nSide) { ox = (P(a, 0) + P(b, 0) + P(c, 0)) / 3; oy = (P(a, 1) + P(b, 1) + P(c, 1)) / 3 - (mid[a] + mid[b] + mid[c]) / 3; oz = 0; }
+    else { ox = 0; oy = 0; oz = P(a, 2) > (st[0].z + st[st.length - 1].z) / 2 ? 1 : -1; }
+    if (nx * ox + ny * oy + nz * oz < 0) { idx[f + 1] = c; idx[f + 2] = b; }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  return geo;
+}
+// a bolted-on wheel flare: a faceted arch (seen from the side) extruded outwards, with tabs down to the sill
+function flareGeo(rIn, rOut, yc, yLow, depth, seg = 6) {
+  const sh = new THREE.Shape(), ext = rOut + 0.1;
+  sh.moveTo(ext, yLow); sh.lineTo(ext, yc - 0.04);
+  for (let i = 0; i <= seg; i++) { const a = i / seg * PI; sh.lineTo(Math.cos(a) * rOut, yc + Math.sin(a) * rOut); }
+  sh.lineTo(-ext, yc - 0.04); sh.lineTo(-ext, yLow); sh.lineTo(-rIn, yLow);
+  for (let i = seg; i >= 0; i--) { const a = i / seg * PI; sh.lineTo(Math.cos(a) * rIn, Math.max(yLow, yc + Math.sin(a) * rIn)); }
+  sh.lineTo(rIn, yLow);
+  const geo = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.025, bevelSegments: 1, curveSegments: 1 });
+  geo.rotateY(PI / 2);   // the arch now stands in the car's (z, y) plane and reaches out along +x
+  return geo;
+}
+// the bodies: [lower body, its width, cabin, its width] as side profiles, plus their own details (the
+// Sanglier is lofted instead; its profiles only place the shared parts: rocket pods, plates, turret ring)
 const CAR_SHAPES = {
   prowler: { lo: [[2.3, 0.42], [2.36, 0.86], [2.15, 1.04], [0.85, 1.12], [-1.9, 1.1], [-2.25, 0.98], [-2.25, 0.42]], w: 2.3,
              cab: [[0.8, 1.08], [0.25, 1.45], [-1.15, 1.45], [-1.85, 1.08]], cw: 1.9 },
@@ -2856,7 +2908,9 @@ const CAR_SHAPES = {
   ram:     { lo: [[2.25, 0.7], [2.32, 1.02], [1.1, 1.2], [-2.2, 1.22], [-2.45, 1.0], [-2.4, 0.7]], w: 1.75,
              cab: [[0.95, 1.18], [0.45, 1.6], [-0.95, 1.6], [-1.45, 1.2]], cw: 1.7 },
   heavy:   { lo: [[2.35, 0.5], [2.5, 0.9], [1.95, 1.34], [-2.3, 1.34], [-2.4, 0.5]], w: 2.45,
-             cab: [[1.85, 1.3], [1.4, 1.5], [-2.05, 1.5], [-2.2, 1.3]], cw: 2.2 }
+             cab: [[1.85, 1.3], [1.4, 1.5], [-2.05, 1.5], [-2.2, 1.3]], cw: 2.2 },
+  boar:    { lo: [[2.5, 0.4], [2.5, 0.9], [1.0, 1.08], [-2.4, 1.12], [-2.44, 0.46]], w: 2.1,
+             cab: [[0.72, 1.1], [-0.2, 1.58], [-0.95, 1.6], [-1.8, 1.14]], cw: 1.8 }
 };
 // Image-based lighting for the cars (High and Ultra): a small night scene (dark sky, a faint horizon,
 // rows of sodium lamps and the moon) is blurred into a prefiltered environment map once. Glossy paint
@@ -2961,18 +3015,19 @@ function buildCar(def) {
   const spike = (x, y, z, r, len, rx, rz = 0) => { const sp = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), steel); sp.rotation.set(rx, 0, rz); sp.position.set(x, y, z); body.add(sp); return sp; };
   // proportions: the body is stretched up (taller sides, chopped roofs) and the car a little narrower; the
   // turret is not, so the guns stay exactly where the simulation fires from
-  const PROP = { prowler: [0.95, 1.12, 1], scout: [0.93, 1.1, 0.95], interceptor: [0.95, 1.08, 1.06], drifter: [0.95, 1.12, 0.97], ram: [1, 1, 1.03], heavy: [1.03, 1.08, 1.05] }[k] || [1, 1, 1];
+  const PROP = { prowler: [0.95, 1.12, 1], scout: [0.93, 1.1, 0.95], interceptor: [0.95, 1.08, 1.06], drifter: [0.95, 1.12, 0.97], ram: [1, 1, 1.03], heavy: [1.03, 1.08, 1.05], boar: [0.95, 1, 1] }[k] || [1, 1, 1];
   const fy = PROP[1]; body.scale.y = fy;
-  const wr = { prowler: 1.1, scout: 1.02, interceptor: 1.05, drifter: 1.18, heavy: 1.2 }[k] || 1;
+  const wr = { prowler: 1.1, scout: 1.02, interceptor: 1.05, drifter: 1.18, heavy: 1.2, boar: 1.0 }[k] || 1;
   const archY = (1.1 * wr + 0.07) / fy;                      // just above the tyre, in body units
   const olive = M(0x4a5230, { roughness: 0.8, metalness: 0.2 }), bronze = M(0x9a7a45, { roughness: 0.4, metalness: 0.8 });
   const hazard = M(0xd8b12a, { roughness: 0.5, metalness: 0.2 }), warhead = M(0xb8302a, { roughness: 0.5, metalness: 0.3 });
   const open = k === 'scout';                                   // the buggy has a tube cage, not a closed cabin
-  const ownHead = k === 'prowler' || k === 'interceptor' || k === 'drifter' || k === 'heavy', ownTail = k === 'interceptor';
-  const ownBumper = k === 'ram' || k === 'scout' || k === 'drifter';
-  panel(sh.lo, sh.w, paint);
+  const lofted = k === 'boar';                                  // a curved body of its own, built further down
+  const ownHead = k === 'prowler' || k === 'interceptor' || k === 'drifter' || k === 'heavy' || lofted, ownTail = k === 'interceptor' || lofted;
+  const ownBumper = k === 'ram' || k === 'scout' || k === 'drifter' || lofted;
+  if (!lofted) panel(sh.lo, sh.w, paint);
   const [c0, c1, c2, c3] = sh.cab, roofY = Math.max(c1[1], c2[1]);
-  if (!open) {
+  if (!open && !lofted) {
     panel(sh.cab, sh.cw, dark);
     // windows: a glass band on each cabin face, crossed by armour bars
     const dz = c1[0] - c0[0], dy = c1[1] - c0[1], el = Math.hypot(dz, dy), wsA = Math.atan2(dz, dy);
@@ -2989,14 +3044,14 @@ function buildCar(def) {
     // (the chamfer makes the body 6 cm bigger than its profile: lights sit just outside it)
     if (!ownHead) box(0.42, 0.15, 0.06, head, s * (half - 0.42), sh.lo[1][1] - 0.1, front + 0.08);
     if (!ownTail) box(0.55, 0.14, 0.05, tail, s * (half - 0.42), sh.lo[sh.lo.length - 2][1] - 0.16, back - 0.08);
-    if (k !== 'prowler' && k !== 'interceptor') cyl(0.08, 0.3, steel, s * 0.55, 0.5, back - 0.1);
-    if (k !== 'ram') { box(0.08, 0.32, 2.6, steel, s * (half + 0.02), 0.72, -0.1); for (let r = -1; r <= 1; r++) box(0.04, 0.06, 0.06, dark, s * (half + 0.07), 0.72, -0.1 + r * 1.0); }
+    if (k !== 'prowler' && k !== 'interceptor' && !lofted) cyl(0.08, 0.3, steel, s * 0.55, 0.5, back - 0.1);
+    if (k !== 'ram' && !lofted) { box(0.08, 0.32, 2.6, steel, s * (half + 0.02), 0.72, -0.1); for (let r = -1; r <= 1; r++) box(0.04, 0.06, 0.06, dark, s * (half + 0.07), 0.72, -0.1 + r * 1.0); }
   }
   if (!ownBumper) {
     box(sh.w + 0.2, 0.28, 0.3, steel, 0, 0.55, front + 0.08);
     for (const x of [-0.75, 0, 0.75]) spike(x, 0.55, front + 0.45, 0.11, 0.45, PI / 2);
   }
-  box(sh.w * 0.9, 0.24, 0.2, steel, 0, 0.56, back - 0.1);
+  if (!lofted) box(sh.w * 0.9, 0.24, 0.2, steel, 0, 0.56, back - 0.1);
   // weapons: rocket pods on the hood or roof sides, mine hatch
   for (const s of [-1, 1]) {
     const pz = k === 'ram' ? -1.05 : k === 'heavy' ? 0.9 : 1.15, py = k === 'ram' ? 1.46 : k === 'heavy' ? 1.64 : sh.lo[2][1] + 0.2, px = s * 0.74;
@@ -3117,10 +3172,78 @@ function buildCar(def) {
     box(0.5, 0.16, 0.5, dark, -0.75, 1.56, -1.5); box(0.12, 0.1, 0.3, steel, -0.75, 1.67, -1.5);          // hatch
     const ant = tube([0.85, 1.62, -1.85], [0.95, 2.9, -2.15], 0.018, dark);                               // antenna
   }
+  if (k === 'boar') {
+    // widebody war muscle car on big off-road tyres: a curved body and fastback cabin, faceted bolted flares,
+    // a power bulge, angry LED brows, a meshed lower grille, side gills and pipes, a ducktail wing
+    const flat = M(0x1b1d21, { roughness: 0.85, metalness: 0.2 }), add = (geo, m) => { const o = new THREE.Mesh(geo, m); body.add(o); return o; };
+    const S = (z, yb, yt, hw, o = {}) => Object.assign({ z, yb, yt, hw, n: 4, nb: 7, tt: 0.86, bt: 0.94 }, o);
+    add(loftGeo([
+      S(2.53, 0.45, 0.87, 0.84, { n: 3, tt: 0.8 }), S(2.47, 0.38, 0.95, 0.97, { n: 3.5, tt: 0.84 }), S(2.3, 0.35, 1.0, 1.02), S(1.95, 0.34, 1.04, 1.04),
+      S(1.4, 0.34, 1.06, 1.05), S(0.95, 0.34, 1.08, 1.05), S(0.5, 0.34, 1.1, 1.05), S(-0.4, 0.34, 1.1, 1.06), S(-1.2, 0.34, 1.11, 1.06),
+      S(-1.7, 0.34, 1.13, 1.05), S(-2.1, 0.36, 1.15, 1.02, { tt: 0.84 }), S(-2.36, 0.4, 1.13, 0.98, { tt: 0.82 }), S(-2.45, 0.46, 1.06, 0.92, { n: 3, tt: 0.8 })
+    ], { segs: 28 }), paint);
+    // the cabin: glass all round, then the roof and the wide rear pillars skinned over it in paint
+    const C = (z, yt, o = {}) => Object.assign({ z, yb: 1.0, yt, hw: 0.9, n: 4, nb: 4, tt: 0.76 }, o);
+    const cab = [C(0.75, 1.1, { tt: 0.95 }), C(0.35, 1.36, { tt: 0.84 }), C(-0.1, 1.56, { tt: 0.78 }), C(-0.5, 1.61), C(-0.95, 1.6), C(-1.35, 1.44, { tt: 0.8 }), C(-1.75, 1.18, { tt: 0.9 }), C(-1.95, 1.11, { tt: 0.94 })];
+    add(loftGeo(cab, { segs: 24 }), glass);
+    add(loftGeo(cab.slice(2, 6), { t0: 0.15 * PI, t1: 0.85 * PI, segs: 10, grow: 0.014 }), paint);                    // roof, down to the top of the side glass
+    for (const [a, b] of [[-0.12, 0.2 * PI], [0.8 * PI, PI + 0.12]]) add(loftGeo(cab.slice(4), { t0: a, t1: b, segs: 6, grow: 0.014 }), paint);   // rear pillars
+    for (const s of [-1, 1]) {
+      const p0 = secPt(cab[0], s > 0 ? 0.15 * PI : 0.85 * PI), p1 = secPt(cab[2], s > 0 ? 0.15 * PI : 0.85 * PI, 0.014);
+      tube([p0[0] * 1.02, p0[1] + 0.02, 0.75], [p1[0], p1[1], -0.1], 0.045, paint);                                      // A-pillars
+      for (const e of [-1, 1]) { const wb = box(0.025, 0.04, 0.95, steel, s * 0.83, 1.29, -0.45); wb.rotation.x = e * 0.22; }   // X bars on the side glass
+    }
+    for (const x of [-0.3, 0.3]) { const b = box(0.05, 0.6, 0.04, steel, x, 1.33, 0.32); b.rotation.x = -0.88; }           // windscreen bars
+    // power bulge with its intake, vents on the hood corners
+    add(loftGeo([S(2.15, 0.9, 1.0, 0.28, { n: 3 }), S(1.85, 0.9, 1.11, 0.36, { n: 3 }), S(1.2, 0.9, 1.17, 0.38, { n: 3, tt: 0.7 }), S(0.85, 0.9, 1.12, 0.34, { n: 3, tt: 0.7 })], { segs: 16 }), paint);
+    box(0.46, 0.07, 0.06, flat, 0, 1.03, 2.13);
+    for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) { const v = box(0.34, 0.025, 0.07, flat, s * 0.66, 1.035 - i * 0.006, 2.05 - i * 0.12); v.rotation.x = 0.1; } }
+    // the face: angry LED brows over dark lamp pods, a slot grille, a big meshed lower grille, splitter, fog lamps
+    for (const s of [-1, 1]) {
+      const pod = box(0.5, 0.12, 0.06, flat, s * 0.66, 0.81, 2.47); pod.rotation.set(0, s * 0.22, s * -0.12);
+      const brow = new THREE.CatmullRomCurve3([[0.4, 0.77, 2.52], [0.5, 0.86, 2.5], [0.74, 0.88, 2.45], [0.9, 0.8, 2.36], [0.93, 0.72, 2.3]].map(([x, y, z]) => new THREE.Vector3(s * x, y, z)));
+      add(new THREE.TubeGeometry(brow, 12, 0.022, 4, false), head);
+      box(0.14, 0.09, 0.04, head, s * 0.66, 0.5, 2.53);                                                                     // fog lamps
+      const can = box(0.3, 0.03, 0.2, flat, s * 0.88, 0.47, 2.5); can.rotation.z = s * 0.25;                               // canards
+    }
+    box(0.62, 0.09, 0.04, flat, 0, 0.8, 2.535);
+    box(1.0, 0.24, 0.05, flat, 0, 0.58, 2.52);
+    for (let i = -4; i <= 4; i++) box(0.02, 0.22, 0.03, steel, i * 0.11, 0.58, 2.545);
+    for (const y of [0.52, 0.64]) box(0.98, 0.02, 0.03, steel, 0, y, 2.545);
+    box(2.0, 0.05, 0.34, flat, 0, 0.36, 2.46);                                                                              // splitter
+    box(0.5, 0.08, 0.06, hazard, 0, 0.42, 2.6);                                                                             // tow bar
+    // wheel arches: a dark well behind each tyre, then a faceted flare bolted over it
+    const yc = 0.55 * wr, fl = flareGeo(0.64, 0.76, yc, 0.4, 0.42);
+    for (const s of [-1, 1]) for (const z of [1.4, -1.45]) {
+      const well = new THREE.Shape(); well.moveTo(0.66, 0.34); for (let i = 0; i <= 8; i++) { const a = i / 8 * PI; well.lineTo(Math.cos(a) * 0.66, yc + Math.sin(a) * 0.66); } well.lineTo(-0.66, 0.34);
+      const wg2 = new THREE.ShapeGeometry(well); wg2.rotateY(s * PI / 2); wg2.translate(s * 1.07, 0, z); add(wg2, flat);
+      const f = fl.clone(); if (s < 0) f.rotateY(PI);   // (turned, not mirrored, so its faces still point out)
+      f.translate(s * 0.97, 0, z); add(f, paint);
+      for (let i = 0; i <= 6; i++) { const a = i / 6 * PI, r = 0.7; cyl(0.03, 0.03, steel, s * 1.42, yc + Math.sin(a) * r, z + Math.cos(a) * r, 'x', 6); }   // bolts
+    }
+    // flanks: door lines, gills behind the front flare, sill bar, side pipes, mirrors, dark shards on the doors
+    for (const s of [-1, 1]) {
+      for (const z of [0.36, -0.42]) box(0.012, 0.5, 0.014, flat, s * 1.056, 0.8, z);
+      box(0.012, 0.025, 0.78, flat, s * 1.056, 1.02, -0.03);
+      for (let i = 0; i < 3; i++) { const g1 = box(0.02, 0.035, 0.26, flat, s * 1.058, 0.68 + i * 0.07, 0.23); g1.rotation.x = -0.25; }
+      box(0.06, 0.08, 0.06, flat, s * 1.06, 0.88, -0.25);                                                                  // door handle
+      box(0.1, 0.13, 0.9, steel, s * 1.08, 0.4, -0.02);                                                                    // sill bar
+      for (const z of [-0.2, 0.02]) cyl(0.065, 0.2, steel, s * 1.17, 0.47, z, 'x', 8);                                    // side pipes
+      const mir = box(0.08, 0.1, 0.17, paint, s * 1.0, 1.2, 0.52); mir.rotation.y = s * 0.15; box(0.03, 0.03, 0.12, flat, s * 0.93, 1.14, 0.55);
+      const shard = new THREE.Shape(); shard.moveTo(0.3, 0.52); shard.lineTo(-0.15, 1.0); shard.lineTo(-0.35, 0.95); shard.lineTo(0.05, 0.52);
+      const sg = new THREE.ShapeGeometry(shard); sg.rotateY(s * PI / 2); sg.translate(s * 1.064, 0, -0.05); add(sg, flat);
+    }
+    // the tail: a ducktail wing on posts, a light bar, a diffuser with fins, two pipes
+    for (const s of [-1, 1]) { box(0.05, 0.2, 0.12, flat, s * 0.62, 1.24, -2.16); box(0.03, 0.18, 0.44, flat, s * 0.95, 1.38, -2.2); box(0.32, 0.1, 0.03, tail, s * 0.62, 0.95, -2.458); }
+    const wing = box(1.92, 0.05, 0.42, paint, 0, 1.36, -2.2); wing.rotation.x = 0.1;
+    box(1.6, 0.04, 0.03, tail, 0, 0.98, -2.462);
+    box(1.5, 0.16, 0.2, flat, 0, 0.43, -2.42); for (const x of [-0.45, -0.15, 0.15, 0.45]) box(0.02, 0.15, 0.22, steel, x, 0.43, -2.44);
+    for (const s of [-1, 1]) for (const x of [0.52, 0.7]) cyl(0.065, 0.2, steel, s * x, 0.45, -2.48, 'z', 10);   // quad pipes
+  }
   // wheels: street rims, bronze muscle rims, dark sport rims or knobbly off-road tyres; wider on the brutes
   const wheels = [];
   const wg = WHEEL_GEOS[{ prowler: 'muscle', interceptor: 'sport' }[k] || (k in CAR_SHAPES ? 'offroad' : 'street')];
-  const wide = { drifter: 1.3, heavy: 1.25, ram: 1.2, scout: 1.1 }[k] || 1;
+  const wide = { drifter: 1.3, heavy: 1.25, ram: 1.2, scout: 1.1, boar: 1.05 }[k] || 1;
   let track = null;
   if (k === 'ram') {
     for (const sx of [-1, 1]) for (const [z, r] of [[-1.6, 0.3], [-0.8, 0.3], [0, 0.3], [0.8, 0.3], [1.6, 0.3], [2.15, 0.34], [-2.15, 0.34]]) {
@@ -3134,7 +3257,7 @@ function buildCar(def) {
     track = { link, N, u: 0, len: 4.3 }; animTrack(track, 0);
   }
   else for (const [x, z, front] of [[-1.18, 1.4, 1], [1.18, 1.4, 1], [-1.18, -1.45, 0], [1.18, -1.45, 0]]) {
-    const piv = new THREE.Group(); piv.position.set(x * (k === 'heavy' ? 1.04 : 1), 0.55 * wr, z); g.add(piv);
+    const piv = new THREE.Group(); piv.position.set(x * (k === 'heavy' ? 1.04 : k === 'boar' ? 0.95 : 1), 0.55 * wr, z); g.add(piv);
     const w = new THREE.Mesh(wg, tire); w.rotation.z = PI / 2; w.scale.set(wr, wr * wide, wr); piv.add(w);
     wheels.push({ piv, w, front });
   }
@@ -3228,6 +3351,7 @@ function buildCar(def) {
       else if (k === 'prowler') { const t = roofY + 0.32, zf = c1[0] - 0.05, zb = c2[0] + 0.05, x = sh.cw / 2 + 0.06; for (const s of [-1, 1]) { tube([s * x, roofY - 0.5, zf], [s * x * 0.9, t, zf - 0.15], 0.05, steel); tube([s * x, roofY - 0.5, zb], [s * x * 0.9, t, zb + 0.1], 0.05, steel); tube([s * x * 0.9, t, zf - 0.15], [s * x * 0.9, t, zb + 0.1], 0.05, steel); } tube([-x * 0.9, t, zf - 0.15], [x * 0.9, t, zf - 0.15], 0.05, steel); tube([-x * 0.9, t, zb + 0.1], [x * 0.9, t, zb + 0.1], 0.05, steel); }
       else if (k === 'ram') { for (let i = -2; i <= 2; i++) for (const y of [0.5, 0.95]) spike(i * 0.55, y, 3.28, 0.1, 0.45, PI / 2); box(3.0, 0.1, 0.25, hazard, 0, 1.38, 2.8); }   // spikes on the blade
       else if (k === 'heavy') for (const s of [-1, 1]) { box(0.1, 0.5, 2.6, plate, s * (half + 0.2), 0.7, -0.1); for (let i = -2; i <= 2; i++) box(0.04, 0.5, 0.18, hazard, s * (half + 0.26), 0.7, -0.1 + i * 0.5); }
+      else if (k === 'boar') { const yc = 0.55 * wr; for (const s of [-1, 1]) for (const z of [1.4, -1.45]) { const t = box(0.5, 0.06, 0.7, plate, s * 1.2, yc + 0.77, z); t.rotation.z = s * -0.12; bolts(s * 1.2, yc + 0.8, z, 3, 0, 0.25); } box(1.9, 0.3, 0.06, plate, 0, 0.62, 2.6); bolts(0, 0.66, 2.64, 4, 0.5, 0); }   // armoured flares and nose plate
     }
     if (Mc.bay === 'ammo') { box(0.9, 0.34, 0.6, olive, 0, roofY > 1.2 ? 1.05 : roofY + 0.2, back + 0.55); box(0.92, 0.05, 0.62, steel, 0, (roofY > 1.2 ? 1.05 : roofY + 0.2) + 0.18, back + 0.55); }
     else if (Mc.bay === 'item') for (const s of [-1, 1]) box(0.22, 0.3, 0.5, olive, s * (half - 0.05), 0.5, back + 0.12);
@@ -5841,7 +5965,7 @@ function ceilingAt(x, z, y) {
 }
 // (test hook: screenshots can place the camera)
 let camOverride = null;
-window.ironDebug = { sfx: () => sfx, renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
+window.ironDebug = { buildCar: d => buildCar(d), loft: (a, o) => loftGeo(a, o), sfx: () => sfx, renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
 function updateCamera(dt, time) {
   if (camOverride) { camOverride(camera); return; }
   let focus = null;

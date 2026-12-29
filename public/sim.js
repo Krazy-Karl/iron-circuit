@@ -101,6 +101,7 @@ const CARS = {
   interceptor: { name: 'Faucon',     desc: 'La meilleure vitesse de pointe, mais lent à relancer et peu maniable.', spd: 1.02, armor: 85, steer: 0.86, acc: 0.78, grip: 0.95, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
   drifter:     { name: 'Anguille',   desc: 'Colle à la route et tourne court : la reine des virages, moins rapide en ligne droite.', spd: 0.995, armor: 85, steer: 1.2, acc: 1.05, grip: 1.18, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
   ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.985, armor: 115, steer: 0.95, acc: 1.2, grip: 1, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
+  boar:        { name: 'Sanglier',   desc: 'Muscle car large sur gros pneus tout-terrain : relance brutale et solide, mais lourd à placer dans les virages serrés.', spd: 0.99, armor: 105, steer: 0.92, acc: 1.06, grip: 0.97, mass: 1.15, wmod: { tag: 'Tir lourd', info: 'Dégâts +8 % et portée +8 %, mais tourelle −20 %.', dmg: 1.08, range: 1.08, turn: 0.8 } },
   heavy:       { name: 'Mastodonte', desc: 'Lent mais très blindé, il pousse fort.',                          spd: 0.97, armor: 130, steer: 0.9,  acc: 0.9,  grip: 1.05, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
 };
 // PRIMARY (turret, left click, heats up): damage first.
@@ -165,7 +166,7 @@ function carStats(L, mech) {
    Each car has a budget of points: armour on each zone (front, rear, left, right; 0 to 3 plates, 1 point
    each), its own special part (3 points) and one extra bay (2 points). The total is fixed per car, so a
    choice is a style, not more power; and everything weighs, with the same penalty as the weapons. */
-const MECH_BUDGET = { scout: 6, interceptor: 7, drifter: 7, prowler: 8, ram: 9, heavy: 10 };
+const MECH_BUDGET = { scout: 6, interceptor: 7, drifter: 7, prowler: 8, boar: 8, ram: 9, heavy: 10 };
 const ARM_K = 0.15, ARM_W = 0.35, ARM_MAX = 3, PART_COST = 3, BAY_COST = 2;
 const MECH_PARTS = {
   scout:       { name: 'Aileron',          desc: 'Adhérence +12 %.', w: 0.3, grip: 1.12 },
@@ -173,6 +174,7 @@ const MECH_PARTS = {
   drifter:     { name: 'Jupes latérales',  desc: 'Flancs : 25 % de dégâts en moins, en plus des plaques.', w: 0.5, prot: [0, 0, 0.25, 0.25] },
   prowler:     { name: 'Arceau',           desc: 'Blindage +25.', w: 0.5, armor: 25 },
   ram:         { name: 'Pare-buffle',      desc: 'Avant : 30 % de dégâts en moins, et ses chocs font 20 % de dégâts en plus.', w: 0.8, prot: [0.3, 0, 0, 0], hit: 1.2 },
+  boar:        { name: 'Ailes blindées',   desc: 'Avant et flancs : 12 % de dégâts en moins, en plus des plaques.', w: 0.6, prot: [0.12, 0, 0.12, 0.12] },
   heavy:       { name: 'Plaques lourdes',  desc: 'Toutes les zones : 10 % de dégâts en moins, en plus des plaques.', w: 1.2, prot: [0.1, 0.1, 0.1, 0.1] }
 };
 const MECH_BAYS = {
