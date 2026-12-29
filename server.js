@@ -95,7 +95,7 @@ function drop(cl) {
 /* ---------------- Salon & course ---------------- */
 // mode: decided by the host, or by a vote of everyone in the lobby (ties go to the host's vote)
 let raceMap = 'ardoise';
-let decide = 'host', hostMode = 'race', aiFill = true, matchTime = 180, paused = false, elim = false, events = false;
+let decide = 'host', hostMode = 'race', aiFill = true, matchTime = 180, paused = false, elim = false, events = false, autoAim = true;   // autoAim: may players use the automatic aim
 const hostMaps = {};
 function currentMap(m) { return Sim.cleanMap(m, hostMaps[m]); }
 // lobby steps: 1 mode, 2 map and settings, 3 garage (everyone picks a car; the race starts when every driver is ready)
@@ -134,7 +134,7 @@ function currentMode() {
 function lobbyState() {
   const h = host();
   return { t: 'lobby', phase, step, cd: startAt === null ? null : Math.max(0, startAt - Date.now()), diff, addrs: lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, vote: p.vote, ready: p.ready, team: p.team })), results,
-    mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime, map: currentMap(currentMode()), elim, events };
+    mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime, map: currentMap(currentMode()), elim, events, aa: autoAim };
 }
 function broadcastLobby() { broadcast(lobbyState()); }
 
@@ -216,6 +216,8 @@ function onMessage(cl, txt) {
   } else if (m.t === 'ropt' && isHost && phase !== 'race') {
     if (m.k === 'elim') elim = !!m.on; else if (m.k === 'events') events = !!m.on;
     broadcastLobby();
+  } else if (m.t === 'aa' && isHost && phase !== 'race') {
+    autoAim = !!m.on; broadcastLobby();
   } else if (m.t === 'ai' && isHost && phase !== 'race') {
     aiFill = !!m.on; broadcastLobby();
   } else if (m.t === 'diff' && isHost && phase === 'lobby' && Sim.DIFFS[m.d]) {

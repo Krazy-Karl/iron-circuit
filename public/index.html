@@ -513,6 +513,14 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
         </div>
         <span class="note" id="roptNote"></span>
       </div>
+      <div class="diff" id="aaBox" hidden>
+        <span class="lbl">VISÉE AUTO</span>
+        <div class="seg" id="aaSeg" role="group" aria-label="Visée automatique">
+          <button type="button" data-v="1">Autorisée</button>
+          <button type="button" data-v="0">Interdite</button>
+        </div>
+        <span class="note" id="aaNote"></span>
+      </div>
       <div class="diff" id="aiBox">
         <span class="lbl">PILOTES IA</span>
         <div class="seg" id="aiSeg" role="group" aria-label="Pilotes IA">
@@ -715,6 +723,9 @@ const settings = {
   // auto (behind the car, the turret aims by itself at the nearest opponent ahead)
   cam: ['free', 'chase', 'auto'].includes(store.get('ironcircuit.cam')) ? store.get('ironcircuit.cam') : 'free'
 };
+// the camera actually used: the automatic aim falls back to the chase camera when the host forbids it
+const autoOk = () => SOLO || !lastLobby || lastLobby.aa !== false;
+const camMode = () => settings.cam === 'auto' && !autoOk() ? 'chase' : settings.cam;
 const CAM_NAMES = { free: 'Caméra libre (la souris tourne la vue)', chase: 'Caméra poursuite (la souris déplace le viseur)', auto: 'Caméra poursuite + visée automatique' };
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
 const fpsCap = () => settings.fps === '30' || (settings.fps === 'auto' && IS_TOUCH) ? 30 : 60;
@@ -3546,6 +3557,7 @@ document.querySelectorAll('#decideSeg button').forEach(b => b.addEventListener('
 document.querySelectorAll('#timeSeg button').forEach(b => b.addEventListener('click', () => act('time', { s: +b.dataset.t })));
 document.querySelectorAll('#aiSeg button').forEach(b => b.addEventListener('click', () => act('ai', { on: b.dataset.a === 'fill' })));
 document.querySelectorAll('#roptSeg button').forEach(b => b.addEventListener('click', () => act('ropt', { k: b.dataset.k, on: b.getAttribute('aria-pressed') !== 'true' })));
+document.querySelectorAll('#aaSeg button').forEach(b => b.addEventListener('click', () => act('aa', { on: b.dataset.v === '1' })));
 document.querySelectorAll('#lobbySeg button').forEach(b => b.addEventListener('click', () => act('diff', { d: b.dataset.d })));
 $('nextBtn').addEventListener('click', () => { sfx.init(); act('step', { s: lastLobby.step === 'mode' ? 'map' : 'garage' }); });
 $('prevBtn').addEventListener('click', () => { if (lastLobby.step === 'map') act('step', { s: 'mode' }); else if (SOLO) goHome(); });
@@ -3638,6 +3650,9 @@ function onLobby(m) {
   // step 2: map and match settings
   $('mapTitle').textContent = m.mode === 'race' || m.mode === 'mech' ? 'CIRCUIT' : m.mode === 'ball' ? 'STADE' : 'ARÈNE';
   $('roptBox').hidden = m.mode !== 'race';
+  $('aaBox').hidden = SOLO;   // (alone, it only helps you against the AI)
+  document.querySelectorAll('#aaSeg button').forEach(b => { b.setAttribute('aria-pressed', String((b.dataset.v === '1') === (m.aa !== false))); b.disabled = !isHost; });
+  $('aaNote').textContent = m.aa !== false ? 'Chacun peut choisir la caméra « Poursuite + visée auto » : la tourelle vise seule, dans un cône de ±35° devant, avec un peu de retard et d’imprécision.' : 'La visée auto est coupée : ceux qui l’avaient choisie passent en caméra poursuite (ils visent à la souris).';
   document.querySelectorAll('#roptSeg button').forEach(b => { b.setAttribute('aria-pressed', String(!!m[b.dataset.k])); b.disabled = !isHost; });
   $('roptNote').textContent = [m.elim ? 'Élimination : toutes les ' + C.ELIM_T + ' s, le dernier est éliminé, jusqu’au dernier survivant.' : '', m.events ? 'Événements : pluie, portion de piste en feu ou caisse spéciale en pleine course.' : ''].filter(Boolean).join(' ') || 'Course normale en ' + ((S.TRACKS[m.map] || {}).laps || C.LAPS) + ' tours.';
   $('aiBox').hidden = m.mode === 'surv' || m.mode === 'train';
@@ -4282,7 +4297,7 @@ addEventListener('keydown', e => {
   if (e.repeat) return;
   if (e.code === 'KeyE' && driving()) rearCount++;
   if (e.code === 'KeyF' && fsOk && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFs();
-  if (e.code === 'KeyV' && driving()) { const L = ['free', 'chase', 'auto']; setCam(L[(L.indexOf(settings.cam) + 1) % 3]); feed(CAM_NAMES[settings.cam]); }
+  if (e.code === 'KeyV' && driving()) { const L = autoOk() ? ['free', 'chase', 'auto'] : ['free', 'chase']; setCam(L[(L.indexOf(settings.cam) + 1) % L.length]); feed(CAM_NAMES[settings.cam]); }
   if (RULES === 'train' && driving() && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) trainSwap(+e.code.slice(5));
   if (e.code === 'KeyC' && driving() && curSnap) { lookOff = 0; lookPitch = 0.14; }
   if (e.code === 'KeyB' && driving() && MODE === 'ball') { ballCam = !ballCam; store.set('ironcircuit.ballcam', ballCam ? 'on' : 'off'); lookOff = 0; feed(ballCam ? 'Caméra balle' : 'Caméra voiture', ''); }
@@ -4294,7 +4309,7 @@ addEventListener('blur', () => { keys.clear(); mouseDown = false; if (typeof res
 addEventListener('mousemove', e => {
   if (!driving() || lookYaw === null) return;
   if (!$('pause').hidden) return;
-  const sens = 0.0024 * settings.sens, arc = settings.cam === 'chase' ? Math.min(lookArc(), 0.8) : lookArc();
+  const sens = 0.0024 * settings.sens, arc = camMode() === 'chase' ? Math.min(lookArc(), 0.8) : lookArc();
   lastMouseT = performance.now();
   lookOff = clamp(lookOff - (e.movementX || 0) * sens, -arc, arc);
   lookPitch = clamp(lookPitch + (e.movementY || 0) * sens, -0.3, 0.45);
@@ -4359,6 +4374,7 @@ function trainSwap(slot) {
   feed(it.name, 'good'); trainPanel();
 }
 function trainPanel() {
+  if (myCar && settings.cam === 'auto' && !autoOk()) feed('Visée auto interdite par l’hôte : caméra poursuite');
   $('mechRow').hidden = RULES !== 'mech';
   const box = $('trainBox'); box.hidden = !(RULES === 'train' && myCar);
   if (box.hidden) return;
@@ -5105,7 +5121,7 @@ function renderSettings() {
   document.querySelectorAll('[data-replay] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === settings.replay)));
   document.querySelectorAll('[data-ctrl] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === settings.ctrl)));
   document.querySelectorAll('[data-cam] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === settings.cam)));
-  document.querySelectorAll('[data-camnote]').forEach(n => { n.textContent = { free: 'La souris tourne la caméra autour de la voiture et la tourelle vise le centre de l’écran.', chase: 'La caméra reste derrière la voiture, comme dans un jeu de course. La souris déplace le viseur à l’écran (il revient au centre quand tu la lâches).', auto: 'La caméra reste derrière la voiture et la tourelle vise toute seule l’adversaire le plus proche devant toi : tu n’as plus qu’à tirer. Pratique sur téléphone et pour débuter.' }[settings.cam]; });
+  document.querySelectorAll('[data-camnote]').forEach(n => { n.textContent = { free: 'La souris tourne la caméra autour de la voiture et la tourelle vise le centre de l’écran.', chase: 'La caméra reste derrière la voiture, comme dans un jeu de course. La souris déplace le viseur à l’écran (il revient au centre quand tu la lâches).', auto: 'La caméra reste derrière la voiture et la tourelle vise toute seule l’adversaire visible le plus proche, dans un cône de ±35° devant toi, avec un peu de retard et d’imprécision : à toi de tirer. Pratique sur téléphone et pour débuter.' + (autoOk() ? '' : ' Interdite par l’hôte dans cette partie : caméra poursuite à la place.') }[settings.cam]; });
   document.querySelectorAll('[data-cnote]').forEach(n => { n.textContent = { auto: 'Auto suit ce que tu touches : écran tactile, clavier et souris, ou manette.', kbm: 'Boutons tactiles cachés, touches du clavier affichées.', pad: 'Boutons de la manette affichés dans le jeu.', touch: 'Joystick et boutons à l’écran, pour téléphone et tablette.' }[settings.ctrl]; });
   document.querySelectorAll('[data-qnote]').forEach(n => { n.textContent = settings.quality !== QUALITY_LOADED ? 'Recharge la page pour appliquer complètement ce réglage.' : settings.quality === 'auto' ? 'Auto ajuste la résolution pour garder 60 images/s.' : settings.quality === 'ultra' ? 'Prototype : piste mouillée avec reflets, halos lumineux. Demande une bonne carte graphique.' : 'Baisse la qualité si le jeu saccade.'; });
   for (const s of settingInputs) {
@@ -5557,7 +5573,7 @@ const aimTarget = new THREE.Vector3(), hitV = new THREE.Vector3(), carSphere = n
 // along the crosshair ray is smoothed, so the turret does not twitch when the ray jumps
 // between the ground, a car and the sky.
 const aimO = new THREE.Vector3(), aimD = new THREE.Vector3();
-let aimReady = false, aimRange = 60, autoOn = false;
+let aimReady = false, aimRange = 60, autoOn = false, autoId = -1, autoAcq = 0;
 const autoPt = new THREE.Vector3(), tmpA = new THREE.Vector3(), autoDir = new THREE.Vector3();
 function updateAim() {
   const s = myCar && myCar.st; if (!s) return;
@@ -5580,8 +5596,10 @@ function updateAim() {
   aimRange += (best - aimRange) * Math.min(1, frameDt * (best < aimRange ? 18 : 9));
   aimTarget.copy(ray.ray.direction).multiplyScalar(aimRange).add(o);
   // automatic aim: the nearest opponent ahead, within the turret's reach (the point glides to it)
-  if (settings.cam === 'auto' && MODE !== 'ball') {
-    const g0 = S.GUNS[myCar.loadout.gun], arc = Math.min(S.gunArc(g0) + 0.1, 1.2), reach = Math.min(110, 30 + (g0.kind === 'beam' ? g0.range : g0.speed * (g0.life || 1)));
+  if (camMode() === 'auto' && MODE !== 'ball') {
+    // a help, not a bot: a ±35° cone ahead, 70 m at most, about 0.4 s to settle on a new target, a lag on
+    // fast crossing targets and a sway that grows with speed
+    const g0 = S.GUNS[myCar.loadout.gun], arc = Math.min(S.gunArc(g0) + 0.1, 0.61), reach = Math.min(70, 30 + (g0.kind === 'beam' ? g0.range : g0.speed * (g0.life || 1)));
     const cand = [];
     for (const c of cars) {
       if (c === myCar || !c.st || !c.st.alive || (RULES === 'surv' && c.side === myCar.side)) continue;
@@ -5600,11 +5618,15 @@ function updateAim() {
       if (!ray.intersectObjects(solids, false).length) tgt = c;
       ray.far = Infinity;
     }
-    if (tgt) autoPt.lerp(tmpA.set(tgt.st.x, (tgt.st.y || 0) + 1.1, tgt.st.z), autoOn ? Math.min(1, frameDt * 10) : 1);
-    else autoPt.lerp(aimTarget, autoOn ? Math.min(1, frameDt * 6) : 1);
+    const tid = tgt ? tgt.id : -1; if (tid !== autoId) { autoId = tid; autoAcq = 0; } autoAcq += frameDt;
+    if (tgt) {
+      const sw = (0.35 + Math.abs(s.vF || 0) * 0.025) * (Math.sin(time * 2.3) + 0.6 * Math.sin(time * 3.7 + 1)), ldx = tgt.st.x - s.x, ldz = tgt.st.z - s.z, ll = Math.hypot(ldx, ldz) || 1;
+      tmpA.set(tgt.st.x + ldz / ll * sw, (tgt.st.y || 0) + 1.1 + 0.3 * Math.sin(time * 1.9), tgt.st.z - ldx / ll * sw);
+      autoPt.lerp(tmpA, autoOn ? Math.min(1, frameDt * (autoAcq < 0.4 ? 3 : 8)) : 1);
+    } else autoPt.lerp(aimTarget, autoOn ? Math.min(1, frameDt * 4) : 1);
     autoOn = true; aimTarget.copy(autoPt);
   } else autoOn = false;
-  if (settings.cam === 'free' || MODE === 'ball') { crossX = innerWidth / 2; crossY = innerHeight / 2; }
+  if (camMode() === 'free' || MODE === 'ball') { crossX = innerWidth / 2; crossY = innerHeight / 2; }
   else { tmpA.copy(aimTarget).project(camera); if (tmpA.z < 1) { crossX = clamp((tmpA.x + 1) / 2 * innerWidth, 40, innerWidth - 40); crossY = clamp((1 - tmpA.y) / 2 * innerHeight, 40, innerHeight - 40); } }
   H.cross.style.transform = 'translate(' + (crossX - innerWidth / 2).toFixed(1) + 'px,' + (crossY - innerHeight / 2).toFixed(1) + 'px)';
   const px = s.x - Math.sin(s.h) * 0.45, pz = s.z - Math.cos(s.h) * 0.45;
@@ -5833,11 +5855,11 @@ function updateCamera(dt, time) {
       tilt = clamp(-Math.atan2(ballS.vis.y - (p.y || 0) - 2.5, Math.max(bd, 6)) * 0.8, -0.4, 0);
     }
     camTilt += (tilt - camTilt) * Math.min(1, dt * 4);
-    const free = settings.cam === 'free' || MODE === 'ball';
+    const free = camMode() === 'free' || MODE === 'ball';
     if (!free) {
       rate = Math.max(rate, 3.2);
       // chase: the crosshair drifts back to the middle once the mouse has been still for a moment
-      if (settings.cam === 'chase' && ctrlKind() === 'kbm' && performance.now() - lastMouseT > 1200) { lookOff *= Math.exp(-1.4 * dt); lookPitch += (0.14 - lookPitch) * Math.min(1, dt * 1.4); }
+      if (camMode() === 'chase' && ctrlKind() === 'kbm' && performance.now() - lastMouseT > 1200) { lookOff *= Math.exp(-1.4 * dt); lookPitch += (0.14 - lookPitch) * Math.min(1, dt * 1.4); }
       lookOff = clamp(lookOff, -0.8, 0.8);
     }
     if (lookYaw !== null) { if (p.alive) camBase = wrapA(camBase + wrapA(follow - camBase) * Math.min(1, dt * rate)); lookYaw = wrapA(camBase + (free ? lookOff : 0)); }
@@ -5859,7 +5881,7 @@ function updateCamera(dt, time) {
     aimO.copy(camPos);
     if (free) aimD.subVectors(camLook, camPos).normalize();
     else {   // the crosshair's own direction, from the same pivot as the view
-      const ay = (lookYaw === null ? p.h : camBase) + (settings.cam === 'chase' ? lookOff : 0), ap = settings.cam === 'chase' ? lookPitch : 0.14, ca = Math.cos(ap);
+      const ay = (lookYaw === null ? p.h : camBase) + (camMode() === 'chase' ? lookOff : 0), ap = camMode() === 'chase' ? lookPitch : 0.14, ca = Math.cos(ap);
       aimD.set(p.x + Math.sin(ay) * ca * 12, pivY - Math.sin(ap) * 12, p.z + Math.cos(ay) * ca * 12).sub(camPos).normalize();
     }
     aimReady = true;

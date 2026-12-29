@@ -565,6 +565,13 @@ Trois caméras, au choix dans les réglages (Échap) ou avec `V` en course :
   qu'à tirer. Pratique sur téléphone et pour débuter. La roquette guidée verrouille ce qui est
   sous le viseur, où qu'il soit.
 
+  Pour ne pas trop avantager : la visée auto ne regarde que dans un cône de ±35° devant la
+  voiture (la tourelle va jusqu'à ±75°), à 70 m au plus ; elle met environ 0,4 s à s'accrocher
+  à une nouvelle cible, prend un peu de retard sur une voiture qui passe vite en travers, et
+  oscille légèrement (plus à grande vitesse). Les dégâts sont les mêmes. En réseau local,
+  l'hôte peut l'**interdire** (étape Carte du salon, « Visée auto ») : ceux qui l'avaient choisie
+  passent en caméra poursuite.
+
 ### Commandes
 
 | Touche | Action |
