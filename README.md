@@ -275,6 +275,23 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
   sous 62 %, donc tout le monde peut finir. Chaque passage de la ligne est un passage au stand
   qui répare 40 % de chaque zone. Une voiture détruite revient rafistolée (30 % partout). Le
   blindage global et les destructions restent comme en course normale.
+
+  **Atelier (garage, Course mécanique uniquement)** : chaque voiture a un budget de points
+  (Furet 6, Faucon et Anguille 7, Rôdeur 8, Bélier 9, Mastodonte 10) à répartir :
+  - **plaques de blindage** par zone (avant, arrière, gauche, droite ; 0 à 3, 1 point chacune) :
+    chaque plaque retient 15 % des coups sur sa zone (dégâts de zone et, en partie, blindage) ;
+  - **pièce spéciale** propre à la voiture (3 points) : Aileron du Furet (adhérence +12 %), Prise
+    d'air du Faucon (turbo 30 % plus long), Jupes de l'Anguille (flancs −25 %), Arceau du Rôdeur
+    (blindage +25), pics sur la lame du Bélier (avant −30 %, chocs +20 %), Plaques lourdes du
+    Mastodonte (toutes les zones −10 %) ;
+  - **emplacement en plus** (2 points) : Soute (+3 munitions secondaires) ou Coffre (+1 charge
+    d'objet E à chaque recharge).
+
+  Tout pèse, avec la même pénalité que les armes (plus forte sur une voiture légère). Quatre
+  préréglages en un clic : Équilibré, Blindé avant, Léger, Artilleur ; chaque IA en tire un au
+  hasard. Plaques, pièces et soute se voient sur la voiture, et ne coûtent aucun appel de rendu
+  en plus (fusionnées avec la carrosserie). L'hôte revérifie chaque équipement reçu : impossible
+  de dépasser le budget. Dans les autres modes, l'atelier est ignoré.
 - **Entraînement** (mode à part, sur les arènes) : les IA roulent au pas et ne tirent pas, ta
   voiture ne prend aucun dégât, roquettes et objets sont illimités, pas de limite de temps.
   Touches `1`, `2`, `3` : changer d'arme principale, de lanceur, d'objet E (liste à gauche

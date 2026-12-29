@@ -241,6 +241,14 @@ td em{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
 .gtag{color:var(--sodium);font-weight:700}
 .gload{border-left:3px solid var(--sodium);padding-left:10px}
 .gload.heavy{border-color:#e0402f}
+.mzones{display:grid;gap:6px}
+.mzone{display:grid;grid-template-columns:78px 34px auto 34px minmax(0,1fr);gap:8px;align-items:center}
+.mzone button{min-width:34px;padding:4px 0}
+.mzone .pips{display:flex;gap:4px}
+.mzone .pips i{width:22px;height:12px;border:1px solid #6a675e;background:transparent}
+.mzone .pips i.on{background:var(--sodium);border-color:var(--sodium)}
+.mzone small{color:#b9b4a6}
+.gsec .lbl.sub{font-size:11px;opacity:.8;margin-top:4px}
 .gstats{display:grid;gap:5px;margin:0}
 .gstat{display:grid;grid-template-columns:100px minmax(0,1fr) 72px;gap:10px;align-items:center;font-size:14px;line-height:1.25}
 .gstat dt{color:var(--dim)}
@@ -602,6 +610,14 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
     <div class="gsec" id="gGunSec"><span class="lbl">ARME PRINCIPALE · CLIC GAUCHE</span><div class="seg" id="gGun" role="group" aria-label="Arme principale"></div><p class="note" id="gGunDesc"></p><dl class="gstats" id="gGunStats"></dl></div>
     <div class="gsec"><span class="lbl">ARME SECONDAIRE · CLIC DROIT</span><div class="seg" id="gRocket" role="group" aria-label="Arme secondaire"></div><p class="note" id="gRocketDesc"></p><dl class="gstats" id="gRocketStats"></dl></div>
     <div class="gsec"><span class="lbl">OBJET · TOUCHE E</span><div class="seg" id="gItem" role="group" aria-label="Objet"></div><p class="note" id="gItemDesc"></p></div>
+    <div class="gsec" id="gMechSec" hidden>
+      <span class="lbl">ATELIER · COURSE MÉCANIQUE</span>
+      <p class="note" id="gMechBudget"></p>
+      <div class="seg" id="gMechPre" role="group" aria-label="Préréglages"></div>
+      <div class="mzones" id="gMechZones"></div>
+      <span class="lbl sub">PIÈCE SPÉCIALE</span><div class="seg" id="gMechPart" role="group" aria-label="Pièce spéciale"></div><p class="note" id="gMechPartDesc"></p>
+      <span class="lbl sub">EMPLACEMENT EN PLUS</span><div class="seg" id="gMechBay" role="group" aria-label="Emplacement en plus"></div><p class="note" id="gMechBayDesc"></p>
+    </div>
     <p class="note gload" id="gLoad"></p>
     <div class="gsec"><span class="lbl">PEINTURE</span><div class="swatches" id="gColor" role="group" aria-label="Couleur"></div></div>
     <div class="gnav">
@@ -3172,6 +3188,30 @@ function buildCar(def) {
     gbox(0.24, 0.3, 0.42, olive, 0.45, -0.05, 0.05); gbox(0.16, 0.05, 0.3, bronze, 0.3, 0.12, 0.2);       // ammo box and belt
     const shield = gbox(0.9, 0.42, 0.06, dark, 0, 0.02, 0.56); shield.rotation.x = -0.25;
   }
+  // mechanical race: the workshop shows on the car: plates bolted on each zone (one to three layers), the
+  // car's special part, the extra bay; merged with the body like everything else, so they cost no draw call
+  if (def.mech) {
+    const Mc = def.mech, plate = M(0x41454c, { roughness: 0.55, metalness: 0.75 }), hy = sh.lo[1][1];
+    const bolts = (x, y, z, n, dx, dz) => { for (let i = 0; i < n; i++) box(0.06, 0.06, 0.06, steel, x + dx * (i - (n - 1) / 2), y, z + dz * (i - (n - 1) / 2)); };
+    const fz = k === 'ram' ? 3.08 : front + 0.24;
+    for (let l = 0; l < Mc.arm[0]; l++) { const y = 0.42 + l * 0.24; box(sh.w * 0.78, 0.2, 0.07, plate, 0, y, fz + l * 0.05); bolts(0, y, fz + 0.05 + l * 0.05, 3, sh.w * 0.3, 0); }
+    for (let l = 0; l < Mc.arm[1]; l++) { const y = 0.42 + l * 0.24; box(sh.w * 0.78, 0.2, 0.07, plate, 0, y, back - 0.22 - l * 0.05); bolts(0, y, back - 0.27 - l * 0.05, 3, sh.w * 0.3, 0); }
+    for (const [zi, sx] of [[2, 1], [3, -1]]) for (let l = 0; l < Mc.arm[zi]; l++) {   // (+x is the car's left)
+      const y = 0.98 + l * 0.2, x = sx * (half + 0.12 + l * 0.04);
+      box(0.06, 0.17, 2.2 - l * 0.3, plate, x, y, -0.15); bolts(x + sx * 0.04, y, -0.15, 3, 0, 0.8 - l * 0.1);
+    }
+    if (Mc.part) {
+      if (k === 'scout') { for (const s of [-1, 1]) box(0.06, 0.5, 0.12, steel, s * 0.45, 1.3, back + 0.25); box(sh.w * 0.95, 0.06, 0.5, dark, 0, 1.58, back + 0.2); for (const s of [-1, 1]) box(0.05, 0.3, 0.55, paint, s * sh.w * 0.48, 1.5, back + 0.2); }
+      else if (k === 'interceptor') { const sy = hy + 0.3 + 0.2;   // on the hood, which climbs from the nose (y 0.6) to 0.94
+        box(0.9, 0.4, 1.1, dark, 0, sy, front - 1.1); box(0.8, 0.28, 0.05, steel, 0, sy + 0.02, front - 0.53); for (const y of [-0.08, 0.02, 0.12]) box(0.78, 0.03, 0.06, hazard, 0, sy + y, front - 0.5); }
+      else if (k === 'drifter') for (const s of [-1, 1]) { box(0.1, 0.16, 3.0, dark, s * (half + 0.1), 0.3, -0.1); box(0.04, 0.05, 3.0, hazard, s * (half + 0.16), 0.36, -0.1); }
+      else if (k === 'prowler') { const t = roofY + 0.32, zf = c1[0] - 0.05, zb = c2[0] + 0.05, x = sh.cw / 2 + 0.06; for (const s of [-1, 1]) { tube([s * x, roofY - 0.5, zf], [s * x * 0.9, t, zf - 0.15], 0.05, steel); tube([s * x, roofY - 0.5, zb], [s * x * 0.9, t, zb + 0.1], 0.05, steel); tube([s * x * 0.9, t, zf - 0.15], [s * x * 0.9, t, zb + 0.1], 0.05, steel); } tube([-x * 0.9, t, zf - 0.15], [x * 0.9, t, zf - 0.15], 0.05, steel); tube([-x * 0.9, t, zb + 0.1], [x * 0.9, t, zb + 0.1], 0.05, steel); }
+      else if (k === 'ram') { for (let i = -2; i <= 2; i++) for (const y of [0.5, 0.95]) spike(i * 0.55, y, 3.28, 0.1, 0.45, PI / 2); box(3.0, 0.1, 0.25, hazard, 0, 1.38, 2.8); }   // spikes on the blade
+      else if (k === 'heavy') for (const s of [-1, 1]) { box(0.1, 0.5, 2.6, plate, s * (half + 0.2), 0.7, -0.1); for (let i = -2; i <= 2; i++) box(0.04, 0.5, 0.18, hazard, s * (half + 0.26), 0.7, -0.1 + i * 0.5); }
+    }
+    if (Mc.bay === 'ammo') { box(0.9, 0.34, 0.6, olive, 0, roofY > 1.2 ? 1.05 : roofY + 0.2, back + 0.55); box(0.92, 0.05, 0.62, steel, 0, (roofY > 1.2 ? 1.05 : roofY + 0.2) + 0.18, back + 0.55); }
+    else if (Mc.bay === 'item') for (const s of [-1, 1]) box(0.22, 0.3, 0.5, olive, s * (half - 0.05), 0.5, back + 0.12);
+  }
   if (spin) gun.remove(spin);
   const shd = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 6), shadowMat); shd.rotation.x = -PI / 2; shd.position.y = 0.04; g.add(shd);
   const bubble = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: 0x4aa8ff, transparent: true, opacity: 0.2, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -3346,6 +3386,7 @@ let garageOpen = false, previewCar = null, garageTeam = -1, teamOf = new Map();
 const SHOW = new THREE.Vector3(0, 0, -320);
 function saveLoadout() { store.set('ironcircuit.loadout', JSON.stringify(loadout)); if (!SOLO && myId !== null) wsSend({ t: 'loadout', l: loadout }); }
 const ballLo = () => !!(lastLobby && lastLobby.mode === 'ball');
+const mechLo = () => !!(lastLobby && lastLobby.mode === 'mech');
 const effLo = l => ballLo() ? Object.assign({}, l, { gun: S.BALL_GUN }) : l;
 function loadoutLine(l) { l = effLo(l); return S.CARS[l.car].name + ' · ' + S.GUNS[l.gun].name + ' · ' + S.ROCKETS[l.rocket].name + ' · ' + (S.ITEMS[l.item] || S.ITEMS.mines).name; }
 function statRows(el, rows) {
@@ -3364,7 +3405,7 @@ function renderGarage() {
     const el = $(id); el.textContent = '';
     for (const k of Object.keys(defs)) {
       const b = document.createElement('button'); b.type = 'button'; b.textContent = defs[k].name; b.setAttribute('aria-pressed', String(loadout[key] === k));
-      b.addEventListener('click', () => { loadout[key] = k; saveLoadout(); renderGarage(); });
+      b.addEventListener('click', () => { loadout[key] = k; if (key === 'car') loadout.mech = S.cleanMech(k, loadout.mech); saveLoadout(); renderGarage(); });
       el.appendChild(b);
     }
   };
@@ -3372,7 +3413,8 @@ function renderGarage() {
   $('gGunSec').hidden = ballLo(); $('gBallGun').hidden = !ballLo();
   const car = S.CARS[loadout.car], gun = S.carGun(effLo(loadout)), rk = S.ROCKETS[loadout.rocket], it = S.ITEMS[loadout.item], wm = car.wmod || {};
   const cars = Object.values(S.CARS), guns = Object.keys(S.GUNS).map(k => S.carGun({ car: loadout.car, gun: k }));
-  const st = S.carStats(effLo(loadout));
+  const st = S.carStats(effLo(loadout), mechLo());
+  renderMech();
   const dps = g => g.dmg * g.pellets * g.rate + (g.burn || 0) * 0.6, range = g => g.kind === 'beam' ? g.range : g.kind === 'grenade' ? 58 : g.speed * g.life;
   const note = (id, tag, txt) => { const el = $(id); el.textContent = ''; if (tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = tag + ' · '; el.appendChild(b); } el.appendChild(document.createTextNode(txt)); };
   note('gCarDesc', '', car.desc + ' ');
@@ -3404,6 +3446,7 @@ function renderGarage() {
   ]);
   const load = $('gLoad');
   load.textContent = st.W === 0 ? 'Charge légère : aucune pénalité.' : 'Charge des armes ' + st.W + '/4 : vitesse −' + (st.pen * 100).toFixed(1) + ' %, accélération −' + (st.pen * 400).toFixed(0) + ' %, maniabilité −' + (st.pen * 150).toFixed(1) + ' %' + (car.mass < 1 ? ' (voiture légère : ça pèse plus).' : car.mass > 1.2 ? ' (voiture lourde : ça pèse peu).' : '.');
+  if (mechLo() && st.mW > 0) load.textContent = load.textContent.replace('Charge des armes ' + st.W + '/4', 'Charge ' + st.W + ' (armes ' + st.wW + ', atelier ' + st.mW + ')');
   load.classList.toggle('heavy', st.pen > 0.015);
   const sw = $('gColor'); sw.textContent = '';
   S.PALETTE.forEach((col, i) => {
@@ -3427,8 +3470,47 @@ function renderGarage() {
 function buildPreview() {
   const rot = previewCar ? previewCar.g.rotation.y : 0.6;
   if (previewCar) scene.remove(previewCar.g);
-  previewCar = buildCar({ color: garageTeam >= 0 ? S.TEAM_COLORS[garageTeam] : loadout.color, car: loadout.car, gun: effLo(loadout).gun, rocket: loadout.rocket });
+  previewCar = buildCar({ color: garageTeam >= 0 ? S.TEAM_COLORS[garageTeam] : loadout.color, car: loadout.car, gun: effLo(loadout).gun, rocket: loadout.rocket, mech: mechLo() ? loadout.mech : null });
   previewCar.g.position.copy(SHOW); previewCar.g.rotation.y = rot;
+}
+// the mechanical race's workshop: presets, plates per zone, the car's part, the extra bay, within the budget
+function renderMech() {
+  $('gMechSec').hidden = !mechLo(); if (!mechLo()) return;
+  const car = loadout.car, M = loadout.mech = S.cleanMech(car, loadout.mech), B = S.MECH_BUDGET[car], used = S.mechCost(M), left = B - used;
+  const set = m => { loadout.mech = S.cleanMech(car, m); saveLoadout(); renderGarage(); };
+  $('gMechBudget').textContent = 'Budget : ' + used + ' / ' + B + ' points (' + S.CARS[car].name + '). Une plaque coûte 1 point et retient ' + Math.round(S.ARM_K * 100) + ' % des coups sur sa zone ; la pièce spéciale coûte ' + S.PART_COST + ' points, l’emplacement en plus ' + S.BAY_COST + '. Tout pèse : voir la charge plus bas.';
+  const pre = $('gMechPre'); pre.textContent = '';
+  for (const k of Object.keys(S.MECH_PRESETS)) {
+    const P = S.mechPreset(car, k), same = JSON.stringify(P) === JSON.stringify(M);
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = S.MECH_PRESETS[k].name; b.setAttribute('aria-pressed', String(same));
+    b.addEventListener('click', () => set(P)); pre.appendChild(b);
+  }
+  const zs = $('gMechZones'); zs.textContent = ''; const prot = S.mechProt(car, M);
+  for (let i = 0; i < 4; i++) {
+    const row = document.createElement('div'); row.className = 'mzone';
+    const lb = document.createElement('span'); lb.className = 'lbl'; lb.textContent = S.ZONE_SHORT[i].toUpperCase();
+    const minus = document.createElement('button'); minus.type = 'button'; minus.className = 'btn ghost'; minus.textContent = '−'; minus.disabled = M.arm[i] <= 0; minus.setAttribute('aria-label', 'Retirer une plaque ' + S.ZONE_SHORT[i]);
+    const plus = document.createElement('button'); plus.type = 'button'; plus.className = 'btn ghost'; plus.textContent = '+'; plus.disabled = M.arm[i] >= S.ARM_MAX || left < 1; plus.setAttribute('aria-label', 'Ajouter une plaque ' + S.ZONE_SHORT[i]);
+    minus.addEventListener('click', () => { const m = JSON.parse(JSON.stringify(M)); m.arm[i]--; set(m); });
+    plus.addEventListener('click', () => { const m = JSON.parse(JSON.stringify(M)); m.arm[i]++; set(m); });
+    const pips = document.createElement('span'); pips.className = 'pips'; for (let k = 0; k < S.ARM_MAX; k++) { const q = document.createElement('i'); if (k < M.arm[i]) q.className = 'on'; pips.appendChild(q); }
+    const info = document.createElement('small'); info.textContent = prot[i] > 0 ? '−' + Math.round(prot[i] * 100) + ' % (' + S.ZONE_NAMES[i].toLowerCase() + ')' : S.ZONE_NAMES[i] + ' nu';
+    row.append(lb, minus, pips, plus, info); zs.appendChild(row);
+  }
+  const part = S.MECH_PARTS[car], ps = $('gMechPart'); ps.textContent = '';
+  for (const on of [0, 1]) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = on ? part.name + ' (' + S.PART_COST + ' pts)' : 'Sans'; b.setAttribute('aria-pressed', String(M.part === on));
+    b.disabled = on && !M.part && left < S.PART_COST;
+    b.addEventListener('click', () => set(Object.assign({}, M, { part: on }))); ps.appendChild(b);
+  }
+  $('gMechPartDesc').textContent = part.desc + ' Poids ' + part.w + '.';
+  const bs = $('gMechBay'); bs.textContent = '';
+  for (const k of Object.keys(S.MECH_BAYS)) {
+    const bay = S.MECH_BAYS[k], b = document.createElement('button'); b.type = 'button'; b.textContent = bay.name + (k === 'none' ? '' : ' (' + S.BAY_COST + ' pts)'); b.setAttribute('aria-pressed', String(M.bay === k));
+    b.disabled = k !== 'none' && M.bay === 'none' && left < S.BAY_COST;
+    b.addEventListener('click', () => set(Object.assign({}, M, { bay: k }))); bs.appendChild(b);
+  }
+  $('gMechBayDesc').textContent = S.MECH_BAYS[M.bay].desc;
 }
 function openGarage() { garageOpen = true; renderGarage(); showOnly('garage'); }
 function closeGarage() {
@@ -3663,7 +3745,7 @@ function syncLineup(m) {
     let e = lineup.get(p.id);
     if (!e || e.key !== key) {
       if (e) scene.remove(e.c.g);
-      const c = buildCar({ color: teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color, car: p.loadout.car, gun: effLo(p.loadout).gun, rocket: p.loadout.rocket });
+      const c = buildCar({ color: teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color, car: p.loadout.car, gun: effLo(p.loadout).gun, rocket: p.loadout.rocket, mech: mechLo() ? p.loadout.mech : null });
       c.name = p.name; c.color = teamOf.has(p.id) ? S.TEAM_COLORS[teamOf.get(p.id)] : p.color; makeLabel(c); c.label.sp.position.y = 3.3;
       e = { key, c, ready: null }; lineup.set(p.id, e);
     }
@@ -3690,13 +3772,13 @@ function onStart(m) {
   cars = m.cars.map(ci => {
     const mine = !spectator && ci.pid === myId;
     const lo = ci.loadout || S.cleanLoadout({});
-    const c = Object.assign(buildCar({ color: ci.color, mine, car: lo.car, gun: lo.gun, rocket: lo.rocket }), ci, { mine, st: null, smokeEmit: 0, lastLap: 0, loadout: lo, maxArmor: ci.maxArmor || 100 });
+    const c = Object.assign(buildCar({ color: ci.color, mine, car: lo.car, gun: lo.gun, rocket: lo.rocket, mech: RULES === 'mech' ? lo.mech : null }), ci, { mine, st: null, smokeEmit: 0, lastLap: 0, loadout: lo, maxArmor: ci.maxArmor || 100 });
     if (!mine) makeLabel(c);
     return c;
   });
   myCar = cars.find(c => c.mine) || null;
   $('posBox').querySelector('small').textContent = '/' + cars.length;
-  if (myCar) { $('slotRocket').querySelector('.lbl').textContent = LO_ROCKET_HUD[myCar.loadout.rocket] || S.ROCKETS[myCar.loadout.rocket].name.toUpperCase(); myStats = S.carStats(myCar.loadout); }
+  if (myCar) { $('slotRocket').querySelector('.lbl').textContent = LO_ROCKET_HUD[myCar.loadout.rocket] || S.ROCKETS[myCar.loadout.rocket].name.toUpperCase(); myStats = S.carStats(myCar.loadout, RULES === 'mech'); }
   trainPanel();
   curSnap = null; snaps = []; clockOff = null; pending.length = 0; pc.valid = false; stepAcc = 0;
   H.standings.textContent = ''; standRows.length = 0;
@@ -5035,7 +5117,7 @@ function reconcile(m) {
     x: row[F.x], z: row[F.z], h, vF, vL, vx: Math.sin(h) * vF + Math.cos(h) * vL, vz: Math.cos(h) * vF - Math.sin(h) * vL,
     steerSm: row[F.steer], nitro: row[F.nitro], oil: row[F.oil], oilSpin: row[F.oilSpin], speedMul: 1, alive: true,
     spd: myStats.spd, steerK: myStats.steer, accK: myStats.acc, gripK: myStats.grip, stunT: row[F.stun] || 0,
-    nitroK: MODE === 'ball' ? 3 : 1, drifting: !!(fl & FL.drifting), turboOn: !!(fl & FL.turbo), progress: 0,
+    nitroK: MODE === 'ball' ? 3 : 1, turboK: myStats.turbo || 1, drifting: !!(fl & FL.drifting), turboOn: !!(fl & FL.turbo), progress: 0,
     y: row[F.y] || 0, vy: row[F.vy] || 0, air: !!(fl & FL.air), zd: m.zd && m.zd[myCar.id] ? m.zd[myCar.id].map(v => v / 99) : null
   });
   pc.idx = pc.prevIdx = isArena() ? 0 : ((row[F.progress] % N) + N) % N;

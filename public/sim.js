@@ -153,14 +153,66 @@ const gunReach = g => g.kind === 'beam' ? g.range : g.kind === 'grenade' ? 58 : 
 const ammoStart = k => k.start || C.ROCKETS_START, ammoMax = k => k.max || C.ROCKETS_MAX, ammoPad = k => k.pad || C.ROCKETS_PAD;
 // what the weapons weigh: a heavy load costs top speed, acceleration and a little steering,
 // much more on a light car than on a heavy one (pen grows with 1/mass²)
-function carStats(L) {
-  const cd = CARS[L.car] || CARS.prowler, W = ((GUNS[L.gun] || GUNS.mg).w || 0) + ((ROCKETS[L.rocket] || ROCKETS.std).w || 0);
+// mech: the mechanical race's workshop counts too (armour plates, the car's part, the extra bay weigh)
+function carStats(L, mech) {
+  const cd = CARS[L.car] || CARS.prowler, M = mech ? cleanMech(L.car, L.mech) : null, part = M && M.part ? MECH_PARTS[L.car] : null;
+  const wW = ((GUNS[L.gun] || GUNS.mg).w || 0) + ((ROCKETS[L.rocket] || ROCKETS.std).w || 0), mW = M ? mechWeight(L.car, M) : 0, W = wW + mW;
   const pen = W * 0.0045 / (cd.mass * cd.mass);
-  return { W, pen, spd: cd.spd * (1 - pen), acc: cd.acc * (1 - 4 * pen), steer: cd.steer * (1 - 1.5 * pen), grip: cd.grip, mass: cd.mass, armor: cd.armor };
+  return { W: Math.round(W * 10) / 10, wW, mW: Math.round(mW * 10) / 10, pen, spd: cd.spd * (1 - pen), acc: cd.acc * (1 - 4 * pen), steer: cd.steer * (1 - 1.5 * pen),
+    grip: cd.grip * (part && part.grip || 1), mass: cd.mass, armor: cd.armor + (part && part.armor || 0), turbo: part && part.turbo || 1 };
 }
+/* ---- mechanical race workshop ----
+   Each car has a budget of points: armour on each zone (front, rear, left, right; 0 to 3 plates, 1 point
+   each), its own special part (3 points) and one extra bay (2 points). The total is fixed per car, so a
+   choice is a style, not more power; and everything weighs, with the same penalty as the weapons. */
+const MECH_BUDGET = { scout: 6, interceptor: 7, drifter: 7, prowler: 8, ram: 9, heavy: 10 };
+const ARM_K = 0.15, ARM_W = 0.35, ARM_MAX = 3, PART_COST = 3, BAY_COST = 2;
+const MECH_PARTS = {
+  scout:       { name: 'Aileron',          desc: 'Adhérence +12 %.', w: 0.3, grip: 1.12 },
+  interceptor: { name: 'Prise d’air',      desc: 'Le turbo dure 30 % plus longtemps.', w: 0.3, turbo: 0.7 },
+  drifter:     { name: 'Jupes latérales',  desc: 'Flancs : 25 % de dégâts en moins, en plus des plaques.', w: 0.5, prot: [0, 0, 0.25, 0.25] },
+  prowler:     { name: 'Arceau',           desc: 'Blindage +25.', w: 0.5, armor: 25 },
+  ram:         { name: 'Pare-buffle',      desc: 'Avant : 30 % de dégâts en moins, et ses chocs font 20 % de dégâts en plus.', w: 0.8, prot: [0.3, 0, 0, 0], hit: 1.2 },
+  heavy:       { name: 'Plaques lourdes',  desc: 'Toutes les zones : 10 % de dégâts en moins, en plus des plaques.', w: 1.2, prot: [0.1, 0.1, 0.1, 0.1] }
+};
+const MECH_BAYS = {
+  none: { name: 'Aucun', desc: 'Pas d’emplacement en plus.', w: 0 },
+  ammo: { name: 'Soute', desc: 'Trois munitions secondaires de plus, au départ et au maximum.', w: 0.6, ammo: 3 },
+  item: { name: 'Coffre', desc: 'Une charge d’objet E de plus à chaque recharge.', w: 0.4, item: 1 }
+};
+const ZONE_SHORT = ['Avant', 'Arrière', 'Gauche', 'Droite'];
+const mechCost = M => M.arm.reduce((a, b) => a + b, 0) + (M.part ? PART_COST : 0) + (M.bay !== 'none' ? BAY_COST : 0);
+const mechWeight = (car, M) => M.arm.reduce((a, b) => a + b, 0) * ARM_W + (M.part ? MECH_PARTS[car].w : 0) + MECH_BAYS[M.bay].w;
+// ready-made set-ups, fitted to the car's budget
+const MECH_PRESETS = {
+  bal:    { name: 'Équilibré',    arm: [1, 1, 1, 1], part: 1, bay: 'none', fill: [0, 2, 3, 1] },
+  front:  { name: 'Blindé avant', arm: [3, 1, 1, 1], part: 0, bay: 'none', fill: [2, 3, 1] },
+  light:  { name: 'Léger',        arm: [0, 0, 0, 0], part: 1, bay: 'none', fill: [] },
+  gunner: { name: 'Artilleur',    arm: [1, 0, 1, 1], part: 0, bay: 'ammo', fill: [0, 2, 3, 1] }
+};
+function mechPreset(car, key) {
+  const P = MECH_PRESETS[key] || MECH_PRESETS.bal, B = MECH_BUDGET[car] || 8;
+  const M = cleanMech(car, { arm: P.arm.slice(), part: P.part, bay: P.bay });
+  for (let k = 0, guard = 0; guard < 12 && P.fill.length; guard++, k++) { const z = P.fill[k % P.fill.length]; if (mechCost(M) < B && M.arm[z] < ARM_MAX) M.arm[z]++; }
+  return M;
+}
+// any set-up the network sends is brought back within the rules and the budget
+function cleanMech(car, m) {
+  if (!CARS[car]) car = 'prowler';
+  m = m || {};
+  const M = { arm: [0, 1, 2, 3].map(i => clamp(Math.round(+(m.arm || [])[i]) || 0, 0, ARM_MAX)), part: m.part ? 1 : 0, bay: MECH_BAYS[m.bay] ? m.bay : 'none' };
+  if (!m.arm) return mechPreset(car, 'bal');
+  const B = MECH_BUDGET[car] || 8;
+  if (mechCost(M) > B) M.bay = 'none';
+  if (mechCost(M) > B) M.part = 0;
+  while (mechCost(M) > B) { let z = 0; for (let i = 1; i < 4; i++) if (M.arm[i] > M.arm[z]) z = i; M.arm[z]--; }
+  return M;
+}
+// how much of a hit each zone keeps out (0..0.7)
+function mechProt(car, M) { const P = M.part ? MECH_PARTS[car].prot : null; return M.arm.map((a, i) => Math.min(0.7, a * ARM_K + (P ? P[i] : 0))); }
 function cleanLoadout(l) {
   l = l || {};
-  return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', item: ITEMS[l.item] ? l.item : 'mines', color: okColor(+l.color) ? +l.color : PALETTE[0] };
+  return { car: CARS[l.car] ? l.car : 'prowler', gun: GUNS[l.gun] ? l.gun : 'mg', rocket: ROCKETS[l.rocket] ? l.rocket : 'std', item: ITEMS[l.item] ? l.item : 'mines', color: okColor(+l.color) ? +l.color : PALETTE[0], mech: cleanMech(CARS[l.car] ? l.car : 'prowler', l.mech) };
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const BALL_GUN = 'mg';
@@ -918,7 +970,7 @@ function carPhysics(T, c, ctl, dt, onWall) {
   vF = c.vx * fx + c.vz * fz;
   let vL = c.vx * sx + c.vz * sz;
   const turbo = !air && ctl.turbo && c.nitro > 0.02 && vF > 2 && ctl.throttle;
-  if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
+  if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34 * (c.turboK || 1));
   else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
   const offK = !air && c.off ? c.off : 0;   // semi-open circuit: on the grass, gravel or sand
   const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1.05 : 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK) * (MK ? MK[0] : 1);
@@ -1125,7 +1177,8 @@ function createRace(T, opts) {
     const h = humans[k];
     const L = h ? hl[k] : opts.aiLoadouts ? cleanLoadout(Object.assign({ color: freeColors[aiN] }, opts.aiLoadouts[aiN % opts.aiLoadouts.length])) : { car: pick(CARS), gun: pick(GUNS), rocket: pick(ROCKETS), item: pick(ITEMS), color: freeColors[aiN] };
     if (BALL) L.gun = BALL_GUN;   // ball mode: same main gun for everyone, only the secondary and the item are chosen
-    const cd = carStats(L);
+    if (MECH && !h && !opts.aiLoadouts) L.mech = mechPreset(L.car, pick(MECH_PRESETS));   // each AI picks a ready-made set-up
+    const cd = carStats(L, MECH);
     const car = {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
@@ -1136,8 +1189,12 @@ function createRace(T, opts) {
     if (!h) aiN++;
     if (BALL) { car.color = TEAM_COLORS[car.team]; car.tk = tkN[car.team]++; }
     car.side = SURV ? (h ? 0 : 1) : -1; car.baseArmor = car.maxArmor; car.baseGrip = car.gripK;
+    if (MECH) {
+      const M = cleanMech(L.car, L.mech), part = M.part ? MECH_PARTS[L.car] : null, bay = MECH_BAYS[M.bay];
+      car.zd = [0, 0, 0, 0]; car.zprot = mechProt(L.car, M); car.turboK = cd.turbo; car.hitK = part && part.hit || 1;
+      car.ammoB += bay.ammo || 0; car.rearB = bay.item || 0;
+    }
     placeCar(car);
-    if (MECH) car.zd = [0, 0, 0, 0];
     R.cars.push(car);
   }
   // survival: the enemies wait in reserve (out of sight, under the floor) until their wave
@@ -1150,7 +1207,7 @@ function createRace(T, opts) {
       const sp = BALL ? kickSpot(c) : T.spawns[c.slot], h = BALL ? (c.team ? -PI / 2 : PI / 2) : Math.atan2(-sp[0], -sp[1]);
       Object.assign(c, {
         idx: 0, prevIdx: 0, x: sp[0], z: sp[1], h, vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: 0, vy: 0, air: false, shield: 0, shieldT: 0, finished: false, finishTime: 0,
-        progress: 0, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
+        progress: 0, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item] + (c.rearB || 0), heat: 0, overheat: 0, lastShot: 9,
         fireCd: 0, rocketCd: 0, kills: 0, sui: 0, assists: 0, dmgOut: 0, hurt: {}, lastHitBy: null, turretYaw: h, aimYaw: h, turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
         smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
       });
@@ -1162,7 +1219,7 @@ function createRace(T, opts) {
     Object.assign(c, {
       idx: i, prevIdx: i, x: T.PX[i] + T.NX[i] * lane, z: T.PZ[i] + T.NZ[i] * lane, h: T.tangAng(i),
       vx: 0, vz: 0, vF: 0, vL: 0, steerSm: 0, armor: c.maxArmor, alive: true, y: T.H ? T.H[i] : 0, vy: 0, air: false, gLast: undefined, shield: 0, shieldT: 0, finished: false, finishTime: 0,
-      progress: i - N, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item], heat: 0, overheat: 0, lastShot: 9,
+      progress: i - N, nitro: 1, turboOn: false, rockets: Math.max(1, ammoStart(c.rkt) + c.ammoB), rear: c.item, rearN: REAR_N[c.item] + (c.rearB || 0), heat: 0, overheat: 0, lastShot: 9,
       fireCd: 0, rocketCd: 0, kills: 0, sui: 0, assists: 0, dmgOut: 0, hurt: {}, lastHitBy: null, turretYaw: T.tangAng(i), aimYaw: T.tangAng(i), turretPitch: 0, aimPitch: 0, oil: 0, oilSpin: 0,
       smokeT: 0, smokeEmit: 0, wreckT: 0, drifting: false, speedMul: 1, respawnT: 0, invuln: 0, deaths: 0, lap: 0, stunT: 0, burnT: 0, burnBy: null, blindT: 0, teth: null, beamL: 0, beamT: 0
     });
@@ -1327,7 +1384,7 @@ function createRace(T, opts) {
     // race: no hoarding. Ammo refills up to the starting count, the item up to one load.
     const k = c.rkt, rCap = Math.max(1, (ARENA_MODE ? ammoMax(k) : ammoStart(k)) + c.ammoB);
     if (p.type === 'rocket') { if (c.rockets >= rCap) return false; c.rockets = Math.min(rCap, c.rockets + ammoPad(k)); }
-    else if (p.type === 'item') { const n = REAR_N[c.item], cap = ARENA_MODE ? 2 * n : n; if (c.rearN >= cap) return false; c.rear = c.item; c.rearN = Math.min(cap, c.rearN + n); }
+    else if (p.type === 'item') { const n = REAR_N[c.item] + (c.rearB || 0), cap = ARENA_MODE ? 2 * n : n; if (c.rearN >= cap) return false; c.rear = c.item; c.rearN = Math.min(cap, c.rearN + n); }
     else if (p.type === 'repair') { if (c.armor >= c.maxArmor) return false; c.armor = Math.min(c.maxArmor, c.armor + 35); }
     else if (p.type === 'shield') { if (c.shield >= 45) return false; c.shield = 50; c.shieldT = 15; }
     else return false;
@@ -1340,7 +1397,7 @@ function createRace(T, opts) {
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
     if (SURV && src && src !== c && src.side === c.side) return;   // survival: humans together against the AI
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
-    if (MECH) zoneHit(c, amt, px == null && src && src !== c ? src.x : px, pz == null && src && src !== c ? src.z : pz);
+    if (MECH) amt = zoneHit(c, amt, px == null && src && src !== c ? src.x : px, pz == null && src && src !== c ? src.z : pz);
     const had = Math.max(0, c.armor) + (c.shield || 0);
     if (c.shield > 0) { const a = Math.min(c.shield, amt); c.shield -= a; amt -= a; }
     c.armor -= amt;
@@ -1441,13 +1498,15 @@ function createRace(T, opts) {
       if (!g.alive && (g.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - g.x, c.z - g.z) > 9)) { g.alive = true; g.hp = GATE_HP; ev({ e: 'gate', i: GATES.indexOf(g), up: 1 }); }
     }
   }
+  // returns what the armour bar takes: the zone's plates keep out part of the hit
   function zoneHit(c, amt, px, pz) {
-    const zd = c.zd, k = amt / (c.maxArmor * 0.55);
-    if (px == null) { for (let i = 0; i < 4; i++) zd[i] = Math.min(1, zd[i] + k * 0.3); return; }
+    const zd = c.zd, P = c.zprot, k = amt / (c.maxArmor * 0.55);
+    if (px == null) { const p = (P[0] + P[1] + P[2] + P[3]) / 4; for (let i = 0; i < 4; i++) zd[i] = Math.min(1, zd[i] + k * 0.3 * (1 - P[i])); return amt * (1 - 0.7 * p); }
     const dx = px - c.x, dz = pz - c.z, fwd = dx * Math.sin(c.h) + dz * Math.cos(c.h), left = dx * Math.cos(c.h) - dz * Math.sin(c.h);
     const z = Math.abs(fwd) > Math.abs(left) * 1.2 ? (fwd > 0 ? 0 : 1) : (left > 0 ? 2 : 3), was = zd[z];
-    zd[z] = Math.min(1, was + k);
+    zd[z] = Math.min(1, was + k * (1 - P[z]));
     if (was < 0.75 && zd[z] >= 0.75 && c.human) ev({ e: 'zone', c: c.id, z });
+    return amt * (1 - 0.7 * P[z]);
   }
   // the pit: crossing the line mends 40 % of every zone (and the wreck that respawns comes back whole)
   function zoneFix(c) { if (!MECH || !c.zd.some(v => v > 0.05)) return; for (let i = 0; i < 4; i++) c.zd[i] = Math.max(0, c.zd[i] - 0.4); ev({ e: 'fix', c: c.id }); }
@@ -1542,8 +1601,8 @@ function createRace(T, opts) {
       if (E > E0) {
         const dmg = Math.min(C.CRASH_MAX, (E - E0) * C.CRASH_K);
         const ramA = aRam ? (a.ramK || 0.4) : 1, ramB = bRam ? (b.ramK || 0.4) : 1;
-        crash(a, dmg * 2 * Mb / (Ma + Mb) * ramA * (bRam ? b.ramHit || 1 : 1), b, imp);
-        crash(b, dmg * 2 * Ma / (Ma + Mb) * ramB * (aRam ? a.ramHit || 1 : 1), a, imp);
+        crash(a, dmg * 2 * Mb / (Ma + Mb) * ramA * (bRam ? b.ramHit || 1 : 1) * (b.hitK || 1), b, imp);
+        crash(b, dmg * 2 * Ma / (Ma + Mb) * ramB * (aRam ? a.ramHit || 1 : 1) * (a.hitK || 1), a, imp);
       }
     }
   }
@@ -2450,5 +2509,5 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { mapMode, mechK, ZONE_NAMES, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
