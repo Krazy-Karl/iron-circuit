@@ -446,6 +446,10 @@ toujours du même point).
 | **Anguille** | Supercar tout-terrain : gros pneus à crampons, ailes boulonnées, lèvre et bas de caisse hérissés de pointes |
 | **Bélier** | Chenillé de guerre : chenilles qui défilent, longue caisse basse, grand aileron arrière, vitres en X, lame de bouteur courbe sur bras et vérins |
 | **Sanglier** | Muscle car de guerre (5,20 × 2,05 × 1,38 m) : une seule peau lisse posée sur des coupes mesurées sur trois muscle cars de référence puis moyennées (donc la copie d'aucune), vitres et passages de roue découpés dedans, lèvres d'aile boulonnées, ailes à facettes boulonnées sur gros pneus tout-terrain, bossage de capot, feux LED en sourcils, grande calandre grillagée, ouïes latérales, échappements latéraux et quatre sorties, aileron arrière |
+
+Le Sanglier a une **version légère** (une coupe sur deux, un point sur deux : environ 6 fois moins
+de triangles pour la carrosserie). Elle remplace la version complète pour les voitures à plus de
+40 m en qualité Moyenne et au-dessus, et partout en qualité Basse.
 | **Mastodonte** | Blindé à facettes : épaules biseautées, nez en V, phares en fente, ailes anguleuses, ailerons, antenne |
 
 Les armes aussi ont leur détail : tourelle blindée à huit pans avec lance-fumigènes ;
