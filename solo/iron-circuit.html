@@ -5399,6 +5399,74 @@ function loftGeo(st, o = {}) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
   return geo;
 }
+// The Sanglier's skin: half cross-sections every 0.1 m from the tail (z -2.6) to the nose (+2.6), each 25 radii
+// in cm from (0, 0.7), from straight down to straight up, measured on reference cars and averaged
+const BOAR_SEC = '0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0;21,21,22,23,24,27,30,35,40,49,67,84,75,66,48,61,47,39,33,30,27,26,24,24,24;30,30,31,32,33,37,42,48,55,66,80,87,84,81,74,59,46,38,32,29,26,25,24,23,23;34,34,35,37,37,42,48,55,64,75,87,88,89,88,84,61,47,39,34,30,28,26,25,24,24;36,36,37,39,40,45,50,58,69,80,89,90,90,89,86,66,51,42,36,32,30,28,27,26,26;37,37,38,40,43,46,52,60,72,84,91,91,92,90,87,70,54,45,39,35,32,30,29,28,28;38,38,39,41,44,48,54,62,74,86,92,92,93,91,88,73,58,48,41,37,34,32,31,30,30;39,40,41,42,45,49,55,64,74,86,89,94,94,92,88,75,60,50,44,39,36,34,33,32,32;40,41,42,44,46,51,57,67,80,89,88,91,95,92,89,78,63,52,46,41,38,36,35,34,34;41,42,43,45,47,52,58,79,98,96,93,88,97,93,90,80,66,54,48,43,40,37,36,35,35;42,43,44,45,48,53,59,97,109,98,95,92,97,94,91,82,69,58,50,45,42,40,38,37,37;43,43,45,46,49,54,60,107,109,96,92,96,97,94,91,84,74,64,55,50,46,44,42,41,41;44,44,45,47,50,55,61,109,107,96,92,96,96,95,92,86,79,71,62,56,52,49,47,46,46;45,45,46,48,51,56,63,104,107,98,92,96,96,95,92,87,82,77,68,62,57,54,52,51,51;46,46,47,49,52,57,64,93,107,99,94,91,96,95,92,88,85,81,75,68,63,60,57,56,56;47,47,48,50,53,58,65,82,100,96,97,87,97,95,92,88,86,84,79,72,67,64,61,60,60;47,48,49,51,54,59,66,77,93,93,97,93,98,94,92,88,87,86,82,75,70,67,64,63,63;48,48,49,51,55,59,67,77,93,94,98,97,97,94,91,88,87,87,84,77,72,68,66,65,65;48,48,49,51,55,60,67,79,95,97,97,96,96,93,91,87,87,87,85,79,73,70,67,66,66;48,48,49,52,55,60,67,79,95,96,96,95,95,93,90,86,86,87,86,80,74,71,68,67,67;48,48,50,52,55,60,67,79,93,95,95,95,95,92,89,85,85,87,87,80,75,71,69,67,67;48,48,50,52,55,60,67,78,92,95,95,95,95,92,88,85,85,88,87,81,75,72,69,68,68;48,49,50,52,55,60,67,78,92,95,95,95,95,92,87,84,85,88,87,81,76,72,70,68,68;48,49,50,52,55,60,67,78,92,95,95,95,95,92,87,84,85,88,87,82,76,72,70,68,68;48,49,50,52,55,60,67,78,92,95,95,95,95,92,87,84,85,88,87,82,76,72,70,68,68;48,49,50,52,55,60,67,78,92,95,95,95,95,91,87,84,85,88,87,82,76,72,70,68,68;48,49,50,52,55,60,67,78,92,95,95,95,95,91,87,84,85,88,87,82,76,72,69,68,68;48,49,50,52,55,60,67,78,92,95,95,95,95,91,87,84,85,88,87,81,76,72,69,68,68;48,49,50,52,55,60,67,78,92,95,95,95,95,91,87,86,85,87,87,80,75,71,68,67,67;48,49,50,52,55,60,67,78,92,95,95,95,95,91,87,87,85,87,84,77,72,68,66,64,64;48,49,50,52,55,60,67,78,92,95,95,95,95,91,89,86,85,85,79,72,67,63,61,60,60;48,49,50,52,55,60,67,78,92,95,95,95,95,91,91,84,84,79,72,65,61,57,55,54,54;48,49,50,52,55,60,67,78,92,95,95,95,95,91,91,84,81,72,64,58,54,51,49,48,48;48,49,50,52,55,60,67,78,92,95,95,95,95,91,88,82,73,64,57,52,48,45,44,43,42;48,49,50,52,55,60,67,78,92,95,95,95,95,91,86,77,65,56,50,45,42,39,38,37,37;48,49,50,52,55,60,67,78,92,95,95,95,95,91,84,71,59,50,44,40,37,35,33,33,33;48,49,50,52,55,60,67,78,92,95,95,95,95,91,83,67,55,47,41,37,34,32,31,30,30;48,49,50,52,55,60,67,76,89,93,96,95,95,91,82,65,53,45,39,36,33,31,30,29,29;48,49,50,52,55,60,67,74,87,89,97,96,95,91,81,63,52,44,39,35,32,30,29,28,28;48,48,50,52,55,60,67,79,94,92,97,97,95,90,80,61,51,43,38,35,32,30,29,28,28;48,48,49,51,55,59,66,92,104,97,96,96,95,90,79,60,49,42,38,35,32,30,29,28,28;47,47,49,51,54,59,66,104,106,98,94,95,95,90,78,59,48,42,38,34,32,30,29,28,28;47,47,48,50,53,58,65,109,105,97,91,96,94,89,75,57,47,41,37,34,31,29,28,27,27;46,46,47,49,53,57,64,108,107,96,92,96,92,89,73,56,46,41,37,33,31,29,27,27,27;45,45,47,49,52,56,63,99,109,97,95,92,91,88,71,54,44,39,36,32,30,28,27,26,26;44,45,46,48,51,55,62,82,103,97,94,86,92,86,68,52,42,37,34,31,28,26,25,25,25;44,44,45,47,50,55,61,72,91,91,89,88,92,85,65,49,41,36,33,29,27,25,24,24,24;43,43,44,46,49,54,60,70,84,90,90,92,90,82,61,46,39,34,31,28,25,24,23,22,22;42,42,43,45,48,53,59,69,82,91,94,91,88,77,56,43,36,31,28,25,23,22,21,21,21;41,41,43,45,48,52,58,67,75,87,87,79,80,67,48,37,32,28,25,22,21,19,19,18,18;40,41,41,43,46,50,53,62,66,78,80,70,75,64,42,32,29,25,22,18,16,16,15,17,16;38,42,37,39,42,47,40,52,59,66,89,96,93,84,53,38,30,25,22,11,11,11,10,17,17;0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0';
+let boarSkinCache = null;
+function boarSkin() {
+  if (boarSkinCache) return { paint: boarSkinCache.paint.clone(), glass: boarSkinCache.glass.clone(), ...boarSkinCache.f };
+  const NA = 25, YC = 0.7, Z0 = -2.6, DZ = 0.1, rows = BOAR_SEC.split(';').map(r => r.split(',').map(v => v / 100)), n = rows.length;
+  // square the ends off (the slices there only graze the car): the last 0.3 m keep the section they start from,
+  // a little smaller each step, so the nose and the tail are flat faces and not points
+  for (const [from, dir] of [[3, -1], [n - 4, 1]]) [0.98, 0.94, 0.86].forEach((k, q) => { rows[from + dir * (q + 1)] = rows[from].map(v => v * k); });
+  const ang = j => -PI / 2 + PI * j / (NA - 1);
+  const rAt = (z, a) => {   // radius at (z, angle), angle in [-PI/2, PI/2] on the right side
+    const fi = clamp((z - Z0) / DZ, 0, n - 1.001), i = Math.floor(fi), u = fi - i, fj = clamp((a + PI / 2) / PI * (NA - 1), 0, NA - 1.001), j = Math.floor(fj), v = fj - j;
+    const r0 = rows[i][j] + (rows[i][j + 1] - rows[i][j]) * v, r1 = rows[i + 1][j] + (rows[i + 1][j + 1] - rows[i + 1][j]) * v; return r0 + (r1 - r0) * u;
+  };
+  const inside = (z, x, y) => { const a = Math.atan2(y - YC, Math.abs(x)), d = Math.hypot(x, y - YC); return d <= rAt(z, a); };
+  const sideX = (z, y) => { let a = 0; for (let k = 0; k < 6; k++) { const r = rAt(z, a); a = Math.asin(clamp((y - YC) / Math.max(r, 0.01), -1, 1)); } return rAt(z, a) * Math.cos(a); };
+  const topY = (z, x) => { let a = PI / 2; for (let k = 0; k < 6; k++) { const r = rAt(z, a); a = Math.acos(clamp(Math.abs(x) / Math.max(r, 0.01), 0, 1)); } return YC + rAt(z, a) * Math.sin(a); };
+  const frontZ = (y, x) => { for (let z = 2.6; z > 1.5; z -= 0.005) if (inside(z, x, y)) return z; return 1.5; };
+  const backZ = (y, x) => { for (let z = -2.6; z < -1.5; z += 0.005) if (inside(z, x, y)) return z; return -1.5; };
+  // the ring: up the right side, down the left
+  const ring = [], RN = 2 * (NA - 1); for (let j = 0; j < NA; j++) ring.push([1, j]); for (let j = NA - 2; j >= 1; j--) ring.push([-1, j]);
+  const pos = [];
+  for (let i = 0; i < n; i++) for (const [sx, j] of ring) { const a = ang(j), r = rows[i][j]; pos.push(sx * r * Math.cos(a), YC + r * Math.sin(a), Z0 + i * DZ); }
+  // triangles in groups (the two halves of a quad stay together, so the glass edges are clean)
+  const groups = [];
+  for (let i = 0; i < n - 1; i++) for (let k = 0; k < RN; k++) { const a = i * RN + k, b = i * RN + (k + 1) % RN, c = (i + 1) * RN + (k + 1) % RN, d = (i + 1) * RN + k; groups.push([[a, b, c], [a, c, d]]); }
+  for (const i of [0, n - 1]) { const base = pos.length / 3; pos.push(0, YC, Z0 + i * DZ); for (let k = 0; k < RN; k++) groups.push([[base, i * RN + k, i * RN + (k + 1) % RN]]); }
+  const P = (v, q) => pos[v * 3 + q], keep = [];
+  for (const grp of groups) { const G = []; for (const t of grp) {
+    let [a, b, c] = t;
+    const ux = P(b, 0) - P(a, 0), uy = P(b, 1) - P(a, 1), uz = P(b, 2) - P(a, 2), vx = P(c, 0) - P(a, 0), vy = P(c, 1) - P(a, 1), vz = P(c, 2) - P(a, 2);
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const L = Math.hypot(nx, ny, nz); if (L < 1e-7) continue;
+    const cx = (P(a, 0) + P(b, 0) + P(c, 0)) / 3, cy = (P(a, 1) + P(b, 1) + P(c, 1)) / 3, cz = (P(a, 2) + P(b, 2) + P(c, 2)) / 3;
+    const cap = a >= n * RN || b >= n * RN || c >= n * RN, out = cap ? [0, 0, cz > 0 ? 1 : -1] : [cx, cy - YC, 0];
+    if (nx * out[0] + ny * out[1] + nz * out[2] < 0) { [b, c] = [c, b]; nx = -nx; ny = -ny; nz = -nz; }
+    G.push({ v: [a, b, c], cx, cy, cz, nx: nx / L, ny: ny / L });
+  } if (!G.length) continue;
+    const m = G.reduce((o, t) => ({ cx: o.cx + t.cx / G.length, cy: o.cy + t.cy / G.length, cz: o.cz + t.cz / G.length, nx: o.nx + t.nx / G.length, ny: o.ny + t.ny / G.length }), { cx: 0, cy: 0, cz: 0, nx: 0, ny: 0 });
+    keep.push(Object.assign(m, { v: G.flatMap(t => t.v) }));
+  }
+  const full = new THREE.BufferGeometry(); full.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  full.setIndex(keep.flatMap(t => t.v)); full.computeVertexNormals();
+  // what each triangle is: glass (windscreen, side windows, rear window), gone (a wheel opening) or paint
+  const gi = [], pi = [];
+  for (const t of keep) {
+    const ax = Math.abs(t.cx), y = t.cy, z = t.cz;
+    if (ax > 0.6 && y < 0.99 && [1.55, -1.55].some(za => Math.hypot(z - za, y - 0.39) < 0.47)) continue;
+    const top = t.ny > Math.abs(t.nx) * 0.9;
+    const isGlass = y > 0.97 && (top ? (z > 0.4 && z < 1.0 && ax < 0.66) || (z > -1.33 && z < -0.8 && ax < 0.64) : (z > -1.02 && z < 0.8 && y < 1.27));
+    (isGlass ? gi : pi).push(...t.v);
+  }
+  const part = idx => { const g = new THREE.BufferGeometry(); g.setAttribute('position', full.attributes.position); g.setAttribute('normal', full.attributes.normal); g.setIndex(idx); return g; };
+  boarSkinCache = { paint: part(pi), glass: part(gi), f: { sideX, topY, frontZ, backZ } };
+  return boarSkin();
+}
+// the inside of a wheel opening: a dark tunnel from the liner (x0) out to the skin (x1), facing the wheel
+function archTunnel(s, z0, yc, r, x0, x1, seg = 12) {
+  const pos = [], idx = [];
+  for (let i = 0; i <= seg; i++) { const a = i / seg * PI, z = z0 + Math.cos(a) * r, y = yc + Math.sin(a) * r; pos.push(s * x0, y, z, s * x1, y, z); }
+  for (let i = 0; i < seg; i++) {
+    const a = i * 2, b = a + 1, c = a + 3, d = a + 2, mz = (pos[a * 3 + 2] + pos[c * 3 + 2]) / 2, my = (pos[a * 3 + 1] + pos[c * 3 + 1]) / 2;
+    const ux = pos[b * 3] - pos[a * 3], uy = pos[b * 3 + 1] - pos[a * 3 + 1], uz = pos[b * 3 + 2] - pos[a * 3 + 2], vx = pos[c * 3] - pos[a * 3], vy = pos[c * 3 + 1] - pos[a * 3 + 1], vz = pos[c * 3 + 2] - pos[a * 3 + 2];
+    const ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    if (ny * (yc - my) + nz * (z0 - mz) >= 0) idx.push(a, b, c, a, c, d); else idx.push(a, c, b, a, d, c);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 // a bolted-on wheel flare: a faceted arch (seen from the side) extruded outwards, with tabs down to the sill
 function flareGeo(rIn, rOut, yc, yLow, depth, seg = 6) {
   const sh = new THREE.Shape(), ext = rOut + 0.1;
@@ -5690,81 +5758,64 @@ function buildCar(def) {
     const ant = tube([0.85, 1.62, -1.85], [0.95, 2.9, -2.15], 0.018, dark);                               // antenna
   }
   if (k === 'boar') {
-    // widebody war muscle car, built to a 5.20 x 2.05 x 1.38 m plan: a centre core between the tyres, faceted
-    // fender panels with real wheel openings, full-width nose, doors and tail, a fastback cabin; a power bulge,
-    // LED brows, a big meshed lower grille, side gills, a ducktail wing, four pipes
+    // war muscle car, 5.20 x 2.05 x 1.38 m. One smooth skin over measured cross-sections (the average of three
+    // reference muscle cars, so it is none of them); the glass and the wheel openings are cut from that skin,
+    // the details sit on it wherever it actually is
     const flat = M(0x1b1d21, { roughness: 0.85, metalness: 0.2 }), add = (geo, m) => { const o = new THREE.Mesh(geo, m); body.add(o); return o; };
-    const S = (z, yb, yt, hw, tt, n) => ({ z, yb, yt, hw, n, nb: 7, tt, bt: 0.95 });
-    const AZ = [1.55, -1.55], R = 0.39, fe = 0.65;   // axles, tyre radius, how far a fender panel reaches from its axle
-    // the full-width sections: nose, doors, tail (each ends where a fender panel takes over)
-    add(loftGeo([S(2.6, 0.3, 0.68, 0.91, 0.82, 3), S(2.45, 0.24, 0.74, 0.94, 0.86, 3.5), S(2.2, 0.21, 0.81, 0.97, 0.9, 4.5)], { segs: 28 }), paint);
-    add(loftGeo([S(0.9, 0.2, 0.93, 0.94, 0.94, 5), S(0.45, 0.2, 0.94, 0.93, 0.95, 5), S(-0.45, 0.2, 0.94, 0.95, 0.95, 5), S(-0.9, 0.2, 0.95, 0.97, 0.93, 5)], { segs: 28 }), paint);
-    add(loftGeo([S(-2.2, 0.22, 0.82, 0.97, 0.88, 4.5), S(-2.45, 0.25, 0.79, 0.95, 0.86, 3.5), S(-2.6, 0.3, 0.76, 0.92, 0.84, 3)], { segs: 28 }), paint);
-    // the core between the wheels, under the hood and the boot
-    add(loftGeo([S(2.25, 0.2, 0.83, 0.7, 0.95, 6), S(1.65, 0.19, 0.88, 0.7, 0.95, 6), S(1.25, 0.2, 0.92, 0.7, 0.95, 6), S(0.85, 0.2, 0.93, 0.7, 0.95, 6)], { segs: 20 }), paint);
-    add(loftGeo([S(-0.85, 0.2, 0.95, 0.7, 0.95, 6), S(-1.25, 0.19, 0.96, 0.7, 0.95, 6), S(-1.75, 0.2, 0.88, 0.7, 0.95, 6), S(-2.25, 0.22, 0.82, 0.7, 0.95, 6)], { segs: 20 }), paint);
-    // fender panels: a faceted top over the wheel, an opening cut round the tyre, from x 0.70 to 1.025
-    const fender = () => {
-      const sh2 = new THREE.Shape(); sh2.moveTo(fe, 0.2); sh2.lineTo(fe, 0.86); sh2.lineTo(0.3, 0.945); sh2.lineTo(-0.3, 0.945); sh2.lineTo(-fe, 0.86); sh2.lineTo(-fe, 0.2);
-      for (let i = 8; i >= 0; i--) { const t = i / 8 * PI; sh2.lineTo(Math.cos(t) * 0.45, Math.max(0.2, R + Math.sin(t) * 0.45)); }
-      const geo = new THREE.ExtrudeGeometry(sh2, { depth: 0.29, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 1 });
-      geo.rotateY(PI / 2); return geo;
-    };
-    const fg = fender();
+    const SK = boarSkin(), R = 0.39, AZ = [1.55, -1.55], { sideX, topY, frontZ, backZ } = SK;
+    add(SK.paint, paint); add(SK.glass, glass);
+    // wheel arches: a dark tunnel round each opening, a liner behind the tyre, a bolted flare lip over it
     for (const s of [-1, 1]) for (const z of AZ) {
-      const f = fg.clone(); if (s < 0) f.rotateY(PI); f.translate(s * 0.715, 0, z); add(f, paint);
-      const well = new THREE.Shape(); well.moveTo(0.45, 0.2); for (let i = 0; i <= 8; i++) { const t = i / 8 * PI; well.lineTo(Math.cos(t) * 0.45, R + Math.sin(t) * 0.45); } well.lineTo(-0.45, 0.2);
-      const wg2 = new THREE.ShapeGeometry(well); wg2.rotateY(s * PI / 2); wg2.translate(s * 0.705, 0, z); add(wg2, flat);   // dark well behind the tyre
-      for (let i = 1; i < 6; i++) { const t = i / 6 * PI; cyl(0.022, 0.03, steel, s * 1.03, R + Math.sin(t) * 0.5, z + Math.cos(t) * 0.5, 'x', 6); }   // bolts round the opening
+      add(archTunnel(s, z, R, 0.47, 0.7, 1.0), flat);
+      const well = new THREE.Shape(); well.moveTo(0.47, 0.2); for (let i = 0; i <= 8; i++) { const t = i / 8 * PI; well.lineTo(Math.cos(t) * 0.47, R + Math.sin(t) * 0.47); } well.lineTo(-0.47, 0.2);
+      const wg2 = new THREE.ShapeGeometry(well); wg2.rotateY(s * PI / 2); wg2.translate(s * 0.7, 0, z); add(wg2, flat);
+      const sx = sideX(z, 0.75), lip = flareGeo(0.45, 0.57, R, 0.24, 0.12); if (s < 0) lip.rotateY(PI); lip.translate(s * (sx - 0.04), 0, z); add(lip, paint);
+      for (let i = 1; i < 6; i++) { const t = i / 6 * PI; cyl(0.022, 0.03, steel, s * (sx + 0.1), R + Math.sin(t) * 0.51, z + Math.cos(t) * 0.51, 'x', 6); }
     }
-    // the cabin, after the plan's sections: glass all round, the roof and wide rear pillars skinned over it
-    const C = (z, yb, yt, hw, tt) => ({ z, yb, yt, hw, n: 5, nb: 4, tt });
-    const cab = [C(1.15, 0.88, 1.03, 0.82, 0.84), C(0.85, 0.91, 1.2, 0.85, 0.8), C(0.55, 0.92, 1.32, 0.87, 0.8), C(0.2, 0.93, 1.38, 0.88, 0.8),
-      C(-0.25, 0.93, 1.38, 0.88, 0.8), C(-0.65, 0.92, 1.29, 0.87, 0.8), C(-1.0, 0.9, 1.1, 0.84, 0.8), C(-1.25, 0.88, 0.96, 0.81, 0.84)];
-    add(loftGeo(cab, { segs: 24 }), glass);
-    add(loftGeo(cab.slice(2, 6), { t0: 0.1 * PI, t1: 0.9 * PI, segs: 12, grow: 0.012 }), paint);                      // roof, down to the side glass
-    for (const [a, b] of [[-0.12, 0.25 * PI], [0.75 * PI, PI + 0.12]]) add(loftGeo(cab.slice(5), { t0: a, t1: b, segs: 6, grow: 0.012 }), paint);   // rear pillars
+    // power bulge (0.72 wide, 0.10 high, z 1.15 to 2.25) with its intake, vents on the hood corners
+    const hb = z => topY(z, 0);
+    add(loftGeo([2.2, 2.0, 1.7, 1.4, 1.15].map((z, i) => ({ z, yb: hb(z) - 0.12, yt: hb(z) + [0.0, 0.07, 0.1, 0.1, 0.06][i], hw: 0.34, n: 3, nb: 4, tt: 0.72 })), { segs: 16 }), paint);
+    box(0.44, 0.06, 0.05, flat, 0, hb(2.0) + 0.04, 2.02);
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const z = 1.95 - i * 0.11, v = box(0.24, 0.02, 0.06, flat, s * 0.58, topY(z, 0.58) + 0.005, z); v.rotation.x = 0.06; }
+    // the face, on the nose wherever it is: LED brows over lamp pods, a slot grille, the big meshed lower grille
+    const zf = y => frontZ(y, 0) - 0.01;
     for (const s of [-1, 1]) {
-      tube([s * 0.84, 0.95, 1.18], [s * 0.79, 1.34, 0.6], 0.04, paint);                                                     // A-pillars
-      for (const e of [-1, 1]) { const wb = box(0.02, 0.035, 1.0, steel, s * 0.885, 1.12, -0.05); wb.rotation.x = e * 0.25; }   // X bars on the side glass
-      const mir = box(0.07, 0.13, 0.22, paint, s * 1.0, 1.0, 0.88); mir.rotation.y = s * 0.15; box(0.12, 0.03, 0.08, flat, s * 0.93, 0.97, 0.9);
-    }
-    for (const x of [-0.28, 0.28]) { const b = box(0.04, 0.68, 0.035, steel, x, 1.15, 0.92); b.rotation.x = -0.98; }        // windscreen bars
-    // power bulge 0.72 wide, 0.10 high, from z 1.15 to 2.25, its intake, vents on the hood corners
-    add(loftGeo([S(2.25, 0.75, 0.84, 0.28, 0.8, 3), S(2.0, 0.75, 0.95, 0.36, 0.75, 3), S(1.5, 0.75, 1.0, 0.36, 0.72, 3), S(1.15, 0.75, 1.01, 0.33, 0.72, 3)], { segs: 16 }), paint);
-    box(0.46, 0.07, 0.05, flat, 0, 0.9, 2.02);
-    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const v = box(0.26, 0.02, 0.06, flat, s * 0.56, 0.885 + i * 0.008, 1.95 - i * 0.11); v.rotation.x = 0.08; }
-    // the face: LED brows over dark lamp pods, a slot grille, the big meshed lower grille, splitter, fog lamps
-    for (const s of [-1, 1]) {
-      const pod = box(0.43, 0.11, 0.08, flat, s * 0.73, 0.74, 2.4); pod.rotation.set(-0.45, s * 0.3, s * -0.1);
-      const brow = new THREE.CatmullRomCurve3([[0.5, 0.7, 2.5], [0.6, 0.77, 2.48], [0.8, 0.79, 2.4], [0.93, 0.74, 2.3], [0.96, 0.67, 2.25]].map(([x, y, z]) => new THREE.Vector3(s * x, y, z)));
+      const zl = frontZ(0.76, 0.73), pod = box(0.42, 0.1, 0.1, flat, s * 0.71, 0.75, zl); pod.rotation.set(-0.35, s * 0.32, s * -0.08);
+      const brow = new THREE.CatmullRomCurve3([[0.5, 0.72], [0.62, 0.79], [0.8, 0.8], [0.9, 0.73]].map(([x, y]) => new THREE.Vector3(s * x, y, frontZ(y, x) + 0.012)));
       add(new THREE.TubeGeometry(brow, 12, 0.02, 4, false), head);
-      box(0.12, 0.07, 0.03, head, s * 0.6, 0.33, 2.62);                                                                     // fog lamps
-      const can = box(0.26, 0.025, 0.18, flat, s * 0.82, 0.3, 2.58); can.rotation.z = s * 0.25;                            // canards
+      box(0.12, 0.07, 0.03, head, s * 0.6, 0.3, frontZ(0.3, 0.6) + 0.01);                                                // fog lamps
+      const can = box(0.24, 0.025, 0.16, flat, s * 0.76, 0.27, frontZ(0.3, 0.76) - 0.02); can.rotation.z = s * 0.25;     // canards
     }
-    box(0.6, 0.07, 0.03, flat, 0, 0.64, 2.6);
-    box(1.35, 0.34, 0.04, flat, 0, 0.44, 2.6);
-    for (let i = -6; i <= 6; i++) box(0.018, 0.32, 0.03, steel, i * 0.1, 0.44, 2.62);
-    for (const y of [0.36, 0.44, 0.52]) box(1.32, 0.018, 0.03, steel, 0, y, 2.62);
-    box(1.9, 0.04, 0.3, flat, 0, 0.19, 2.52);                                                                               // splitter
-    box(0.4, 0.06, 0.05, hazard, 0, 0.26, 2.66);                                                                            // tow bar
-    // doors: shut lines, gills behind the front wheel, handle, sill, dark shards like the plan's camo
+    box(0.56, 0.06, 0.03, flat, 0, 0.66, zf(0.66) + 0.012);
+    const zg = frontZ(0.45, 0.42); box(1.06, 0.3, 0.06, flat, 0, 0.46, zg);
+    for (let i = -5; i <= 5; i++) box(0.018, 0.28, 0.03, steel, i * 0.095, 0.46, zg + 0.03);
+    for (const y of [0.38, 0.46, 0.54]) box(1.04, 0.018, 0.03, steel, 0, y, zg + 0.03);
+    box(1.8, 0.04, 0.3, flat, 0, 0.21, zf(0.25) - 0.08);                                                               // splitter
+    box(0.36, 0.05, 0.05, hazard, 0, 0.28, zf(0.28) + 0.04);                                                           // tow bar
+    // flanks: shut lines, gills behind the front wheel, handle, sill, X bars on the glass, mirrors, dark shards
     for (const s of [-1, 1]) {
-      for (const z of [0.8, -0.75]) box(0.01, 0.62, 0.012, flat, s * 0.947, 0.58, z);
-      for (let i = 0; i < 3; i++) box(0.02, 0.1, 0.4, flat, s * 0.945, 0.5 + i * 0.13, 0.15);
-      box(0.04, 0.05, 0.14, flat, s * 0.955, 0.8, -0.5);
-      box(0.06, 0.1, 1.75, flat, s * 0.95, 0.24, 0);
-      for (const [a, b, c] of [[[0.6, 0.3], [0.05, 0.85], [-0.2, 0.82]], [[-0.1, 0.3], [-0.55, 0.78], [-0.4, 0.3]]]) {
-        const sd = new THREE.Shape(); sd.moveTo(a[0], a[1]); sd.lineTo(b[0], b[1]); sd.lineTo(c[0], c[1]);
-        const sg = new THREE.ShapeGeometry(sd); sg.rotateY(s * PI / 2); sg.translate(s * 0.951, 0, 0); add(sg, flat);
+      for (const z of [0.85, -0.85]) box(0.01, 0.56, 0.012, flat, s * (sideX(z, 0.62) + 0.004), 0.62, z);
+      for (let i = 0; i < 3; i++) box(0.02, 0.09, 0.38, flat, s * (sideX(0.85, 0.5 + i * 0.12) + 0.004), 0.5 + i * 0.12, 0.85 - 0.1 - i * 0.0 - 0.22);
+      box(0.04, 0.05, 0.14, flat, s * (sideX(-0.55, 0.82) + 0.01), 0.82, -0.55);
+      box(0.06, 0.1, 1.7, flat, s * (sideX(0, 0.27) + 0.01), 0.27, 0);
+      for (const e of [-1, 1]) { const x = sideX(-0.1, 1.13) + 0.02, wb = box(0.02, 0.035, 1.0, steel, s * x, 1.13, -0.1); wb.rotation.x = e * 0.24; }
+      const mx = sideX(0.88, 1.0); const mir = box(0.07, 0.12, 0.2, paint, s * (mx + 0.09), 1.02, 0.88); mir.rotation.y = s * 0.15; box(0.1, 0.03, 0.06, flat, s * (mx + 0.04), 1.0, 0.9);
+      for (const tri of [[[0.6, 0.3], [0.05, 0.85], [-0.2, 0.82]], [[-0.1, 0.3], [-0.55, 0.78], [-0.4, 0.3]]]) {
+        const sd = new THREE.Shape(); sd.moveTo(tri[0][0], tri[0][1]); sd.lineTo(tri[1][0], tri[1][1]); sd.lineTo(tri[2][0], tri[2][1]);
+        const xm = Math.max(...tri.map(([z, y]) => sideX(z, y))) + 0.006, sg = new THREE.ShapeGeometry(sd); sg.rotateY(s * PI / 2); sg.translate(s * xm, 0, 0); add(sg, flat);
       }
     }
-    // the tail: a ducktail wing 1.75 wide at y 1.02, a light bar, a diffuser, four pipes
-    for (const s of [-1, 1]) { box(0.05, 0.2, 0.1, flat, s * 0.55, 0.91, -2.15); box(0.025, 0.14, 0.3, flat, s * 0.88, 1.03, -2.16); box(0.48, 0.09, 0.03, tail, s * 0.68, 0.73, -2.6); }
+    for (const x of [-0.26, 0.26]) tube([x, topY(0.98, x) + 0.03, 0.98], [x, topY(0.42, x) + 0.03, 0.42], 0.018, steel);   // windscreen bars
+    // the tail: a ducktail wing 1.75 wide at y 1.02, light bars, a diffuser, four pipes
+    const zb = y => backZ(y, 0) + 0.01;
+    for (const s of [-1, 1]) {
+      box(0.05, 1.0 - topY(-2.15, 0.55), 0.1, flat, s * 0.55, (1.0 + topY(-2.15, 0.55)) / 2, -2.15); box(0.025, 0.14, 0.3, flat, s * 0.88, 1.03, -2.16);
+      box(0.46, 0.08, 0.03, tail, s * 0.66, 0.75, backZ(0.75, 0.66) - 0.012);
+      for (const x of [0.6, 0.74]) cyl(0.055, 0.18, steel, s * x, 0.34, backZ(0.34, x) - 0.03, 'z', 10);
+    }
     const wing = box(1.75, 0.04, 0.25, paint, 0, 1.02, -2.16); wing.rotation.x = 0.1;
-    box(0.9, 0.03, 0.03, tail, 0, 0.75, -2.605);
-    box(1.4, 0.16, 0.2, flat, 0, 0.3, -2.55); for (const x of [-0.3, -0.1, 0.1, 0.3]) box(0.02, 0.15, 0.22, steel, x, 0.3, -2.57);
-    for (const s of [-1, 1]) for (const x of [0.6, 0.74]) cyl(0.055, 0.18, steel, s * x, 0.34, -2.6, 'z', 10);
+    box(0.86, 0.03, 0.03, tail, 0, 0.76, zb(0.76) - 0.012);
+    box(1.3, 0.15, 0.2, flat, 0, 0.3, zb(0.3) + 0.06); for (const x of [-0.3, -0.1, 0.1, 0.3]) box(0.02, 0.14, 0.22, steel, x, 0.3, zb(0.3) + 0.04);
   }
   // wheels: street rims, bronze muscle rims, dark sport rims or knobbly off-road tyres; wider on the brutes
   const wheels = [];
