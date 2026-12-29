@@ -691,6 +691,16 @@ Si F3 affiche environ 30 images/s très régulières, c'est le navigateur ou Win
 économise la batterie : branche le chargeur, désactive le **mode efficacité** d'Edge
 (Paramètres, Système et performances) et l'**économiseur de batterie** de Windows.
 
+**Le jeu se fige**
+- Un petit détecteur tourne à côté du jeu. Si l'image ne bouge plus pendant 2,5 s, il note à quelle
+  étape le jeu était bloqué (calcul du jeu, dessin par la carte graphique, ou navigateur qui ne
+  rappelle plus le jeu), sur quel circuit et à quel moment de la course. Il le garde même si la
+  page doit être rechargée.
+- Recharge la page, lance une course et appuie sur **F3** : la ligne « Dernier gel noté » et la
+  ligne « Carte graphique » disent d'où vient le gel. Envoie-moi une capture de ce panneau.
+- Si le pilote graphique est réinitialisé par Windows, le jeu l'annonce (« La carte graphique a
+  décroché ») et reprend l'affichage quand le navigateur rend la carte graphique.
+
 **Le jeu rame ou saccade**
 - Appuie sur **F3** pendant la course : le panneau indique si le problème vient de
   l'affichage, du réseau ou du PC hôte, et quoi faire.

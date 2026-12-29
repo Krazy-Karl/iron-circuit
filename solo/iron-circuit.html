@@ -8865,6 +8865,37 @@ function perfSnap(now) {
   if (perf.lastSnap) { const g = now - perf.lastSnap; perf.gapSum += g; perf.gapSq += g * g; perf.gapN++; }
   perf.lastSnap = now;
 }
+/* ================= Freeze watchdog =================
+   A tiny worker hears from the page at each step of every frame. If it hears nothing for 2.5 s, it notes
+   which step the page was stuck in (and saves it, in case the page never comes back), so the F3 panel can
+   say afterwards whether the game itself looped, the graphics card hung, or the browser stopped drawing. */
+const WATCH_PH = ['menus', 'calcul du jeu', 'réseau et interpolation', 'voitures et effets', 'caméra et décor', 'HUD et son', 'dessin (carte graphique)', 'entre deux images (le navigateur ne rappelle plus le jeu)'];
+const glInfo = (() => { try { const e = gl.getExtension('WEBGL_debug_renderer_info'); return e ? String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } })();
+const watch = (() => {
+  const W = { last: null, ph: () => {}, where: () => {} };
+  const idb = (fn) => { try { const r = indexedDB.open('ironcircuit', 1); r.onupgradeneeded = () => r.result.createObjectStore('d'); r.onsuccess = () => { try { fn(r.result.transaction('d', 'readwrite').objectStore('d')); } catch (e) {} }; } catch (e) {} };
+  // the last freeze noted (this visit or an earlier one)
+  idb(st => { const q = st.get('freeze'); q.onsuccess = () => { if (q.result && !W.last) W.last = q.result; }; });
+  let w = null;
+  try {
+    const src = `let ph=0,t=Date.now(),st=null,where='',paused=false;
+const save=o=>{try{const r=indexedDB.open('ironcircuit',1);r.onupgradeneeded=()=>r.result.createObjectStore('d');r.onsuccess=()=>{try{r.result.transaction('d','readwrite').objectStore('d').put(o,'freeze')}catch(e){}}}catch(e){}};
+onmessage=e=>{const d=e.data,n=Date.now();if(typeof d==='number'){if(st){st.ms=n-st.at+2500;st.over=true;save(st);postMessage(st);st=null}ph=d;t=n;return}
+if(d.where!==undefined)where=d.where;if(d.paused!==undefined){paused=d.paused;t=n;st=null}};
+setInterval(()=>{const n=Date.now();if(paused)return;if(!st&&n-t>2500){st={ph,at:n,ms:2500,where,date:new Date().toLocaleString('fr-FR'),over:false};save(st)}else if(st&&!st.over){st.ms=n-st.at+2500;if(n%3000<500)save(st)}},500);`;
+    w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    w.onmessage = e => { W.last = e.data; console.warn('Iron Circuit : gel de ' + (e.data.ms / 1000).toFixed(1) + ' s pendant « ' + WATCH_PH[e.data.ph] + ' »'); if (mode === 'race') feed('Gel de ' + (e.data.ms / 1000).toFixed(0) + ' s noté (F3 pour le détail)', 'bad'); };
+    W.ph = i => w.postMessage(i);
+    W.where = s => w.postMessage({ where: s });
+    document.addEventListener('visibilitychange', () => w.postMessage({ paused: document.hidden }));
+  } catch (e) { w = null; }   // (no workers here: the game runs the same, without the watchdog)
+  W.text = () => { const L = W.last; if (!L) return ''; return 'Dernier gel noté : ' + (L.ms / 1000).toFixed(0) + ' s' + (L.over ? '' : ' (la page ne s’en est pas remise)') + ', bloqué pendant « ' + WATCH_PH[L.ph] + ' »' + (L.where ? ', ' + L.where : '') + (L.date ? ', le ' + L.date : '') + '.'; };
+  return W;
+})();
+// the graphics card can be reset by the system (driver crash, sleep): say so, and draw again once it is back
+renderer.domElement.addEventListener('webglcontextlost', () => { gpuQ.pending.length = 0; watch.last = { ph: 6, ms: 0, over: false, where: 'contexte WebGL perdu (pilote graphique réinitialisé)', date: new Date().toLocaleString('fr-FR') }; feed('La carte graphique a décroché : reprise en cours…', 'bad'); });
+renderer.domElement.addEventListener('webglcontextrestored', () => { gpuQ.pending.length = 0; feed('Affichage rétabli', ''); });
+let watchWhereT = 0;
 function perfFrame(rawMs, simMs, updMs, renderMs) {
   perf.n++; perf.sumMs += rawMs; perf.worst = Math.max(perf.worst, rawMs);
   perf.sim += simMs; perf.upd += updMs; perf.gpu += renderMs;
@@ -8896,6 +8927,7 @@ function drawPerf(span) {
   row('Temps GPU réel', gpuQ.ms === null ? 'non mesurable ici' : gpuQ.ms.toFixed(1) + ' ms', gpuQ.ms === null ? '' : cls(gpuQ.ms, 10, 14));
   row('Résolution', renderer.domElement.width + '×' + renderer.domElement.height + (Q.auto ? ' · ' + Math.round(autoRes.ratio * 100) + ' %' : ''));
   row('Qualité', { auto: 'Auto', low: 'Basse', med: 'Moyenne', high: 'Haute', ultra: 'Ultra (prototype)' }[QUALITY_LOADED]);
+  if (glInfo) row('Carte graphique', glInfo.replace(/^ANGLE \((.*)\)$/, '$1').replace(/ Direct3D.*$/, '').slice(0, 48));
   let netBad = false, gpuBad = fps < 45 && perf.gpu / n + perf.upd / n < 8;
   if (!SOLO) {
     const rate = perf.snaps / span, gN = Math.max(1, perf.gapN), gAvg = perf.gapSum / gN;
@@ -8943,6 +8975,7 @@ function drawPerf(span) {
   else if (perf.sv && perf.sv.tps < 50 && mode === 'race') verdict = 'Le PC hôte n’arrive pas à suivre. Ferme les autres programmes ou baisse sa qualité graphique.';
   else verdict = 'Tout va bien.';
   rows.push('<div class="verdict">' + verdict + '</div>');
+  if (watch.text()) rows.push('<div class="verdict">' + watch.text() + '</div>');
   perfEl.innerHTML = rows.join('');
 }
 
@@ -9054,21 +9087,27 @@ function frame(now) {
   const rawMs = now - last;
   const dt = Math.min(0.05, rawMs / 1000); last = now; time += dt; frameDt = dt;
   const tA = performance.now();
+  watch.ph(1);
+  if (now - watchWhereT > 1000) { watchWhereT = now; watch.where(mode === 'race' ? (MAPID || '') + (curSnap && curSnap.rt ? ' à ' + Math.floor(curSnap.rt / 60) + ':' + String(Math.floor(curSnap.rt % 60)).padStart(2, '0') + ' de course' : '') : 'menus'); }
   sfx.frame();
   lobbyTick();
   pollPad(dt);
   touchFrame(dt);
   if (local) soloTick(dt);
   const tB = performance.now();
+  watch.ph(2);
   netTick(dt);
   if (mode === 'race') interp(now);
   partScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * PI / 360));
   const rp = replay.frame(dt);
+  watch.ph(3);
   updateVisuals(dt, time);
   ruleFx.frame(dt, time);
+  watch.ph(4);
   if (!rp) { updateBall(dt); updateCamera(dt, time); }
   replay.record();
   wind(dt); groundLines(); sunFollow(); ambient(dt); if (MODE === 'race') themeTick(MAPID, time);
+  watch.ph(5);
   if (mode === 'race') {
     updateAim(); updateGunMark(); updateHUD(dt); updateLock(dt);
     const p = myCar && myCar.st;
@@ -9076,6 +9115,7 @@ function frame(now) {
     if (p) sfx.others(cars.filter(c => c !== myCar && c.st && c.st.alive).map(c => { const s = c.st, car = c.loadout ? c.loadout.car : 'prowler'; return { id: c.id, car, x: s.x, z: s.z, vx: Math.sin(s.h) * s.vF, vz: Math.cos(s.h) * s.vF, spd: s.vF, vmax: C.BASE_MAX * (S.CARS[car] ? S.CARS[car].spd : 1), d: Math.hypot(s.x - p.x, s.z - p.z) }; }), p.x, p.z, Math.sin(p.h) * p.vF, Math.cos(p.h) * p.vF, Math.atan2(camera.position.x - p.x, camera.position.z - p.z) + PI);
   }
   const tC = performance.now();
+  watch.ph(6);
   gpuPoll();
   const gq = gpuBegin();
   const p = mode === 'race' && myCar && myCar.st;
@@ -9090,6 +9130,7 @@ function frame(now) {
   }
   gpuEnd(gq);
   perfFrame(rawMs, tB - tA, tC - tB, performance.now() - tC);
+  watch.ph(7);
 }
 requestAnimationFrame(t => { last = t; frame(t); });
 window.IRON_STARTED = true;
