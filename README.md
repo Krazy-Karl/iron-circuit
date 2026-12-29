@@ -59,9 +59,10 @@ mines, fumée, flash) et plaques au sol. Six modes :
   personne n'est juste devant. Les IA tentent moins le raccourci quand elle est debout, et
   passent en force quand elles s'y engagent. Les routes larges (Grand Prix) n'en ont pas.
 
-  **Pièges à flammes** : deux grilles jaune et noir par circuit fermé, en travers de la route.
-  La première voiture qui roule dessus allume les feux rouges des deux côtés ; une seconde plus
-  tard, des jets de flammes couvrent toute la largeur pendant 3 s et brûlent ceux qui suivent
+  **Pièges à flammes** : deux grilles jaune et noir par circuit fermé, qui couvrent 40 % de la
+  route contre un bord (le gauche sur l'un, le droit sur l'autre) : on peut toujours passer à
+  côté. La première voiture qui roule dessus allume le feu rouge au bord ; une seconde plus
+  tard, des jets de flammes couvrent la grille pendant 3 s et brûlent ceux qui suivent
   (comme un lance-flammes, crédité à celui qui l'a déclenché). Puis 10 s de recharge.
 
   **Les Hauts-Fourneaux** a du relief :
@@ -266,6 +267,14 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
 - **Prime (Arène)** : quand un joueur mène avec au moins 30 points et 10 d'avance, sa tête est
   mise à prix (cible rouge « PRIME » au-dessus de lui, cercle rouge sur la mini-carte). Celui
   qui le détruit marque la destruction en double. Nouvelle prime 6 s plus tard au plus tôt.
+- **Course mécanique** (mode à part, sur les circuits) : une course normale, mais chaque dégât
+  touche une zone de la voiture selon d'où il vient : **moteur** (avant : vitesse de pointe
+  jusqu'à −30 %), **transmission** (arrière : accélération jusqu'à −42 %), **flancs** (la voiture
+  tire du côté abîmé et adhère moins). Un schéma de la voiture sous le blindage montre l'état
+  de chaque zone, du vert au rouge. On roule toujours : la vitesse de pointe ne descend jamais
+  sous 62 %, donc tout le monde peut finir. Chaque passage de la ligne est un passage au stand
+  qui répare 40 % de chaque zone. Une voiture détruite revient rafistolée (30 % partout). Le
+  blindage global et les destructions restent comme en course normale.
 - **Entraînement** (mode à part, sur les arènes) : les IA roulent au pas et ne tirent pas, ta
   voiture ne prend aucun dégât, roquettes et objets sont illimités, pas de limite de temps.
   Touches `1`, `2`, `3` : changer d'arme principale, de lanceur, d'objet E (liste à gauche

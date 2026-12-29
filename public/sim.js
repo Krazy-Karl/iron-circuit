@@ -164,7 +164,7 @@ function cleanLoadout(l) {
 }
 const TEAM_COLORS = [0xff6a1a, 0x2f6fd6];
 const BALL_GUN = 'mg';
-const MODES = ['race', 'arena', 'ball', 'hill', 'surv', 'train'];   // (the round arena, once a mode, is now an arena map)
+const MODES = ['race', 'mech', 'arena', 'ball', 'hill', 'surv', 'train'];   // (the round arena, once a mode, is now an arena map)
 const TIMES = [120, 180, 300, 600];
 const AI_NAMES = ['RASOIR', 'BULLDOZER', 'VEUVE NOIRE', 'LE BOUCHER', 'KRYPTE', 'FERRAILLE'];
 // Ball teams (0 orange, 1 blue). prefs: one entry per human, 0, 1 or -1 (no preference).
@@ -430,16 +430,18 @@ function buildTrack(THREE, id) {
   T.open = !!def.open; T.laps = def.laps || C.LAPS; T.bound = def.bound || 70;
   T.gates = T.open ? [] : T.cuts.filter(sc => !sc.wide).map(sc => (sc.gate = makeGate(T, sc)));
   T.gateAt = (x, z, y, r) => gateAt(T, x, z, y, r);
-  // flame traps on the main road (walled circuits): a car over the plate lights jets across the road a second
-  // later, for the ones following; two per circuit, away from the start and from the shortcut forks
+  // flame traps on the main road (walled circuits): a car over the plate lights jets a second later, for the
+  // ones following; the grate covers 40 % of the road against one kerb (the other side the next time), so
+  // there is always a way round; two per circuit, away from the start and from the shortcut forks
   T.traps = [];
-  if (!T.open) for (const f of [0.34, 0.72]) {
+  if (!T.open) for (const [f, side] of [[0.34, 1], [0.72, -1]]) {
     let i = Math.floor(N * f);
     for (let k = 0; k < N / 4; k++, i = (i + 1) % N) {
       const far = q => { let d = Math.abs(i - q); return Math.min(d, N - d); };
       if (far(0) > 90 && T.cuts.every(sc => far(sc.a) > 45 && far(sc.b) > 45) && (def.drums || []).every(d => far(d[0]) > 25) && T.traps.every(t => far(t.i) > 150)) break;
     }
-    T.traps.push({ i, x: PX[i], z: PZ[i], y: H ? H[i] : 0, tx: TX[i], tz: TZ[i], st: 0, t: 0, cd: 0, by: -1 });
+    const w = C.HALF_W * 0.8, lat = side * (C.HALF_W - w / 2 - 0.2);
+    T.traps.push({ i, x: PX[i] + NX[i] * lat, z: PZ[i] + NZ[i] * lat, y: H ? H[i] : 0, tx: TX[i], tz: TZ[i], half: w / 2, side, st: 0, t: 0, cd: 0, by: -1 });
   }
   const polys = (list, kind) => (list || []).map(pts => {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -739,10 +741,10 @@ const ARENAS = { cour: { name: 'La Cour', desc: 'Plateformes aux grilles brûlan
   casse: { name: 'La Casse', desc: 'De jour, des allées étroites entre les tas d’épaves, deux grues en hauteur, une butte de voitures broyées au centre.' },
   ring: { name: 'Arène ronde', desc: 'Un grand cercle sans obstacle : rien pour se cacher, tout dans l’esquive.' } };
 // which maps each mode offers (the first is the default)
-const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ball: ['stadium'], hill: Object.keys(ARENAS), surv: Object.keys(ARENAS), train: Object.keys(ARENAS) };
+const MAP_LIST = { race: Object.keys(TRACKS), arena: Object.keys(ARENAS), ball: ['stadium'], hill: Object.keys(ARENAS), surv: Object.keys(ARENAS), train: Object.keys(ARENAS), mech: Object.keys(TRACKS) };
 // king of the hill and survival are played on the arena maps: which map family a mode/map pair uses
 // (the round arena is one of the arena maps, but built differently: its own family 'ring')
-const mapMode = (mode, id) => mode === 'arena' || mode === 'hill' || mode === 'surv' || mode === 'train' ? (id === 'ring' ? 'ring' : 'arena') : mode;
+const mapMode = (mode, id) => mode === 'mech' ? 'race' : mode === 'arena' || mode === 'hill' || mode === 'surv' || mode === 'train' ? (id === 'ring' ? 'ring' : 'arena') : mode;
 const MAP_NAMES = { stadium: 'Stade' };
 for (const k in TRACKS) MAP_NAMES[k] = TRACKS[k].name;
 for (const k in ARENAS) MAP_NAMES[k] = ARENAS[k].name;
@@ -885,6 +887,16 @@ function buildArena(def) {
 const NOCTL = { throttle: false, brake: false, steer: 0, drift: false, turbo: false };
 
 /* ---------- car physics: identical on the server and in the browser ---------- */
+// mechanical race: damage lands on a zone (0 front/engine, 1 rear/drive, 2 left, 3 right), each 0..1;
+// the car drives worse but always keeps moving (top speed never under 62 %), and the pit (the line) mends it
+const ZONE_NAMES = ['Moteur', 'Transmission', 'Flanc gauche', 'Flanc droit'];
+function mechK(zd) {
+  if (!zd) return null;
+  return [Math.max(0.62, 1 - 0.3 * zd[0] - 0.08 * (zd[2] + zd[3])),   // top speed: the engine, and the drag of a wrecked body
+          1 - 0.42 * zd[1],                                          // acceleration: the drive train
+          (zd[2] - zd[3]) * 0.16,                                    // pull towards the damaged side (rad/s at speed)
+          1 - 0.16 * Math.max(zd[2], zd[3])];                         // grip: bent suspension
+}
 function carPhysics(T, c, ctl, dt, onWall) {
   if (!c.alive) {
     const f = Math.exp(-1.6 * dt); c.vx *= f; c.vz *= f; c.vF *= f; c.vL *= f;
@@ -898,6 +910,8 @@ function carPhysics(T, c, ctl, dt, onWall) {
   const auth = Math.min(1, Math.abs(vF) / 6) * (vF < -0.5 ? -1 : 1);
   const hi = 1 - 0.26 * Math.min(1, Math.abs(vF) / 46);
   c.h += c.steerSm * 2.3 * (c.steerK || 1) * auth * hi * (ctl.drift ? 1.45 : 1) * (air ? 0.3 : 1) * dt;
+  const MK = c.zd ? mechK(c.zd) : null;
+  if (MK && !air) c.h += MK[2] * Math.min(1, Math.abs(vF) / 20) * Math.sign(vF) * dt;
   if (c.oil > 0) { c.oil -= dt; c.h += c.oilSpin * dt; }
   c.h = wrapA(c.h);
   const fx = Math.sin(c.h), fz = Math.cos(c.h), sx = Math.cos(c.h), sz = -Math.sin(c.h);
@@ -907,13 +921,13 @@ function carPhysics(T, c, ctl, dt, onWall) {
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34);
   else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
   const offK = !air && c.off ? c.off : 0;   // semi-open circuit: on the grass, gravel or sand
-  const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1.05 : 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK);
-  if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * dt;
+  const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1.05 : 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK) * (MK ? MK[0] : 1);
+  if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * (MK ? MK[1] : 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
   vF -= vF * (0.06 + 0.5 * offK) * dt;
   if (vF > maxF) vF -= (vF - maxF) * 2.2 * dt;
-  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1);
+  let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1) * (MK ? MK[3] : 1);
   if (ctl.drift) vF -= vF * 0.2 * dt;
   if (offK) grip *= 1 - 0.45 * offK;
   if (c.oil > 0) grip = 0.45;
@@ -1080,6 +1094,7 @@ function createRace(T, opts) {
   // training: the player cannot be hurt and never runs out of ammo; the other cars are unarmed targets
   const TRAIN = ARENA_MODE && !BALL && opts.rules === 'train';
   const BOUNTY = ARENA_MODE && !BALL && !HILL && !SURV && !TRAIN;
+  const MECH = !ARENA_MODE && opts.rules === 'mech';
   const ELIM = !ARENA_MODE && !!opts.elim, EVENTS = !ARENA_MODE && !!opts.events;
   const R = {
     mode: HILL ? 'hill' : SURV ? 'surv' : ARENA_MODE ? T.mode : 'race', over: false, warned: 0, vent: 0,
@@ -1122,6 +1137,7 @@ function createRace(T, opts) {
     if (BALL) { car.color = TEAM_COLORS[car.team]; car.tk = tkN[car.team]++; }
     car.side = SURV ? (h ? 0 : 1) : -1; car.baseArmor = car.maxArmor; car.baseGrip = car.gripK;
     placeCar(car);
+    if (MECH) car.zd = [0, 0, 0, 0];
     R.cars.push(car);
   }
   // survival: the enemies wait in reserve (out of sight, under the floor) until their wave
@@ -1318,11 +1334,13 @@ function createRace(T, opts) {
     ev({ e: 'pick', c: c.id, type: p.type, rear: c.rear, n: c.rearN, rk: c.rockets });
     return true;
   }
-  function damage(c, amt, src) {
+  // (px, pz): where it hit, for the mechanical race; without it, the attacker's side, or all round
+  function damage(c, amt, src, px, pz) {
     if (BALL || (TRAIN && c.human)) return;
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
     if (SURV && src && src !== c && src.side === c.side) return;   // survival: humans together against the AI
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
+    if (MECH) zoneHit(c, amt, px == null && src && src !== c ? src.x : px, pz == null && src && src !== c ? src.z : pz);
     const had = Math.max(0, c.armor) + (c.shield || 0);
     if (c.shield > 0) { const a = Math.min(c.shield, amt); c.shield -= a; amt -= a; }
     c.armor -= amt;
@@ -1391,6 +1409,7 @@ function createRace(T, opts) {
       armor: c.maxArmor, alive: true, y: T.H ? T.H[i] : 0, vy: 0, air: false, gLast: undefined, shield: 0, shieldT: 0, invuln: 2, wreckT: 0, oil: 0, smokeT: 0, heat: 0, overheat: 0, rockets: Math.max(c.rockets, Math.min(2, ammoStart(c.rkt) + c.ammoB)), stunT: 0, burnT: 0, blindT: 0, teth: null, beamL: 0
     });
     c.turretYaw = c.aimYaw = c.h; c.turretPitch = c.aimPitch = 0;
+    if (MECH) c.zd = [0.3, 0.3, 0.3, 0.3];   // a patched-up wreck, not a new car
     ev({ e: 'respawn', c: c.id });
   }
   function hitBarrel(b, amt, by) {
@@ -1407,7 +1426,7 @@ function createRace(T, opts) {
   // traps: 0 idle, 1 lit (fires in 1 s), 2 burning for 3 s, then 10 s before it can be set off again
   function trapsStep(dt) {
     for (const p of TRAPS) {
-      const along = c => (c.x - p.x) * p.tx + (c.z - p.z) * p.tz, onIt = c => c.alive && Math.abs(along(c)) < 3.5 && Math.abs((c.x - p.x) * -p.tz + (c.z - p.z) * p.tx) < C.HALF_W && Math.abs((c.y || 0) - p.y) < 2;
+      const along = c => (c.x - p.x) * p.tx + (c.z - p.z) * p.tz, onIt = c => c.alive && Math.abs(along(c)) < 3.5 && Math.abs((c.x - p.x) * -p.tz + (c.z - p.z) * p.tx) < p.half + 0.9 && Math.abs((c.y || 0) - p.y) < 2;
       if (p.st === 0) { if ((p.cd -= dt) <= 0 && R.phase === 'race') { const c = R.cars.find(onIt); if (c) { p.st = 1; p.t = 1; p.by = c.id; ev({ e: 'trap', i: TRAPS.indexOf(p), s: 1, c: c.id }); } } }
       else if (p.st === 1) { if ((p.t -= dt) <= 0) { p.st = 2; p.t = 3; ev({ e: 'trap', i: TRAPS.indexOf(p), s: 2 }); } }
       else {
@@ -1422,6 +1441,16 @@ function createRace(T, opts) {
       if (!g.alive && (g.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - g.x, c.z - g.z) > 9)) { g.alive = true; g.hp = GATE_HP; ev({ e: 'gate', i: GATES.indexOf(g), up: 1 }); }
     }
   }
+  function zoneHit(c, amt, px, pz) {
+    const zd = c.zd, k = amt / (c.maxArmor * 0.55);
+    if (px == null) { for (let i = 0; i < 4; i++) zd[i] = Math.min(1, zd[i] + k * 0.3); return; }
+    const dx = px - c.x, dz = pz - c.z, fwd = dx * Math.sin(c.h) + dz * Math.cos(c.h), left = dx * Math.cos(c.h) - dz * Math.sin(c.h);
+    const z = Math.abs(fwd) > Math.abs(left) * 1.2 ? (fwd > 0 ? 0 : 1) : (left > 0 ? 2 : 3), was = zd[z];
+    zd[z] = Math.min(1, was + k);
+    if (was < 0.75 && zd[z] >= 0.75 && c.human) ev({ e: 'zone', c: c.id, z });
+  }
+  // the pit: crossing the line mends 40 % of every zone (and the wreck that respawns comes back whole)
+  function zoneFix(c) { if (!MECH || !c.zd.some(v => v > 0.05)) return; for (let i = 0; i < 4; i++) c.zd[i] = Math.max(0, c.zd[i] - 0.4); ev({ e: 'fix', c: c.id }); }
   function explode(x, z, owner, dmg, radius, direct, y = 0, small = false) {
     ev({ e: 'boom', x: r2(x), y: r2(y), z: r2(z), b: small ? 0.55 : 1 });
     for (const b of R.barrels) if (b.alive && Math.hypot(b.x - x, b.z - z, b.y - y) < radius) hitBarrel(b, 25, owner);
@@ -1433,7 +1462,7 @@ function createRace(T, opts) {
       const nx = (c.x - x) / (d || 1), nz = (c.z - z) / (d || 1), push = 16 * k * (small ? 0.4 : 1) / (c.mass || 1);
       c.vx += nx * push; c.vz += nz * push;
       if (c.alive) c.h += rnd(-0.5, 0.5) * k;
-      damage(c, dmg * k * (c === owner ? 0.5 : 1), owner);
+      damage(c, dmg * k * (c === owner ? 0.5 : 1), owner, x, z);
     }
     if (BALL) {
       const B = R.ball, d = Math.hypot(B.x - x, B.z - z, B.y - y), rr = radius * 1.4;
@@ -1448,7 +1477,7 @@ function createRace(T, opts) {
   const WALL_MIN = ARENA_MODE ? 15 : 9, WALL_K = ARENA_MODE ? 0.3 : 0.6;
   function onWall(c, vn, wx, wz) {
     if (vn > WALL_MIN) {
-      damage(c, (vn - WALL_MIN) * WALL_K, null);
+      damage(c, (vn - WALL_MIN) * WALL_K, null, wx, wz);
       ev({ e: 'sp', x: r2(wx), y: r2((c.y || 0) + 1), z: r2(wz), n: 10, s: 9 });
       ev({ e: 'thud', x: r2(wx), z: r2(wz), k: r2(vn / 40), c: c.id });
     } else if (vn > 2 && Math.random() < 0.3) ev({ e: 'sp', x: r2(wx), y: r2((c.y || 0) + 0.8), z: r2(wz), n: 2, s: 5 });
@@ -2098,7 +2127,7 @@ function createRace(T, opts) {
           if (qx * qx + qz * qz < (b.fire ? 4.4 : 2.7) && ry > (b.fire ? -0.4 : 0.1) && ry < 2.5) {
             if (b.fire && !BALL) { c.burnT = b.fire.burnT; c.burnBy = b.owner; }
             if (BALL) { const k = b.dmg * 0.2 / (c.mass || 1) / (Math.hypot(b.vx, b.vz) || 1); c.vx += b.vx * k; c.vz += b.vz * k; }
-            damage(c, b.dmg * clamp(1 - 0.5 * (gap - REW_FULL) / (REW_HALF - REW_FULL), 0.5, 1), b.owner); hit = spark = true; hc = [c.id, qx, qy - cy, qz]; b.x = cx + qx; b.y = qy; b.z = cz + qz; break; }
+            damage(c, b.dmg * clamp(1 - 0.5 * (gap - REW_FULL) / (REW_HALF - REW_FULL), 0.5, 1), b.owner, b.x, b.z); hit = spark = true; hc = [c.id, qx, qy - cy, qz]; b.x = cx + qx; b.y = qy; b.z = cz + qz; break; }
         }
       }
       if (!hit && BALL) {
@@ -2241,7 +2270,7 @@ function createRace(T, opts) {
           ev({ e: 'fin', c: c.id });
         } else {
           const lap = Math.floor(c.progress / N) + 1;
-          if (lap > c.lap && c.lap > 0 && lap > 1) ev({ e: 'lap', c: c.id, lap });
+          if (lap > c.lap && c.lap > 0 && lap > 1) { ev({ e: 'lap', c: c.id, lap }); zoneFix(c); }
           c.lap = Math.max(c.lap, lap);
         }
       }
@@ -2367,7 +2396,7 @@ function createRace(T, opts) {
 
   function snapshot() {
     const out = {
-      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit, bt: BOUNTY ? R.bty : -1, gb: GATES.length ? GATES.map(g => g.alive ? 1 : 0).join('') : undefined, tp: TRAPS.length ? TRAPS.map(p => p.st).join('') : undefined,
+      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit, bt: BOUNTY ? R.bty : -1, gb: GATES.length ? GATES.map(g => g.alive ? 1 : 0).join('') : undefined, tp: TRAPS.length ? TRAPS.map(p => p.st).join('') : undefined, zd: MECH ? R.cars.map(c => c.zd.map(v => Math.round(v * 99))) : undefined,
       c: R.cars.map(c => [
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),
@@ -2421,5 +2450,5 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { mapMode, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { mapMode, mechK, ZONE_NAMES, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

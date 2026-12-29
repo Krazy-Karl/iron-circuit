@@ -158,7 +158,7 @@ function onMessage(cl, txt) {
     send(cl, { t: 'welcome', id: cl.id, name });
     checkReady();
     broadcastLobby();
-    if (phase === 'race' && race) { send(cl, { t: 'start', cars: race.info(), diff, mode: race.mode, map: raceMap, spectator: true }); if (paused) send(cl, { t: 'paused', on: true }); }
+    if (phase === 'race' && race) { send(cl, { t: 'start', cars: race.info(), diff, mode: race.rules || race.mode, map: raceMap, spectator: true }); if (paused) send(cl, { t: 'paused', on: true }); }
     return;
   }
   if (!cl.joined) return;
@@ -242,6 +242,7 @@ function startRace() {
   raceMap = currentMap(mode);
   race = Sim.createRace(mapFor(mode, raceMap), { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout, team: p.team })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime, rules: mode, elim: mode === 'race' && elim, events: mode === 'race' && events });
   for (const p of players()) { p.input = {}; p.queue = []; p.ack = 0; p.nextSq = undefined; p.starving = false; p.starveAt = []; p.wantRocket = p.wantRear = false; }
+  race.rules = mode;   // the mode played (a late spectator needs it: race.mode is only the map family's)
   phase = 'race'; finishDeadline = null; results = null; ending = false; paused = false;
   broadcastLobby();
   for (const p of players()) send(p, { t: 'start', cars: race.info(), diff, mode, map: raceMap, spectator: !racers.includes(p) });

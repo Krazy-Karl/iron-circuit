@@ -55,6 +55,9 @@ body.racing #game{cursor:none}
 .bar.armor i.sh{background:#4aa8ff;box-shadow:0 0 8px #4aa8ff}
 .bar.armor i.sht{top:auto;height:3px;background:#d6ecff;transition:none}
 .gauge b.shb{font-size:17px}
+#mechRow[hidden]{display:none}
+#mechRow svg{justify-self:start}
+#mechRow b{font-size:12px;letter-spacing:.04em;white-space:nowrap}
 .gauge{grid-template-columns:78px minmax(0,1fr) 96px!important}
 .bar.nitro i{background:linear-gradient(90deg,#3d8bff,#9fd0ff)}
 .gauge b{font-size:20px;text-align:right}
@@ -362,6 +365,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   <div id="driverHud">
     <div class="hud hud-bl">
       <div class="gauge"><span class="lbl">BLINDAGE</span><div class="bar armor"><i id="hArmor" style="width:100%"></i><i id="hShield" class="sh" style="width:0"></i><i id="hShieldT" class="sht" style="width:0"></i></div><b id="hArmorN">100</b></div>
+      <div class="gauge" id="mechRow" hidden><span class="lbl">MÉCANIQUE</span><svg id="mechSvg" viewBox="0 0 64 30" width="64" height="30" aria-hidden="true"><rect id="mz0" x="44" y="6" width="17" height="18" rx="4"/><rect id="mz1" x="3" y="6" width="17" height="18" rx="4"/><rect id="mz2" x="21" y="1" width="22" height="6" rx="2"/><rect id="mz3" x="21" y="23" width="22" height="6" rx="2"/><rect x="21" y="8" width="22" height="14" rx="2" fill="#2a2c30"/></svg><b id="mechTxt">OK</b></div>
       <div class="gauge"><span class="lbl">TURBO</span><div class="bar nitro"><i id="hNitro" style="width:100%"></i></div><b id="hNitroN">100</b></div>
     </div>
     <div class="hud hud-br">
@@ -460,6 +464,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
         <button type="button" data-m="arena"><b>Arène</b><span>Match à mort dans la Cour ou le Dépôt. 10 points par destruction, 5 par assistance, 1 par 50 dégâts. Premier à 100.</span><i class="vc"></i></button>
         <button type="button" data-m="ball"><b>Balle</b><span>Deux équipes, un ballon géant, des buts. Tes tirs poussent le ballon, Espace pour sauter.</span><i class="vc"></i></button>
         <button type="button" data-m="hill"><b>Roi de la colline</b><span>Une zone qui change de place toutes les 40 s. 1 point par seconde seul dedans, 5 par destruction. Premier à 100.</span><i class="vc"></i></button>
+        <button type="button" data-m="mech"><b>Course mécanique</b><span>Une course où les dégâts touchent une zone : moteur (vitesse), transmission (accélération), flancs (la voiture tire d’un côté). On roule toujours, même abîmé, et chaque passage de la ligne répare 40 %.</span><i class="vc"></i></button>
         <button type="button" data-m="train"><b>Entraînement</b><span>Des voitures cibles qui roulent sans tirer, toi invulnérable et sans limite de munitions. Touches 1, 2, 3 pour changer d’arme principale, secondaire et objet.</span><i class="vc"></i></button>
         <button type="button" data-m="surv"><b>Survie</b><span>Tous les joueurs ensemble contre des vagues d’IA de plus en plus fortes. Vies partagées : tenez le plus longtemps possible.</span><i class="vc"></i></button>
       </div>
@@ -659,7 +664,7 @@ const ARS = {}; for (const id of S.MAP_LIST.arena) if (S.mapMode('arena', id) ==
 const T = TRK.ardoise, AR = ARS.cour, RG = S.buildRing(), STD = S.buildStadium();
 const MAPS = { race: T, arena: AR, ring: RG, ball: STD };
 const getMap = (mode, id) => { id = S.cleanMap(mode, id); mode = S.mapMode(mode, id); return mode === 'race' ? TRK[id] : mode === 'arena' ? ARS[id] : MAPS[mode] || T; };
-const MODE_NAME = { race: 'Course', arena: 'Arène', ring: 'Arène ronde', ball: 'Balle', hill: 'Roi de la colline', surv: 'Survie', train: 'Entraînement' };
+const MODE_NAME = { race: 'Course', arena: 'Arène', ring: 'Arène ronde', ball: 'Balle', hill: 'Roi de la colline', surv: 'Survie', train: 'Entraînement', mech: 'Course mécanique' };
 let MAP = T, MODE = 'race', MAPID = 'ardoise', RULES = 'race';   // MODE: the map family (race, arena, ring, ball); RULES: the game mode played on it
 const isArena = () => MODE !== 'race';
 const armDelay = () => isArena() ? C.ARENA_ARM : C.ARM_DELAY;
@@ -1729,9 +1734,10 @@ if (Tk.H) buildRelief(Tk, trackRoot);
   const nozM = stdMat({ color: 0x2a2c30, roughness: 0.4, metalness: 0.8 });
   Tk.trapObjs = (Tk.traps || []).map(p => {
     const grp = new THREE.Group(); grp.position.set(p.x, p.y, p.z); grp.rotation.y = Math.atan2(p.tx, p.tz); grp.userData.live = true;
-    const pl = new THREE.Mesh(new THREE.PlaneGeometry(HALF_W * 2, 7), grate); pl.rotation.x = -PI / 2; pl.position.y = 0.04; pl.receiveShadow = true; grp.add(pl);
-    for (const sx of [-1, 1]) for (let k = -2; k <= 2; k++) { const n = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.35, 8), nozM); n.position.set(sx * (HALF_W - 0.4), 0.17, k * 1.4); grp.add(n); }
-    const lamps = [-1, 1].map(sx => { const m = new THREE.MeshBasicMaterial({ color: 0x401008 }); const l = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), m); l.position.set(sx * (HALF_W + 1.4), 2.6, 0); grp.add(l); const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), nozM); post.position.set(sx * (HALF_W + 1.4), 1.2, 0); grp.add(post); return m; });
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(p.half * 2, 7), grate); pl.rotation.x = -PI / 2; pl.position.y = 0.04; pl.receiveShadow = true; grp.add(pl);
+    for (const sx of [-1, 1]) for (let k = -2; k <= 2; k++) { const n = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 0.35, 8), nozM); n.position.set(sx * (p.half - 0.4), 0.17, k * 1.4); grp.add(n); }
+    const lamps = [-p.side].map(sx => {   // (the group's x axis is minus the road normal) one lamp on the kerb beside the grate
+ const m = new THREE.MeshBasicMaterial({ color: 0x401008 }); const l = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), m); l.position.set(sx * (p.half + 1.4), 2.6, 0); grp.add(l); const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.4, 6), nozM); post.position.set(sx * (p.half + 1.4), 1.2, 0); grp.add(post); return m; });
     trackRoot.add(grp); return { grp, lamps, p };
   });
 }
@@ -3539,13 +3545,13 @@ function onLobby(m) {
     ? 'Clique sur un mode pour voter (ton vote est souligné). En cas d’égalité, le vote de l’hôte l’emporte.'
     : isHost ? 'Tu choisis le mode. Passe en « Vote » pour laisser tout le monde décider.' : 'L’hôte choisit le mode : ' + MODE_NAME[m.mode] + '.';
   // step 2: map and match settings
-  $('mapTitle').textContent = m.mode === 'race' ? 'CIRCUIT' : m.mode === 'ball' ? 'STADE' : 'ARÈNE';
+  $('mapTitle').textContent = m.mode === 'race' || m.mode === 'mech' ? 'CIRCUIT' : m.mode === 'ball' ? 'STADE' : 'ARÈNE';
   $('roptBox').hidden = m.mode !== 'race';
   document.querySelectorAll('#roptSeg button').forEach(b => { b.setAttribute('aria-pressed', String(!!m[b.dataset.k])); b.disabled = !isHost; });
   $('roptNote').textContent = [m.elim ? 'Élimination : toutes les ' + C.ELIM_T + ' s, le dernier est éliminé, jusqu’au dernier survivant.' : '', m.events ? 'Événements : pluie, portion de piste en feu ou caisse spéciale en pleine course.' : ''].filter(Boolean).join(' ') || 'Course normale en ' + ((S.TRACKS[m.map] || {}).laps || C.LAPS) + ' tours.';
   $('aiBox').hidden = m.mode === 'surv' || m.mode === 'train';
   fillMapSeg($('mapSeg'), m.mode, m.map, !isHost, id => act('map', { m: id }));
-  $('timeBox').hidden = m.mode === 'race' || m.mode === 'surv' || m.mode === 'train';
+  $('timeBox').hidden = m.mode === 'race' || m.mode === 'mech' || m.mode === 'surv' || m.mode === 'train';
   document.querySelectorAll('#timeSeg button').forEach(b => { b.setAttribute('aria-pressed', String(+b.dataset.t === m.time)); b.disabled = !isHost; });
   document.querySelectorAll('#aiSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.a === m.ai)); b.disabled = !isHost; });
   document.querySelectorAll('#lobbySeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.diff)); b.disabled = !isHost; });
@@ -3566,14 +3572,14 @@ function onLobby(m) {
   }
   // step 3: garage
   renderTeams(m, isHost, meP, ids);
-  $('gGo').textContent = SOLO ? (m.mode === 'race' ? 'Démarrer la course' : 'Démarrer le match') : meReady ? 'Prêt ✓ · annuler' : 'Prêt';
+  $('gGo').textContent = SOLO ? (m.mode === 'race' || m.mode === 'mech' ? 'Démarrer la course' : 'Démarrer le match') : meReady ? 'Prêt ✓ · annuler' : 'Prêt';
   $('gGo').classList.toggle('isReady', meReady); $('gGo').hidden = !SOLO && !meRacer;
   $('gBack').hidden = !isHost; $('gForce').hidden = SOLO || !isHost || m.step !== 'garage';
   $('garage').classList.toggle('ready', meReady);
   $('gWait').textContent = SOLO ? '' : !meRacer ? 'Tu regardes seulement : la course part quand les pilotes sont prêts.' : meReady ? 'Tu es prêt. Annule pour changer de voiture. ' + readyLine(m) : readyLine(m);
   if (!SOLO) playerCards($('gPlayers'), m, isHost, true);
   // results: next race, garage, change mode or map
-  $('nextRaceBtn').textContent = SOLO ? (m.mode === 'race' ? 'Course suivante' : 'Match suivant') : meReady ? 'Prêt ✓ · annuler' : 'Prêt pour la suivante';
+  $('nextRaceBtn').textContent = SOLO ? (m.mode === 'race' || m.mode === 'mech' ? 'Course suivante' : 'Match suivant') : meReady ? 'Prêt ✓ · annuler' : 'Prêt pour la suivante';
   $('nextRaceBtn').classList.toggle('isReady', meReady); $('nextRaceBtn').hidden = !SOLO && !meRacer;
   $('resSetupBtn').hidden = !isHost; $('menuBtn').hidden = !SOLO;
   $('resWait').textContent = SOLO ? '' : readyLine(m) + (isHost ? '' : ' L’hôte peut aussi changer de mode ou de carte.');
@@ -3899,6 +3905,8 @@ function handleEvent(e) {
       if (e.s === 1 && mine(e.c)) feed('Piège déclenché : flammes derrière toi', 'good');
       if (e.s === 2 && MAP.traps && MAP.traps[e.i]) { const p = MAP.traps[e.i]; sfx.boom(p.x, p.z, 0.45); }
       break;
+    case 'zone': if (mine(e.c)) feed(S.ZONE_NAMES[e.z] + ' très abîmé' + ['', ' : vitesse réduite', ' : accélération réduite', ' : la voiture tire à gauche', ' : la voiture tire à droite'][e.z + 1], 'bad'); break;
+    case 'fix': if (mine(e.c)) feed('Passage au stand : réparé de 40 %', 'heal'); break;
     case 'gate': {
       const grp = MAP.gateObjs && MAP.gateObjs[e.i]; if (MAP.gates && MAP.gates[e.i]) MAP.gates[e.i].alive = !!e.up;
       if (grp) grp.visible = !!e.up;
@@ -4060,12 +4068,12 @@ const replay = (() => {
       const t = time;
       if (e.e === 'boom') evs.push({ t, x: e.x, y: e.y || 0, z: e.z, b: e.b || 1 });
       if (e.e === 'splash' || e.e === 'fall') hazard[e.c] = { t, k: e.e };
-      if (RULES === 'race') return this.markRace(e, t);
+      if (RULES === 'race' || RULES === 'mech') return this.markRace(e, t);
       let focus = null, what = '';
-      if (e.e === 'kill' && RULES !== 'race') { focus = e.v; const k = e.k >= 0 && e.k !== e.v ? carById(e.k) : null; what = (k ? k.name + ' détruit ' : '') + carById(e.v).name + (k ? '' : ' se détruit'); }
+      if (e.e === 'kill' && RULES !== 'race' && RULES !== 'mech') { focus = e.v; const k = e.k >= 0 && e.k !== e.v ? carById(e.k) : null; what = (k ? k.name + ' détruit ' : '') + carById(e.v).name + (k ? '' : ' se détruit'); }
       else if (e.e === 'goal') { focus = 'ball'; const sc = e.c >= 0 ? carById(e.c) : null; what = 'But' + (sc ? ' de ' + sc.name : ''); }
       else if (e.e === 'elim') { focus = e.c; what = carById(e.c).name + ' est éliminé'; }
-      else if (e.e === 'fin' && RULES === 'race' && !(moment && moment.fin) && !(pend && pend.fin)) { focus = e.c; what = carById(e.c).name + ' passe la ligne en premier'; }
+      else if (e.e === 'fin' && (RULES === 'race' || RULES === 'mech') && !(moment && moment.fin) && !(pend && pend.fin)) { focus = e.c; what = carById(e.c).name + ' passe la ligne en premier'; }
       if (focus === null) return;
       pend = { t, focus, what, score: t };
     },
@@ -4248,6 +4256,7 @@ function trainSwap(slot) {
   feed(it.name, 'good'); trainPanel();
 }
 function trainPanel() {
+  $('mechRow').hidden = RULES !== 'mech';
   const box = $('trainBox'); box.hidden = !(RULES === 'train' && myCar);
   if (box.hidden) return;
   const L = myCar.loadout, row = (k, lbl, it) => '<div><b><kbd>' + k + '</kbd>' + lbl + ' : ' + it.name.toUpperCase() + '</b><span>' + (it.desc || '') + '</span></div>';
@@ -5027,7 +5036,7 @@ function reconcile(m) {
     steerSm: row[F.steer], nitro: row[F.nitro], oil: row[F.oil], oilSpin: row[F.oilSpin], speedMul: 1, alive: true,
     spd: myStats.spd, steerK: myStats.steer, accK: myStats.acc, gripK: myStats.grip, stunT: row[F.stun] || 0,
     nitroK: MODE === 'ball' ? 3 : 1, drifting: !!(fl & FL.drifting), turboOn: !!(fl & FL.turbo), progress: 0,
-    y: row[F.y] || 0, vy: row[F.vy] || 0, air: !!(fl & FL.air)
+    y: row[F.y] || 0, vy: row[F.vy] || 0, air: !!(fl & FL.air), zd: m.zd && m.zd[myCar.id] ? m.zd[myCar.id].map(v => v / 99) : null
   });
   pc.idx = pc.prevIdx = isArena() ? 0 : ((row[F.progress] % N) + N) % N;
   for (const p of pending) S.carPhysics(MAP, pc, ctlOf(p.inp), STEP, null);
@@ -5404,7 +5413,7 @@ function updateVisuals(dt, time) {
     // (by time, not per frame: about 150 flames a second, whatever the frame rate, so the shared pool keeps room)
     if (st === 2) { o.acc = (o.acc || 0) + dt * (Q.hq ? 150 : 90); } else o.acc = 0;
     for (; o.acc >= 1 && st === 2; o.acc--) {
-      const la = rnd(-HALF_W + 0.5, HALF_W - 0.5), al = rnd(-3, 3), x = p.x + p.tz * la + p.tx * al, z = p.z - p.tx * la + p.tz * al;
+      const la = rnd(-p.half + 0.3, p.half - 0.3), al = rnd(-3, 3), x = p.x + p.tz * la + p.tx * al, z = p.z - p.tx * la + p.tz * al;
       fx.spawn(x, p.y + 0.2, z, rnd(-0.5, 0.5), rnd(5, 10), rnd(-0.5, 0.5), rnd(0.5, 0.8), 2.4, 0.5, Math.random() < 0.5 ? 0xff6a1a : 0xffb43a, 0.9);
     }
   }
@@ -5580,6 +5589,11 @@ function updateHUD(dt) {
   H.lap.textContent = ball || RULES === 'train' ? String(p.kills) : RULES === 'surv' ? String((curSnap.sv || [0])[0]) : arena ? p.score + '/' + (RULES === 'hill' ? C.HILL_PTS : C.ARENA_PTS) : curSnap.el ? String(Math.max(1, Math.floor(p.progress / N) + 1)) : Math.min(LAPS, Math.max(1, Math.floor(p.progress / N) + 1)) + '/' + LAPS;
   H.time.textContent = fmtTime(arena ? (ball && curSnap.ot ? rt - (curSnap.tl || 0) : left) : p.finished ? p.finishTime : rt);
   const a = Math.max(0, Math.ceil(p.armor)), mx = myCar.maxArmor || 100, pct = a / mx * 100;
+  if (RULES === 'mech' && curSnap.zd && curSnap.zd[myCar.id]) {
+    const zd = curSnap.zd[myCar.id]; let w = 0;
+    for (let i = 0; i < 4; i++) { const v = zd[i] / 99; $('mz' + i).setAttribute('fill', v < 0.05 ? '#4fae5a' : `hsl(${Math.round(100 * (1 - v))},75%,${Math.round(48 - 8 * v)}%)`); if (zd[i] > zd[w]) w = i; }
+    $('mechTxt').textContent = zd[w] < 20 ? 'OK' : S.ZONE_NAMES[w] + ' ' + zd[w] + ' %';
+  }
   H.armor.style.width = pct + '%'; H.armor.classList.toggle('low', pct <= 30); H.armorN.textContent = a + (p.shield > 0 ? ' +' + p.shield + ' · ' + Math.ceil(p.shieldT) + ' s' : '');
   H.armorN.classList.toggle('shb', p.shield > 0);
   $('hShield').style.width = Math.min(100, (p.shield || 0) / mx * 100) + '%';
@@ -5802,7 +5816,7 @@ function fillMapSeg(seg, md, cur, locked, pick) {
   }
   seg._pick = pick;
   seg.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.id === cur)); b.disabled = locked; });
-  const info = (md === 'race' ? S.TRACKS : S.mapMode(md, cur) === 'arena' ? S.ARENAS : {})[cur], d = seg.parentNode.querySelector('.mapDesc');
+  const info = (md === 'race' || md === 'mech' ? S.TRACKS : S.mapMode(md, cur) === 'arena' ? S.ARENAS : {})[cur], d = seg.parentNode.querySelector('.mapDesc');
   if (d) d.textContent = info ? info.desc : '';
   const pv = seg.parentNode.querySelector('.mapPrev');
   if (pv && (pv.dataset.k !== md + ':' + cur)) { pv.dataset.k = md + ':' + cur; drawMapPreview(pv, getMap(md, cur)); }
