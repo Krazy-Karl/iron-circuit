@@ -277,12 +277,12 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
   blindage global et les destructions restent comme en course normale.
 
   **Atelier (garage, Course mécanique uniquement)** : chaque voiture a un budget de points
-  (Furet 6, Faucon et Anguille 7, Rôdeur et Sanglier 8, Bélier 9, Mastodonte 10) à répartir :
+  (Furet 6, Faucon et Anguille 7, Rôdeur 8, Bélier 9, Mastodonte 10) à répartir :
   - **plaques de blindage** par zone (avant, arrière, gauche, droite ; 0 à 3, 1 point chacune) :
     chaque plaque retient 15 % des coups sur sa zone (dégâts de zone et, en partie, blindage) ;
   - **pièce spéciale** propre à la voiture (3 points) : Aileron du Furet (adhérence +12 %), Prise
     d'air du Faucon (turbo 30 % plus long), Jupes de l'Anguille (flancs −25 %), Arceau du Rôdeur
-    (blindage +25), Ailes blindées du Sanglier (avant et flancs −12 %), pics sur la lame du Bélier (avant −30 %, chocs +20 %), Plaques lourdes du
+    (blindage +25), pics sur la lame du Bélier (avant −30 %, chocs +20 %), Plaques lourdes du
     Mastodonte (toutes les zones −10 %) ;
   - **emplacement en plus** (2 points) : Soute (+3 munitions secondaires) ou Coffre (+1 charge
     d'objet E à chaque recharge).
@@ -405,7 +405,6 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 | **Faucon** | 102 % | 78 % | 85 | 86 % | 95 % | 95 % | Meilleure pointe, lent à relancer |
 | **Anguille** | 99,5 % | 105 % | 85 | 120 % | 118 % | 90 % | Reine des virages |
 | **Bélier** | 98,5 % | 120 % | 115 | 95 % | 100 % | 125 % | Démarre fort, fait pour éperonner |
-| **Sanglier** | 99 % | 106 % | 105 | 92 % | 97 % | 115 % | Muscle car large, solide, lourd en virage serré |
 | **Mastodonte** | 97 % | 90 % | 130 | 90 % | 105 % | 140 % | Le tank de l'arène |
 
 **Son des moteurs** : chaque voiture a son propre moteur.
@@ -417,7 +416,6 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 | **Furet** | Quatre cylindres turbo | Râpeux, siffle, dump valve aux passages |
 | **Anguille** | Rotatif bi-rotor | Bourdonnement « brap », monte à 9 200 tr/min, pétarade beaucoup |
 | **Bélier** | Six cylindres turbo diesel | Grondement qui claque, zone rouge à 4 800 tr/min |
-| **Sanglier** | V8 à compresseur | Ralenti qui cogne, sifflement du compresseur, pétarades |
 | **Mastodonte** | Gros V8 | Très grave, glougloute | Le son est fabriqué au chargement, sans fichier audio. Les explosions de
 chaque cylindre, un peu inégales, passent par les résonances fixes de l'échappement, puis
 quelques boucles à différents régimes sont mélangées selon les tours/minute. La boîte a 6
@@ -445,11 +443,6 @@ toujours du même point).
 | **Faucon** | Coin bas et anguleux : phares en lame, lunette arrière à lamelles, becquet en escalier, prises d'air latérales |
 | **Anguille** | Supercar tout-terrain : gros pneus à crampons, ailes boulonnées, lèvre et bas de caisse hérissés de pointes |
 | **Bélier** | Chenillé de guerre : chenilles qui défilent, longue caisse basse, grand aileron arrière, vitres en X, lame de bouteur courbe sur bras et vérins |
-| **Sanglier** | Muscle car de guerre (5,20 × 2,05 × 1,38 m) : une seule peau lisse posée sur des coupes mesurées sur trois muscle cars de référence puis moyennées (donc la copie d'aucune), vitres et passages de roue découpés dedans, lèvres d'aile boulonnées, ailes à facettes boulonnées sur gros pneus tout-terrain, bossage de capot, feux LED en sourcils, grande calandre grillagée, ouïes latérales, échappements latéraux et quatre sorties, aileron arrière |
-
-Le Sanglier a une **version légère** (une coupe sur deux, un point sur deux : environ 6 fois moins
-de triangles pour la carrosserie). Elle remplace la version complète pour les voitures à plus de
-40 m en qualité Moyenne et au-dessus, et partout en qualité Basse.
 | **Mastodonte** | Blindé à facettes : épaules biseautées, nez en V, phares en fente, ailes anguleuses, ailerons, antenne |
 
 Les armes aussi ont leur détail : tourelle blindée à huit pans avec lance-fumigènes ;
@@ -516,7 +509,6 @@ d'accélération, Mastodonte −0,9 % et −3,7 %. Le garage affiche la pénalit
 | **Faucon** | Tireur d'élite | Portée +20 %, dégâts +5 %, cadence −5 % |
 | **Anguille** | Tourelle vive | Tourelle +30 %, chauffe −10 %, une munition secondaire de moins |
 | **Bélier** | Artificier | Une munition secondaire de plus, explosions +10 %, chauffe +10 % |
-| **Sanglier** | Tir lourd | Dégâts +8 %, portée +8 %, tourelle −20 % |
 | **Mastodonte** | Gros calibre | Dégâts +12 %, cadence −10 %, tourelle −10 % |
 
 Équilibrage vérifié sur des arènes simulées entre IA (moitié avec l'arme testée, moitié

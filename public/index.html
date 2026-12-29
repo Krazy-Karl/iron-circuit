@@ -3019,7 +3019,9 @@ function carEnv() {
 // rust blooming in patches, and chipped paint down to bare steel. Worked out in the shader from the
 // part's own coordinates, so it needs no texture and stays put on the car.
 const grimeU = { uDirt: { value: new THREE.Color(0x3a3028) } };
-function grime(mat) {
+// yOff: how high the part's own origin sits on the car (the turret and the gun are built around 0,
+// but they ride on the roof: without it they would be dusted like the sills, all over)
+function grime(mat, yOff = 0) {
   mat.onBeforeCompile = sh => {
     sh.uniforms.uDirt = grimeU.uDirt;
     sh.vertexShader = 'varying vec3 vObj;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vObj = position;');
@@ -3031,7 +3033,7 @@ function grime(mat) {
       sh.fragmentShader.replace('#include <color_fragment>', [
         '#include <color_fragment>',
         'float gN = gn(vObj * 3.1) * 0.65 + gn(vObj * 9.7) * 0.35;',
-        'float gDirt = smoothstep(1.05, 0.35, vObj.y + (gN - 0.5) * 0.5);',
+        'float gDirt = smoothstep(1.05, 0.35, vObj.y + ' + yOff.toFixed(2) + ' + (gN - 0.5) * 0.5);',
         'float gRust = smoothstep(0.66, 0.78, gn(vObj * 4.3 + 7.1) * 0.7 + gn(vObj * 17.0) * 0.3);',
         'float gChip = smoothstep(0.83, 0.86, gn(vObj * 21.0 + 3.3));',
         'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.56, 0.58), gChip * 0.7);',
@@ -3039,7 +3041,7 @@ function grime(mat) {
         'diffuseColor.rgb = mix(diffuseColor.rgb, uDirt, gDirt * 0.6);'].join('\n'))
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 1.0, max(gDirt * 0.8, gRust));');
   };
-  mat.customProgramCacheKey = () => 'grime';
+  mat.customProgramCacheKey = () => 'grime' + yOff;
   return mat;
 }
 // contact shade: a soft dark patch on the road under every car, so it sits on the ground. It matters most
@@ -3440,7 +3442,7 @@ function buildCar(def) {
   // with reflections: a clear coat over the paint (a second, sharper gloss layer, like real car paint)
   const partMat = () => env ? new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0.4, clearcoat: 0.7, clearcoatRoughness: 0.12, envMap: env, envMapIntensity: 1.1 })
     : stdMat({ color: 0xffffff, vertexColors: true, roughness: 0.5, metalness: 0.45 });
-  const bodyMat = grime(partMat()), turMat = grime(partMat()), gunMat = grime(partMat());
+  const bodyMat = grime(partMat()), turMat = grime(partMat(), 1.5), gunMat = grime(partMat(), 1.5);
   mergeColored(body, bodyMat); mergeColored(tur, turMat); mergeColored(gun, gunMat);
   let lod = null;
   if (lite) { lite.children.forEach(o => o.updateMatrix()); mergeColored(lite, bodyMat); const near = body.children[body.children.length - 1]; body.add(lite); lite.visible = false; lod = { near, far: lite, isFar: false }; }
