@@ -169,6 +169,7 @@ function onMessage(cl, txt) {
     if (typeof m.ay === 'number' && isFinite(m.ay)) i.ay = m.ay;
     if (typeof m.ap === 'number' && isFinite(m.ap)) i.ap = m.ap;
     if (typeof m.vt === 'number' && isFinite(m.vt)) i.vt = m.vt;   // tick the player sees the others at (lag compensation)
+    if (typeof m.wp === 'string' && m.wp.length < 48) i.wp = m.wp;   // training: the weapons picked with 1, 2, 3
     cl.queue.push(i);
     // the client paces its inputs to keep this queue near its target, so this cap is only a safety net
     if (cl.queue.length > 30) { cl.dropped = (cl.dropped || 0) + cl.queue.length - 20; cl.queue.splice(0, cl.queue.length - 20); }

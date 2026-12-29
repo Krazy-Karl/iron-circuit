@@ -553,11 +553,24 @@ destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas av
   du suivant (coupure, claquement, petite détonation à l'échappement). Le rapport engagé
   s'affiche à côté de la vitesse (R en marche arrière).
 
+### Caméra
+
+Trois caméras, au choix dans les réglages (Échap) ou avec `V` en course :
+- **Libre** (par défaut) : la souris tourne la caméra autour de la voiture, la tourelle vise le
+  centre de l'écran.
+- **Poursuite** : la caméra reste derrière la voiture comme dans un jeu de course ; la souris
+  déplace le viseur à l'écran (jusqu'à ±45°), et il revient au centre quand on lâche la souris.
+- **Poursuite + visée auto** : la caméra reste derrière, la tourelle vise toute seule l'adversaire
+  le plus proche devant soi, à portée de l'arme et visible (pas derrière un mur) ; il n'y a plus
+  qu'à tirer. Pratique sur téléphone et pour débuter. La roquette guidée verrouille ce qui est
+  sous le viseur, où qu'il soit.
+
 ### Commandes
 
 | Touche | Action |
 |---|---|
-| `Z Q S D` ou flèches | Conduire |
+| `Z Q S D` ou flèches | Conduire (les touches sont lues par position : sur un clavier anglais, ce sont `W A S D`, et l'aide du jeu l'affiche) |
+| `V` | Changer de caméra : libre, poursuite, poursuite + visée auto |
 | Souris | Viser : la tourelle suit (±75° de côté, 360° pour le laser, ±10° en hauteur ; avec le lance-grenades, le viseur règle la portée) |
 | Clic gauche | Arme principale (surchauffe si tu tires trop longtemps) |
 | Clic droit | Arme secondaire (avec une roquette guidée : maintenir pour verrouiller, relâcher pour tirer) |
