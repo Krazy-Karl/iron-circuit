@@ -30,6 +30,9 @@ html,body{height:100%;overflow:hidden;margin:0}
 body{background:var(--night);color:var(--bone);font-family:var(--f-ui);font-weight:500;font-size:14px;-webkit-user-select:none;user-select:none}
 #game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
 body.racing #game{cursor:none}
+#fsCorner{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));right:calc(10px + env(safe-area-inset-right,0px));z-index:60;width:42px;height:42px;display:grid;place-items:center;background:rgba(8,9,12,.72);color:#ece6d6;border:1px solid #6a675e;cursor:pointer}
+#fsCorner:hover,#fsCorner:focus-visible{color:#ffb22e;border-color:#ffb22e}
+#fsCorner[hidden],body.racing #fsCorner{display:none}
 
 /* ---------- HUD ---------- */
 .hud{position:fixed;pointer-events:none;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.8)}
@@ -424,6 +427,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
 <div id="countdown" hidden></div>
 <div id="replay" hidden><div class="rbar"></div><div class="rbar b"></div><p class="rtag">RALENTI <span id="replayWhat"></span></p><button type="button" class="btn ghost" id="replaySkip">Passer ▸</button></div>
 
+<button type="button" id="fsCorner" hidden aria-label="Plein écran" title="Plein écran (F)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path id="fsIcon" d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
 <div id="join" class="overlay">
   <div class="panel">
     <p class="eyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
@@ -449,6 +453,7 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
       <div><dt><kbd>Manette</kbd></dt><dd>RT/LT accélérer/freiner · stick droit viser · RB mitrailleuse · LB roquette · A dérapage (saut) · X turbo · B arme arrière · Y recentrer · Start pause</dd></div>
       <div class="tline"><dt><kbd>Tactile</kbd></dt><dd>Joystick à gauche : conduire (haut gaz, bas frein) · glisser à droite ou sur TIR : viser · double tap à droite : recentrer · boutons roquette, turbo, dérapage, objet</dd></div>
       <div><dt><kbd>Échap</kbd><kbd>F3</kbd></dt><dd>Menu et réglages · mesures de performance</dd></div>
+      <div><dt><kbd>F</kbd></dt><dd>Plein écran (ou le bouton en haut à droite)</dd></div>
     </dl>
     <div class="pads" aria-label="Plaques au sol">
       <span><i style="background:#e0402f"></i>Roquettes</span>
@@ -6778,6 +6783,7 @@ addEventListener('keydown', e => {
   keys.add(e.code);
   if (e.repeat) return;
   if (e.code === 'KeyE' && driving()) rearCount++;
+  if (e.code === 'KeyF' && fsOk && !e.ctrlKey && !e.metaKey && !e.altKey) toggleFs();
   if (RULES === 'train' && driving() && ['Digit1', 'Digit2', 'Digit3'].includes(e.code)) trainSwap(+e.code.slice(5));
   if (e.code === 'KeyC' && driving() && curSnap) { lookOff = 0; lookPitch = 0.14; }
   if (e.code === 'KeyB' && driving() && MODE === 'ball') { ballCam = !ballCam; store.set('ironcircuit.ballcam', ballCam ? 'on' : 'off'); lookOff = 0; feed(ballCam ? 'Caméra balle' : 'Caméra voiture', ''); }
@@ -6987,16 +6993,27 @@ function touchFrame(dt) {
   if (tc.idle > 1.4 && lookYaw !== null && !touchPtr.size) { lookOff *= Math.exp(-1.5 * dt); lookPitch += (0.14 - lookPitch) * Math.min(1, dt * 1.5); }
 }
 const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-$('fsBtn').addEventListener('click', () => {
+const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFs() {
   const d = document.documentElement;
   try {
     if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
     else {
       const r = (d.requestFullscreen || d.webkitRequestFullscreen).call(d);
-      if (r && r.then) r.then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (er) {} }).catch(() => {});
+      if (r && r.then) r.then(() => { try { if (ctrlKind() === 'touch' && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (er) {} }).catch(() => {});
     }
   } catch (er) {}
-});
+}
+// the buttons say what a click will do; hidden where the browser (or the page holding the game) refuses
+function fsLabels() {
+  const on = isFs(), t = on ? 'Quitter le plein écran' : 'Plein écran';
+  $('fsBtn').textContent = t; $('fsCorner').setAttribute('aria-label', t); $('fsCorner').title = t + ' (F)';
+  $('fsIcon').setAttribute('d', on ? 'M9 3v6H3M21 9h-6V3M15 21v-6h6M3 15h6v6' : 'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6');
+}
+$('fsBtn').addEventListener('click', toggleFs);
+$('fsCorner').addEventListener('click', toggleFs);
+$('fsCorner').hidden = !fsOk;
+document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
 // LAN host: freeze the match for everyone, or stop it (the results show the standings so far)
 const isHostRacing = () => !SOLO && mode === 'race' && myId !== null && myId === hostId;
 let serverPaused = false, stopArmed = false;
@@ -7018,7 +7035,7 @@ function openPause() {
   stopArmed = false; $('stopBtn').textContent = 'Arrêter la partie';
   if (local) local.paused = true;
   keys.clear(); mouseDown = false; resetTouch();
-  $('fsBtn').hidden = !(fsOk && ctrlKind() === 'touch');
+  $('fsBtn').hidden = !fsOk; fsLabels();
   document.body.classList.remove('racing');
   unlockPointer();
   sfx.engine(0, false, false);

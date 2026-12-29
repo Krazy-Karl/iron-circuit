@@ -564,6 +564,7 @@ destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas av
 | `Espace` | Dérapage (en mode Balle : saut) |
 | `B` | Mode Balle : caméra balle ou caméra voiture |
 | `Maj` | Turbo |
+| `F` | Plein écran (aussi : bouton en haut à droite des menus, et « Plein écran » dans le menu Échap) |
 | `E` | Objet choisi au garage : mines, huile, fumée ou flash |
 | `C` | Recentrer la caméra derrière la voiture |
 | `M` | Couper ou remettre le son |
