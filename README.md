@@ -204,14 +204,20 @@ jouer et héberger en même temps peut le ralentir. Deux possibilités :
 Le **premier joueur arrivé est l'hôte**. La partie se prépare en **trois écrans**, que
 tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suivant** et **Retour** :
 
-1. **Mode** : Course, Arène ou Balle, et **qui choisit** : l'hôte seul, ou **un vote**
+1. **Mode** : une carte par mode avec une ligne de résumé ; les règles complètes du mode
+   choisi s'affichent au-dessus. Puis **qui choisit** : l'hôte seul, ou **un vote**
    de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
    l'hôte l'emporte). Le résultat du vote est figé dès que l'hôte passe à l'écran suivant.
-   La liste des joueurs et l'adresse à ouvrir sont sur cet écran.
-2. **Carte** : le circuit ou l'arène (avec l'aperçu du tracé), la **durée du match** pour
-   les modes Arène et Balle (2, 3, 5 ou 10 min), les **pilotes IA** (compléter
-   jusqu'à 6 voitures, ou aucun) et leur **niveau**.
-3. **Garage** : chacun choisit sa voiture, ses armes, son objet et sa couleur. Les voitures
+   La liste des joueurs est sous les étapes ; **Inviter des joueurs** ouvre l'adresse et le QR code.
+2. **Carte** : le circuit ou l'arène, avec l'aperçu du tracé. Les **options** tiennent sur une
+   ligne (« 3 tours · IA jusqu'à 6 pilotes, niveau Détenus · visée auto autorisée ») ;
+   **Modifier** ouvre la couche des options : durée du match (Arène, Balle, Colline : 2, 3, 5
+   ou 10 min), variantes de course, visée auto, pilotes IA et leur niveau. Les invités
+   peuvent la consulter (**Voir**), seul l'hôte la change.
+3. **Garage** : en **onglets** (Voiture, Arme, Secondaire, Objet, Atelier en Course
+   mécanique, Peinture), un choix à la fois ; la ligne du haut rappelle toujours ce qui est
+   monté (« Rôdeur · Mitrailleuse · Roquette · Mines »). À la manette, **LB / RB** changent
+   d'onglet. Chacun choisit sa voiture, ses armes, son objet et sa couleur. Les voitures
    des autres pilotes apparaissent **en direct** derrière la tienne, et la liste à droite
    affiche le choix de chacun. Quand tu as fini, clique sur **Prêt** (le garage se verrouille ;
    « annuler » pour changer d'avis). **La course part 3 secondes après que tous les pilotes
@@ -239,7 +245,7 @@ ouverte) : 10, 8, 6, 5, 4 et 3 points selon la place ; en Balle 8 la victoire, 5
 3 la défaite, +1 par but. Les parties arrêtées par l'hôte ne comptent pas. L'hôte peut le
 remettre à zéro.
 
-**QR code** : l'écran 1 affiche un QR code de l'adresse du jeu ; sur un téléphone, il suffit
+**QR code** : **Inviter des joueurs** (dans le salon) affiche un QR code de l'adresse du jeu ; sur un téléphone, il suffit
 de le scanner avec l'appareil photo (même Wi-Fi que le PC hôte).
 
 **Exclure un joueur** : l'hôte a un bouton **Exclure** sur chaque joueur (dans la liste des
@@ -247,7 +253,13 @@ de le scanner avec l'appareil photo (même Wi-Fi que le PC hôte).
 exclu voit un message et ne peut pas revenir pendant **2 minutes** depuis son PC. Si la
 partie est en cours, l'IA prend sa voiture.
 
-En solo, ce sont les mêmes écrans : **Jouer**, puis Mode, Carte et Garage, et **Démarrer**.
+En solo, l'accueil propose **Course rapide** (directement sur la piste avec le dernier mode,
+la dernière carte et la dernière voiture ; elle apparaît après une première partie), **Jouer**
+(les mêmes écrans : Mode, Carte et Garage, puis **Démarrer**), **Commandes** et **Réglages**.
+Ces deux derniers s'ouvrent en couche par-dessus l'écran, rangés en onglets (Clavier + souris,
+Manette, Tactile, Plaques au sol ; Contrôles, Caméra, Graphismes) ; **Retour**, `Échap` ou B à la
+manette les referment. En course, **Échap** ouvre la pause : Reprendre, **Recommencer** (solo),
+Réglages, Commandes, Plein écran, Abandonner.
 Après la course : **Course suivante**, **Garage**, **Changer de mode ou de carte** ou **Menu**.
 
 ## 4. Pendant la course
@@ -588,7 +600,7 @@ Trois caméras, au choix dans les réglages (Échap) ou avec `V` en course :
 | `E` | Objet choisi au garage : mines, huile, fumée ou flash |
 | `C` | Recentrer la caméra derrière la voiture |
 | `M` | Couper ou remettre le son |
-| `Échap` | Menu : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre : rendu manga noir et blanc où seule la couleur de chaque voiture, de ses tirs et de ses roquettes reste vive) |
+| `Échap` | Pause (Reprendre, Recommencer, Réglages, Commandes…) ; dans les Réglages : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre : rendu manga noir et blanc où seule la couleur de chaque voiture, de ses tirs et de ses roquettes reste vive) |
 | `F3` | Mesures de performance (images/s, ping, délai des commandes, charge du serveur) avec un diagnostic |
 
 Surchauffe : l'arme refroidit un peu même pendant le tir, et vite dès que tu

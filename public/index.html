@@ -152,6 +152,26 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--bone);outline-o
 body.padnav button:focus,body.padnav input:focus{outline:3px solid var(--sodium);outline-offset:3px}
 body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:attr(data-pad);font-size:13px}
 .panel.wide{max-width:780px}
+/* layers: a screen opened over the current one, with its own Back */
+.sheet{z-index:40;background:rgba(6,7,9,.72)}
+.sheet .panel{max-height:calc(100vh - 24px);overflow-y:auto}
+.tabOff{display:none!important}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs button{font:600 16px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px 7px;cursor:pointer}
+.tabs button[aria-pressed="true"]{color:var(--bone);border-bottom-color:var(--sodium)}
+@media (max-width:900px),(max-height:520px){.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;font-size:14px;padding:6px 9px 5px}}
+.tabs button:not([aria-pressed="true"]):hover,.tabs button:focus-visible{color:var(--bone)}
+.hub{display:grid;gap:10px;justify-items:start}
+.hub .btn small,.hubBig small{display:block;font:500 14px var(--f-ui);letter-spacing:.02em;opacity:.8;margin-top:2px}
+.hubRow{display:flex;gap:10px;flex-wrap:wrap}
+.menuList{display:grid;gap:8px;justify-items:stretch;max-width:340px}
+.menuList .btn{text-align:left}
+.modeMore{margin:0;font-size:16px;line-height:1.45;color:var(--bone);background:var(--plate-2);border-left:4px solid var(--sodium);padding:10px 14px}
+.optSum{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--line)}
+.optSum #optSumTxt{flex:1 1 220px;font-size:17px}
+.optSum .note{flex:1 1 200px;margin:0}
+.optSum .btn{padding:8px 16px;font-size:17px}
+.gsum{color:var(--bone)!important}
 body.solo .lanOnly{display:none!important}
 .steps{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap}
 .steps li{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);padding:6px 12px 6px 6px;background:var(--plate-2);border:1px solid var(--line)}
@@ -339,7 +359,7 @@ body.touch #standings{display:none}
 body.touch #minimap{width:104px;height:104px}
 body.touch .pos{font-size:42px}body.touch .kv{font-size:15px}
 body.touch #crossTxt{top:64px}
-body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:none}
+
 #rotateHint{position:fixed;inset:0;z-index:30;background:var(--night);display:grid;place-items:center;text-align:center;padding:24px;font-size:22px;font-weight:700;letter-spacing:.08em;color:var(--sodium)}
 #rotateHint small{display:block;margin-top:10px;font-size:15px;color:var(--dim);letter-spacing:.04em;font-weight:500}
 /* small screens (phones in landscape): tighter menus and HUD */
@@ -431,38 +451,19 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   <div class="panel">
     <p class="eyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
     <h1>IRON CIRCUIT</h1>
-    <p class="lede">Six voitures blindées, aucune règle. Course à trois tours, match à mort en arène ou ballon géant en équipe : choisis le mode, la carte, puis ta voiture et tes armes.</p>
-    <div class="row" id="soloStartRow" hidden>
-      <button type="button" class="btn" id="soloPlay">Jouer</button>
+    <p class="lede">Six voitures blindées, aucune règle.</p>
+    <div class="hub" id="soloStartRow" hidden>
+      <button type="button" class="btn hubBig" id="quickPlay" hidden>Course rapide<small id="quickNote"></small></button>
+      <button type="button" class="btn" id="soloPlay">Jouer<small>Choisir le mode, la carte et la voiture</small></button>
     </div>
     <form id="joinForm" class="row" autocomplete="off">
       <label class="field" for="nameInput"><span class="lbl">TON NOM DE PILOTE</span><input id="nameInput" maxlength="14" placeholder="MATRICULE 47" required></label>
       <button type="submit" class="btn" id="joinBtn">Rejoindre</button>
     </form>
-    <dl class="controls">
-      <div><dt><kbd data-k="KeyW">Z</kbd><kbd data-k="KeyA">Q</kbd><kbd data-k="KeyS">S</kbd><kbd data-k="KeyD">D</kbd></dt><dd>Conduire (ou les flèches)</dd></div>
-      <div><dt><kbd>Souris</kbd></dt><dd>Viser : la tourelle suit (±75°, ±10° en hauteur)</dd></div>
-      <div><dt><kbd>Clic G</kbd></dt><dd>Mitrailleuse, surchauffe si tu insistes</dd></div>
-      <div><dt><kbd>Clic D</kbd></dt><dd>Roquette, tir droit devant</dd></div>
-      <div><dt><kbd>Espace</kbd></dt><dd>Dérapage, recharge le turbo</dd></div>
-      <div><dt><kbd>Maj</kbd></dt><dd>Turbo</dd></div>
-      <div><dt><kbd>E</kbd></dt><dd>Arme arrière : huile, mines ou fumée</dd></div>
-      <div><dt><kbd>C</kbd><kbd>M</kbd></dt><dd>Recentrer la vue · couper le son</dd></div>
-      <div><dt><kbd>B</kbd></dt><dd>Mode Balle : caméra balle ou voiture</dd></div>
-      <div><dt><kbd>Manette</kbd></dt><dd>RT/LT accélérer/freiner · stick droit viser · RB mitrailleuse · LB roquette · A dérapage (saut) · X turbo · B arme arrière · Y recentrer · Start pause</dd></div>
-      <div class="tline"><dt><kbd>Tactile</kbd></dt><dd>Joystick à gauche : conduire (haut gaz, bas frein) · glisser à droite ou sur TIR : viser · double tap à droite : recentrer · boutons roquette, turbo, dérapage, objet</dd></div>
-      <div><dt><kbd>Échap</kbd><kbd>F3</kbd></dt><dd>Menu et réglages · mesures de performance</dd></div>
-      <div><dt><kbd>F</kbd></dt><dd>Plein écran (ou le bouton en haut à droite)</dd></div>
-    </dl>
-    <div class="pads" aria-label="Plaques au sol">
-      <span><i style="background:#e0402f"></i>Roquettes</span>
-      <span><i style="background:#3fc28a"></i>Réparation +35</span>
-      <span><i style="background:#ffb22e"></i>Mines ×3</span>
-      <span><i style="background:#2fd3c0"></i>Huile ×2</span>
-      <span><i style="background:#b779ff"></i>Fumée</span>
-      <span><i style="background:#4aa8ff"></i>Bouclier +50 (arène)</span>
+    <div class="hubRow">
+      <button type="button" class="btn ghost" data-open="ctrlSheet">Commandes</button>
+      <button type="button" class="btn ghost" data-open="setSheet">Réglages</button>
     </div>
-    <div class="settings" data-settings></div>
     <p class="note" id="joinNote">Connexion au serveur…</p>
   </div>
 </div>
@@ -472,14 +473,15 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
     <ol class="steps" aria-label="Étapes"><li data-s="mode"><b>1</b>Mode</li><li data-s="map"><b>2</b>Carte</li><li data-s="garage"><b>3</b>Garage</li></ol>
     <section id="stMode" class="step">
       <h2>MODE DE JEU</h2>
+      <p class="modeMore" id="modeMore"></p>
       <div class="modeCards" id="modeSeg" role="group" aria-label="Mode de jeu">
-        <button type="button" data-m="race"><b>Course</b><span>Trois tours, le premier sous le drapeau à damier gagne. Quatre circuits, des raccourcis, des plaques d’armes.</span><i class="vc"></i></button>
-        <button type="button" data-m="arena"><b>Arène</b><span>Match à mort dans la Cour ou le Dépôt. 10 points par destruction, 5 par assistance, 1 par 50 dégâts. Premier à 100.</span><i class="vc"></i></button>
-        <button type="button" data-m="ball"><b>Balle</b><span>Deux équipes, un ballon géant, des buts. Tes tirs poussent le ballon, Espace pour sauter.</span><i class="vc"></i></button>
-        <button type="button" data-m="hill"><b>Roi de la colline</b><span>Une zone qui change de place toutes les 40 s. 1 point par seconde seul dedans, 5 par destruction. Premier à 100.</span><i class="vc"></i></button>
-        <button type="button" data-m="mech"><b>Course mécanique</b><span>Une course où les dégâts touchent une zone : moteur (vitesse), transmission (accélération), flancs (la voiture tire d’un côté). On roule toujours, même abîmé, et chaque passage de la ligne répare 40 %.</span><i class="vc"></i></button>
-        <button type="button" data-m="train"><b>Entraînement</b><span>Des voitures cibles qui roulent sans tirer, toi invulnérable et sans limite de munitions. Touches 1, 2, 3 pour changer d’arme principale, secondaire et objet.</span><i class="vc"></i></button>
-        <button type="button" data-m="surv"><b>Survie</b><span>Tous les joueurs ensemble contre des vagues d’IA de plus en plus fortes. Vies partagées : tenez le plus longtemps possible.</span><i class="vc"></i></button>
+        <button type="button" data-m="race" data-more="Trois tours, le premier sous le drapeau à damier gagne. Chaque circuit a ses raccourcis et ses plaques d’armes."><b>Course</b><span>Trois tours, le premier à passer la ligne gagne.</span><i class="vc"></i></button>
+        <button type="button" data-m="arena" data-more="Match à mort dans la Cour ou le Dépôt. 10 points par destruction, 5 par assistance, 1 par 50 dégâts. Premier à 100."><b>Arène</b><span>Match à mort : le premier à 100 points gagne.</span><i class="vc"></i></button>
+        <button type="button" data-m="ball" data-more="Deux équipes, un ballon géant, des buts. Tes tirs poussent le ballon, Espace pour sauter."><b>Balle</b><span>Deux équipes, un ballon géant, des buts.</span><i class="vc"></i></button>
+        <button type="button" data-m="hill" data-more="Une zone qui change de place toutes les 40 s. 1 point par seconde seul dedans, 5 par destruction. Premier à 100."><b>Roi de la colline</b><span>Reste seul dans la zone pour marquer.</span><i class="vc"></i></button>
+        <button type="button" data-m="mech" data-more="Une course où les dégâts touchent une zone : moteur (vitesse), transmission (accélération), flancs (la voiture tire d’un côté). On roule toujours, même abîmé, et chaque passage de la ligne répare 40 %."><b>Course mécanique</b><span>Une course où les dégâts abîment moteur, boîte ou flancs.</span><i class="vc"></i></button>
+        <button type="button" data-m="train" data-more="Des voitures cibles qui roulent sans tirer, toi invulnérable et sans limite de munitions. Touches 1, 2, 3 pour changer d’arme principale, secondaire et objet."><b>Entraînement</b><span>Des cibles qui roulent : essaie les armes sans risque.</span><i class="vc"></i></button>
+        <button type="button" data-m="surv" data-more="Tous les joueurs ensemble contre des vagues d’IA de plus en plus fortes. Vies partagées : tenez le plus longtemps possible."><b>Survie</b><span>Tous ensemble contre des vagues d’IA.</span><i class="vc"></i></button>
       </div>
       <div class="diff lanOnly">
         <span class="lbl">QUI CHOISIT</span>
@@ -496,55 +498,15 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
         <div class="seg" id="mapSeg" role="group" aria-label="Carte"></div>
         <div class="mapInfo"><canvas class="mapPrev" width="480" height="300" aria-hidden="true"></canvas><span class="note mapDesc"></span></div>
       </div>
-      <div class="diff" id="timeBox">
-        <span class="lbl">DURÉE DU MATCH</span>
-        <div class="seg" id="timeSeg" role="group" aria-label="Durée du match">
-          <button type="button" data-t="120">2 min</button>
-          <button type="button" data-t="180">3 min</button>
-          <button type="button" data-t="300">5 min</button>
-          <button type="button" data-t="600">10 min</button>
-        </div>
-      </div>
-      <div class="diff" id="roptBox">
-        <span class="lbl">VARIANTES</span>
-        <div class="seg" id="roptSeg" role="group" aria-label="Variantes de course">
-          <button type="button" data-k="elim">Élimination</button>
-          <button type="button" data-k="events">Événements</button>
-        </div>
-        <span class="note" id="roptNote"></span>
-      </div>
-      <div class="diff" id="aaBox" hidden>
-        <span class="lbl">VISÉE AUTO</span>
-        <div class="seg" id="aaSeg" role="group" aria-label="Visée automatique">
-          <button type="button" data-v="1">Autorisée</button>
-          <button type="button" data-v="0">Interdite</button>
-        </div>
-        <span class="note" id="aaNote"></span>
-      </div>
-      <div class="diff" id="aiBox">
-        <span class="lbl">PILOTES IA</span>
-        <div class="seg" id="aiSeg" role="group" aria-label="Pilotes IA">
-          <button type="button" data-a="fill">Compléter à 6</button>
-          <button type="button" data-a="none">Aucun</button>
-        </div>
-      </div>
-      <div class="diff">
-        <span class="lbl">NIVEAU DES IA</span>
-        <div class="seg" id="lobbySeg" role="group" aria-label="Difficulté">
-          <button type="button" data-d="recrue">Recrues</button>
-          <button type="button" data-d="detenu">Détenus</button>
-          <button type="button" data-d="legende">Légendes</button>
-        </div>
+      <div class="optSum">
+        <span class="lbl">OPTIONS</span><span id="optSumTxt"></span>
+        <button type="button" class="btn ghost" id="optBtn" data-open="optSheet">Modifier</button>
       </div>
       <p class="note" id="bestNote"></p>
     </section>
     <div class="lanOnly lobbyPlayers">
-      <div class="joinAddr">
-        <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span><span class="note">Sur un téléphone, scanne le code avec l’appareil photo.</span></div>
-        <canvas id="qr" width="132" height="132" aria-label="QR code de l’adresse du jeu"></canvas>
-      </div>
+      <div class="optSum"><span class="lbl">SALON</span><span class="note" id="slotsNote"></span><button type="button" class="btn ghost" data-open="inviteSheet">Inviter des joueurs</button></div>
       <ul id="players" class="pcards"></ul>
-      <p class="note" id="slotsNote"></p>
       <label class="row" for="specInput" style="gap:10px;font-size:17px;cursor:pointer"><input type="checkbox" id="specInput" style="width:20px;height:20px;accent-color:var(--sodium)"> Je regarde seulement (sans piloter). Idéal sur le PC qui héberge.</label>
     </div>
     <div class="row lnav">
@@ -588,11 +550,13 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   <div class="panel">
     <p class="eyebrow" id="pauseEyebrow">Course suspendue</p>
     <h2 id="pauseTitle">PAUSE</h2>
-    <div class="settings" data-settings></div>
-    <div class="row">
+    <div class="menuList">
       <button type="button" class="btn" id="resumeBtn">Reprendre</button>
-      <button type="button" class="btn ghost" id="quitBtn">Abandonner</button>
+      <button type="button" class="btn ghost" id="restartBtn" hidden>Recommencer</button>
+      <button type="button" class="btn ghost" data-open="setSheet">Réglages</button>
+      <button type="button" class="btn ghost" data-open="ctrlSheet">Commandes</button>
       <button type="button" class="btn ghost" id="fsBtn" hidden>Plein écran</button>
+      <button type="button" class="btn ghost" id="quitBtn">Abandonner</button>
     </div>
     <div class="row" id="hostRow" hidden>
       <button type="button" class="btn" id="hostPauseBtn">Mettre la partie en pause pour tous</button>
@@ -605,7 +569,16 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
   <div class="panel">
     <ol class="steps" aria-label="Étapes"><li data-s="mode"><b>1</b>Mode</li><li data-s="map"><b>2</b>Carte</li><li data-s="garage"><b>3</b>Garage</li></ol>
     <h2>GARAGE</h2>
-    <div class="gsec" id="gTeamSec" hidden>
+    <div class="tabs" id="gTabs" role="tablist" aria-label="Garage">
+      <button type="button" data-t="car">Voiture</button>
+      <button type="button" data-t="arm">Arme</button>
+      <button type="button" data-t="sec">Secondaire</button>
+      <button type="button" data-t="obj">Objet</button>
+      <button type="button" data-t="mech" id="gTabMech" hidden>Atelier</button>
+      <button type="button" data-t="paint">Peinture</button>
+    </div>
+    <p class="note gsum" id="gSum"></p>
+    <div class="gsec" id="gTeamSec" data-tab="car" hidden>
       <span class="lbl">ÉQUIPE · MODE BALLE</span>
       <div class="row" style="gap:10px">
         <div class="seg" id="gTeam" role="group" aria-label="Ton équipe">
@@ -618,12 +591,12 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
       <div class="teams" id="gTeams"></div>
       <p class="note" id="gTeamNote"></p>
     </div>
-    <div class="gsec"><span class="lbl">VÉHICULE</span><div class="seg" id="gCar" role="group" aria-label="Véhicule"></div><p class="note" id="gCarDesc"></p><dl class="gstats" id="gCarStats"></dl></div>
-    <p class="note gload" id="gBallGun" hidden>Mode Balle : tout le monde a la <b>Mitrailleuse</b> en arme principale (clic gauche) pour pousser le ballon. Tu choisis l’arme secondaire et l’objet.</p>
-    <div class="gsec" id="gGunSec"><span class="lbl">ARME PRINCIPALE · CLIC GAUCHE</span><div class="seg" id="gGun" role="group" aria-label="Arme principale"></div><p class="note" id="gGunDesc"></p><dl class="gstats" id="gGunStats"></dl></div>
-    <div class="gsec"><span class="lbl">ARME SECONDAIRE · CLIC DROIT</span><div class="seg" id="gRocket" role="group" aria-label="Arme secondaire"></div><p class="note" id="gRocketDesc"></p><dl class="gstats" id="gRocketStats"></dl></div>
-    <div class="gsec"><span class="lbl">OBJET · TOUCHE E</span><div class="seg" id="gItem" role="group" aria-label="Objet"></div><p class="note" id="gItemDesc"></p></div>
-    <div class="gsec" id="gMechSec" hidden>
+    <div class="gsec" data-tab="car"><span class="lbl">VÉHICULE</span><div class="seg" id="gCar" role="group" aria-label="Véhicule"></div><p class="note" id="gCarDesc"></p><dl class="gstats" id="gCarStats"></dl></div>
+    <p class="note gload" id="gBallGun" data-tab="arm" hidden>Mode Balle : tout le monde a la <b>Mitrailleuse</b> en arme principale (clic gauche) pour pousser le ballon. Tu choisis l’arme secondaire et l’objet.</p>
+    <div class="gsec" id="gGunSec" data-tab="arm"><span class="lbl">ARME PRINCIPALE · CLIC GAUCHE</span><div class="seg" id="gGun" role="group" aria-label="Arme principale"></div><p class="note" id="gGunDesc"></p><dl class="gstats" id="gGunStats"></dl></div>
+    <div class="gsec" data-tab="sec"><span class="lbl">ARME SECONDAIRE · CLIC DROIT</span><div class="seg" id="gRocket" role="group" aria-label="Arme secondaire"></div><p class="note" id="gRocketDesc"></p><dl class="gstats" id="gRocketStats"></dl></div>
+    <div class="gsec" data-tab="obj"><span class="lbl">OBJET · TOUCHE E</span><div class="seg" id="gItem" role="group" aria-label="Objet"></div><p class="note" id="gItemDesc"></p></div>
+    <div class="gsec" id="gMechSec" data-tab="mech" hidden>
       <span class="lbl">ATELIER · COURSE MÉCANIQUE</span>
       <p class="note" id="gMechBudget"></p>
       <div class="seg" id="gMechPre" role="group" aria-label="Préréglages"></div>
@@ -631,8 +604,8 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
       <span class="lbl sub">PIÈCE SPÉCIALE</span><div class="seg" id="gMechPart" role="group" aria-label="Pièce spéciale"></div><p class="note" id="gMechPartDesc"></p>
       <span class="lbl sub">EMPLACEMENT EN PLUS</span><div class="seg" id="gMechBay" role="group" aria-label="Emplacement en plus"></div><p class="note" id="gMechBayDesc"></p>
     </div>
-    <p class="note gload" id="gLoad"></p>
-    <div class="gsec"><span class="lbl">PEINTURE</span><div class="swatches" id="gColor" role="group" aria-label="Couleur"></div></div>
+    <p class="note gload" id="gLoad" data-tab="arm sec obj mech"></p>
+    <div class="gsec" data-tab="paint"><span class="lbl">PEINTURE</span><div class="swatches" id="gColor" role="group" aria-label="Couleur"></div></div>
     <div class="gnav">
       <div class="row">
         <button type="button" class="btn" id="gGo">Prêt</button>
@@ -647,6 +620,137 @@ body.touch .controls div:not(.tline),body:not(.touch) .controls .tline{display:n
     <span class="lbl">PILOTES · CHOIX EN DIRECT</span>
     <ul class="pcards" id="gPlayers"></ul>
   </aside>
+</div>
+
+
+<!-- layers opened over a screen: help, settings, match options, invite -->
+<div id="ctrlSheet" class="overlay sheet" hidden>
+  <div class="panel">
+    <p class="eyebrow">Aide</p>
+    <h2>COMMANDES</h2>
+    <div class="tabs" role="tablist" aria-label="Commandes">
+      <button type="button" data-t="kbm">Clavier + souris</button>
+      <button type="button" data-t="pad">Manette</button>
+      <button type="button" data-t="touch">Tactile</button>
+      <button type="button" data-t="pads">Plaques au sol</button>
+    </div>
+      <dl class="controls" data-tab="kbm">
+        <div><dt><kbd data-k="KeyW">Z</kbd><kbd data-k="KeyA">Q</kbd><kbd data-k="KeyS">S</kbd><kbd data-k="KeyD">D</kbd></dt><dd>Conduire (ou les flèches)</dd></div>
+        <div><dt><kbd>Souris</kbd></dt><dd>Viser : la tourelle suit (±75°, ±10° en hauteur)</dd></div>
+        <div><dt><kbd>Clic G</kbd></dt><dd>Arme principale, surchauffe si tu insistes</dd></div>
+        <div><dt><kbd>Clic D</kbd></dt><dd>Arme secondaire (roquette…)</dd></div>
+        <div><dt><kbd>Espace</kbd></dt><dd>Dérapage, recharge le turbo</dd></div>
+        <div><dt><kbd>Maj</kbd></dt><dd>Turbo</dd></div>
+        <div><dt><kbd>E</kbd></dt><dd>Objet : huile, mines ou fumée</dd></div>
+        <div><dt><kbd>V</kbd></dt><dd>Changer de caméra</dd></div>
+        <div><dt><kbd>C</kbd></dt><dd>Recentrer la vue</dd></div>
+        <div><dt><kbd>B</kbd></dt><dd>Mode Balle : caméra balle ou voiture</dd></div>
+        <div><dt><kbd>M</kbd></dt><dd>Couper le son</dd></div>
+        <div><dt><kbd>Échap</kbd></dt><dd>Pause, réglages</dd></div>
+        <div><dt><kbd>F</kbd></dt><dd>Plein écran</dd></div>
+        <div><dt><kbd>F3</kbd></dt><dd>Mesures de performance</dd></div>
+      </dl>
+      <dl class="controls" data-tab="pad">
+        <div><dt><kbd>RT</kbd><kbd>LT</kbd></dt><dd>Accélérer · freiner</dd></div>
+        <div><dt><kbd>Stick G</kbd></dt><dd>Diriger</dd></div>
+        <div><dt><kbd>Stick D</kbd></dt><dd>Viser</dd></div>
+        <div><dt><kbd>RB</kbd></dt><dd>Arme principale</dd></div>
+        <div><dt><kbd>LB</kbd></dt><dd>Arme secondaire</dd></div>
+        <div><dt><kbd>A</kbd></dt><dd>Dérapage (saut en Balle)</dd></div>
+        <div><dt><kbd>X</kbd></dt><dd>Turbo</dd></div>
+        <div><dt><kbd>B</kbd></dt><dd>Objet</dd></div>
+        <div><dt><kbd>Y</kbd></dt><dd>Recentrer (caméra balle en Balle)</dd></div>
+        <div><dt><kbd>Start</kbd></dt><dd>Pause</dd></div>
+        <div><dt><kbd>LB</kbd><kbd>RB</kbd></dt><dd>Dans les menus : changer d’onglet</dd></div>
+      </dl>
+      <dl class="controls" data-tab="touch">
+        <div><dt><kbd>Joystick</kbd></dt><dd>À gauche : conduire (haut gaz, bas frein)</dd></div>
+        <div><dt><kbd>Glisser</kbd></dt><dd>À droite ou sur TIR : viser</dd></div>
+        <div><dt><kbd>Double tap</kbd></dt><dd>À droite : recentrer</dd></div>
+        <div><dt><kbd>Boutons</kbd></dt><dd>Roquette, turbo, dérapage, objet</dd></div>
+      </dl>
+      <div class="pads" data-tab="pads" aria-label="Plaques au sol">
+      <span><i style="background:#e0402f"></i>Roquettes</span>
+      <span><i style="background:#3fc28a"></i>Réparation +35</span>
+      <span><i style="background:#ffb22e"></i>Mines ×3</span>
+      <span><i style="background:#2fd3c0"></i>Huile ×2</span>
+      <span><i style="background:#b779ff"></i>Fumée</span>
+      <span><i style="background:#4aa8ff"></i>Bouclier +50 (arène)</span>
+    </div>
+    <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
+  </div>
+</div>
+<div id="setSheet" class="overlay sheet" hidden>
+  <div class="panel">
+    <p class="eyebrow">Options</p>
+    <h2>RÉGLAGES</h2>
+    <div class="tabs" role="tablist" aria-label="Réglages">
+      <button type="button" data-t="ctrl">Contrôles</button>
+      <button type="button" data-t="cam">Caméra</button>
+      <button type="button" data-t="gfx">Graphismes</button>
+    </div>
+    <div class="settings" data-settings></div>
+    <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
+  </div>
+</div>
+<div id="optSheet" class="overlay sheet" hidden>
+  <div class="panel">
+    <p class="eyebrow">Partie</p>
+    <h2>OPTIONS</h2>
+      <div class="diff" id="timeBox">
+        <span class="lbl">DURÉE DU MATCH</span>
+        <div class="seg" id="timeSeg" role="group" aria-label="Durée du match">
+          <button type="button" data-t="120">2 min</button>
+          <button type="button" data-t="180">3 min</button>
+          <button type="button" data-t="300">5 min</button>
+          <button type="button" data-t="600">10 min</button>
+        </div>
+      </div>
+      <div class="diff" id="roptBox">
+        <span class="lbl">VARIANTES</span>
+        <div class="seg" id="roptSeg" role="group" aria-label="Variantes de course">
+          <button type="button" data-k="elim">Élimination</button>
+          <button type="button" data-k="events">Événements</button>
+        </div>
+        <span class="note" id="roptNote"></span>
+      </div>
+      <div class="diff" id="aaBox" hidden>
+        <span class="lbl">VISÉE AUTO</span>
+        <div class="seg" id="aaSeg" role="group" aria-label="Visée automatique">
+          <button type="button" data-v="1">Autorisée</button>
+          <button type="button" data-v="0">Interdite</button>
+        </div>
+        <span class="note" id="aaNote"></span>
+      </div>
+      <div class="diff" id="aiBox">
+        <span class="lbl">PILOTES IA</span>
+        <div class="seg" id="aiSeg" role="group" aria-label="Pilotes IA">
+          <button type="button" data-a="fill">Compléter à 6</button>
+          <button type="button" data-a="none">Aucun</button>
+        </div>
+      </div>
+      <div class="diff">
+        <span class="lbl">NIVEAU DES IA</span>
+        <div class="seg" id="lobbySeg" role="group" aria-label="Difficulté">
+          <button type="button" data-d="recrue">Recrues</button>
+          <button type="button" data-d="detenu">Détenus</button>
+          <button type="button" data-d="legende">Légendes</button>
+        </div>
+      </div>
+    <p class="note" id="optLock"></p>
+    <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
+  </div>
+</div>
+<div id="inviteSheet" class="overlay sheet" hidden>
+  <div class="panel">
+    <p class="eyebrow">Salon</p>
+    <h2>INVITER</h2>
+    <div class="joinAddr">
+        <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span><span class="note">Sur un téléphone, scanne le code avec l’appareil photo.</span></div>
+        <canvas id="qr" width="132" height="132" aria-label="QR code de l’adresse du jeu"></canvas>
+      </div>
+    <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
+  </div>
 </div>
 
 <div id="netErr" class="overlay" hidden>
@@ -3600,8 +3704,43 @@ function onMsg(m) {
   }
 }
 function showOnly(id) {
+  // a sheet belongs to the screen under it: changing screens closes it (but not a pause opening over the race)
+  if (sheets.length && id !== 'pause' && !(id && !$(id).hidden)) closeSheets();
   for (const o of ['join', 'lobby', 'results', 'netErr', 'pause', 'garage']) $(o).hidden = o !== id;
 }
+
+/* ---------- layers (sheets) and tabs ----------
+   A sheet opens over the current screen (help, settings, match options, invite) and closes with its
+   Back button, Échap, the pad's B or a click beside it. Tabs show one group of a screen at a time. */
+const sheets = [];
+function openSheet(id) {
+  const el = $(id); if (!el || !el.hidden) return;
+  el.hidden = false; sheets.push(id);
+  const tb = el.querySelector('.tabs'); if (tb && !tb.dataset.cur) setTab(tb, defaultTab(id));
+  const f = el.querySelector('.tabs button[aria-pressed="true"]') || el.querySelector('[data-close]'); if (f) f.focus();
+}
+function closeSheet() { const id = sheets.pop(); if (id) $(id).hidden = true; }
+function closeSheets() { while (sheets.length) closeSheet(); }
+const defaultTab = id => id === 'ctrlSheet' ? (lastKind === 'touch' ? 'touch' : lastKind === 'pad' ? 'pad' : 'kbm') : id === 'setSheet' ? 'ctrl' : '';
+function setTab(tb, t) {
+  if (!t) return;
+  tb.dataset.cur = t;
+  tb.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t)));
+  const root = tb.closest('.panel');
+  root.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('tabOff', !el.dataset.tab.split(' ').includes(t)));
+}
+// next or previous visible tab (pad LB / RB)
+function stepTab(tb, d) {
+  const L = [...tb.querySelectorAll('button')].filter(b => !b.hidden), i = L.findIndex(b => b.dataset.t === tb.dataset.cur);
+  const b = L[(i + d + L.length) % L.length]; if (b) b.click();
+}
+document.addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) { openSheet(o.dataset.open); return; }
+  if (e.target.closest('[data-close]')) { closeSheet(); return; }
+  if (e.target.classList && e.target.classList.contains('sheet')) closeSheet();   // a click beside the panel
+  const tb = e.target.closest('.tabs button'); if (tb && tb.dataset.t) setTab(tb.parentElement, tb.dataset.t);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) { e.preventDefault(); e.stopImmediatePropagation(); closeSheet(); } }, true);
 
 /* ---------- loadout & garage ---------- */
 let loadout = (() => { try { return S.cleanLoadout(JSON.parse(store.get('ironcircuit.loadout') || '{}')); } catch (e) { return S.cleanLoadout({}); } })();
@@ -3689,6 +3828,7 @@ function renderGarage() {
   inp.addEventListener('input', () => { loadout.color = parseInt(inp.value.slice(1), 16); lb.style.background = inp.value; sw.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false')); lb.setAttribute('aria-pressed', 'true'); if (garageOpen) buildPreview(); });
   inp.addEventListener('change', () => { saveLoadout(); renderGarage(); });
   lb.appendChild(inp); sw.appendChild(lb);
+  gTabsSync();
   if (garageOpen) buildPreview();
 }
 function buildPreview() {
@@ -3702,7 +3842,8 @@ function renderMech() {
   $('gMechSec').hidden = !mechLo(); if (!mechLo()) return;
   const car = loadout.car, M = loadout.mech = S.cleanMech(car, loadout.mech), B = S.MECH_BUDGET[car], used = S.mechCost(M), left = B - used;
   const set = m => { loadout.mech = S.cleanMech(car, m); saveLoadout(); renderGarage(); };
-  $('gMechBudget').textContent = 'Budget : ' + used + ' / ' + B + ' points (' + S.CARS[car].name + '). Une plaque coûte 1 point et retient ' + Math.round(S.ARM_K * 100) + ' % des coups sur sa zone ; la pièce spéciale coûte ' + S.PART_COST + ' points, l’emplacement en plus ' + S.BAY_COST + '. Tout pèse : voir la charge plus bas.';
+  $('gMechBudget').textContent = 'Budget : ' + used + ' / ' + B + ' points. Une plaque (1 pt) retient ' + Math.round(S.ARM_K * 100) + ' % des coups sur sa zone.';
+  $('gMechBudget').title = 'Pièce spéciale ' + S.PART_COST + ' points, emplacement en plus ' + S.BAY_COST + '. Tout pèse : voir la charge plus bas.';
   const pre = $('gMechPre'); pre.textContent = '';
   for (const k of Object.keys(S.MECH_PRESETS)) {
     const P = S.mechPreset(car, k), same = JSON.stringify(P) === JSON.stringify(M);
@@ -3735,6 +3876,15 @@ function renderMech() {
     b.addEventListener('click', () => set(Object.assign({}, M, { bay: k }))); bs.appendChild(b);
   }
   $('gMechBayDesc').textContent = S.MECH_BAYS[M.bay].desc;
+}
+let garageTab = 'car';
+$('gTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.t) garageTab = b.dataset.t; });
+function gTabsSync() {
+  $('gTabMech').hidden = !mechLo();
+  if (garageTab === 'mech' && !mechLo()) garageTab = 'car';
+  setTab($('gTabs'), garageTab);
+  // what is fitted, always in view whatever the tab
+  $('gSum').textContent = loadoutLine(loadout);
 }
 function openGarage() { garageOpen = true; renderGarage(); showOnly('garage'); }
 function closeGarage() {
@@ -3786,6 +3936,7 @@ $('joinForm').addEventListener('submit', e => {
 function goHome() {
   if (garageOpen) closeGarage();
   afterRace = false; endRaceView(); setMap('race'); mode = 'join'; showOnly('join');
+  quickRefresh();
 }
 // one card per player: colour, name, car and weapons, ready state, and for the host an "Exclure" button
 function playerCards(ul, m, isHost, showReady) {
@@ -3848,6 +3999,7 @@ function onLobby(m) {
     b.querySelector('.vc').textContent = vote ? votes[b.dataset.m] + ' vote' + (votes[b.dataset.m] > 1 ? 's' : '') : '';
   });
   document.querySelectorAll('#decideSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.decide)); b.disabled = !isHost; });
+  { const cb = document.querySelector('#modeSeg button[data-m="' + m.mode + '"]'); $('modeMore').textContent = cb ? cb.dataset.more : ''; }
   $('modeNote').textContent = vote
     ? 'Clique sur un mode pour voter (ton vote est souligné). En cas d’égalité, le vote de l’hôte l’emporte.'
     : isHost ? 'Tu choisis le mode. Passe en « Vote » pour laisser tout le monde décider.' : 'L’hôte choisit le mode : ' + MODE_NAME[m.mode] + '.';
@@ -3865,6 +4017,16 @@ function onLobby(m) {
   document.querySelectorAll('#timeSeg button').forEach(b => { b.setAttribute('aria-pressed', String(+b.dataset.t === m.time)); b.disabled = !isHost; });
   document.querySelectorAll('#aiSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.a === m.ai)); b.disabled = !isHost; });
   document.querySelectorAll('#lobbySeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.diff)); b.disabled = !isHost; });
+  // the options live in their own layer; the map screen shows them in one line
+  const raceLike = m.mode === 'race' || m.mode === 'mech', sum = [];
+  if (raceLike) sum.push(C.LAPS + ' tours'); else if (m.mode !== 'surv' && m.mode !== 'train') sum.push(Math.round(m.time / 60) + ' min');
+  if (m.mode === 'race' && m.elim) sum.push('élimination'); if (m.mode === 'race' && m.events) sum.push('événements');
+  if (m.mode !== 'surv' && m.mode !== 'train' && m.ai === 'none') sum.push('sans IA');
+  else sum.push((m.mode === 'surv' ? 'vagues d’IA' : m.mode === 'train' ? 'cibles' : 'IA jusqu’à 6 pilotes') + ', niveau ' + DIFF_NAME[m.diff]);
+  if (!SOLO) sum.push(m.aa !== false ? 'visée auto autorisée' : 'visée auto interdite');
+  $('optSumTxt').textContent = sum.join(' · ');
+  $('optBtn').textContent = isHost ? 'Modifier' : 'Voir';
+  $('optLock').textContent = isHost ? '' : 'Seul l’hôte peut changer ces options.';
   const best = SOLO && m.mode === 'race' && m.ai === 'fill' ? parseFloat(store.get(bestKey())) || 0 : 0;
   $('bestNote').textContent = best ? 'Ton record sur ce circuit (' + DIFF_NAME[m.diff].toLowerCase() + ') : ' + fmtTime(best) : '';
   $('stMode').hidden = m.step !== 'mode'; $('stMap').hidden = m.step !== 'map';
@@ -4756,18 +4918,21 @@ function openPause() {
   if (local) local.paused = true;
   keys.clear(); mouseDown = false; resetTouch();
   $('fsBtn').hidden = !fsOk; fsLabels();
+  $('restartBtn').hidden = !SOLO;
   document.body.classList.remove('racing');
   unlockPointer();
   sfx.engine(0, false, false);
   $('resumeBtn').focus();
 }
 function closePause() {
+  closeSheets();
   $('pause').hidden = true;
   if (local) local.paused = false;
   document.body.classList.toggle('racing', driving());
   lockPointer(); canvas.focus();
 }
 $('resumeBtn').addEventListener('click', closePause);
+$('restartBtn').addEventListener('click', () => { if (!SOLO || !local.race) return; closeSheets(); local.race = null; $('pause').hidden = true; local.paused = false; soloStart(); });
 $('quitBtn').addEventListener('click', () => {
   if (!SOLO) { location.reload(); return; }
   local.race = null; $('pause').hidden = true; local.paused = false;
@@ -5291,28 +5456,28 @@ const FOLLOW_WORDS = v => v < 1.8 ? 'Très souple' : v < 3 ? 'Souple' : v < 5 ? 
 const settingInputs = [];
 document.querySelectorAll('[data-settings]').forEach((box, n) => {
   box.innerHTML =
-    '<div class="set"><label for="sens' + n + '">Sensibilité de la souris</label><output id="sensOut' + n + '"></output>' +
+    '<div class="set" data-tab="ctrl"><label for="sens' + n + '">Sensibilité de la souris</label><output id="sensOut' + n + '"></output>' +
     '<input type="range" id="sens' + n + '" min="0.3" max="2.5" step="0.05"></div>' +
-    '<div class="set"><label for="follow' + n + '">Suivi de la caméra en virage</label><output id="followOut' + n + '"></output>' +
+    '<div class="set" data-tab="cam"><label for="follow' + n + '">Suivi de la caméra en virage</label><output id="followOut' + n + '"></output>' +
     '<input type="range" id="follow' + n + '" min="1" max="8" step="0.1"></div>' +
-    '<div class="set"><span class="lbl">CAMÉRA · TOUCHE V</span><span></span><div class="seg" data-cam>' +
+    '<div class="set" data-tab="cam"><span class="lbl">CAMÉRA · TOUCHE V</span><span></span><div class="seg" data-cam>' +
     '<button type="button" data-v="free">Libre</button><button type="button" data-v="chase">Poursuite</button><button type="button" data-v="auto">Poursuite + visée auto</button></div>' +
     '<span class="note" style="grid-column:1/-1" data-camnote></span></div>' +
-    '<div class="set"><span class="lbl">QUALITÉ GRAPHIQUE</span><span></span><div class="seg" data-quality>' +
+    '<div class="set" data-tab="gfx"><span class="lbl">QUALITÉ GRAPHIQUE</span><span></span><div class="seg" data-quality>' +
     '<button type="button" data-q="auto">Auto</button><button type="button" data-q="low">Basse</button><button type="button" data-q="med">Moyenne</button><button type="button" data-q="high">Haute</button><button type="button" data-q="ultra">Ultra</button></div>' +
     '<span class="note" style="grid-column:1/-1" data-qnote></span></div>' +
-    '<div class="set"><span class="lbl">STYLE GRAPHIQUE</span><span></span><div class="seg" data-style>' +
+    '<div class="set" data-tab="gfx"><span class="lbl">STYLE GRAPHIQUE</span><span></span><div class="seg" data-style>' +
     '<button type="button" data-s="classic">Classique</button><button type="button" data-s="ink">Encre</button></div></div>' +
-    '<div class="set"><span class="lbl">FLOU DE MOUVEMENT</span><span></span><div class="seg" data-mblur>' +
+    '<div class="set" data-tab="gfx"><span class="lbl">FLOU DE MOUVEMENT</span><span></span><div class="seg" data-mblur>' +
     '<button type="button" data-m="0">Non</button><button type="button" data-m="1">Oui</button></div>' +
     '<span class="note" style="grid-column:1/-1">Le décor file à grande vitesse, ta voiture reste nette. Pas en style Encre.</span></div>' +
-    '<div class="set"><span class="lbl">IMAGES / S</span><span></span><div class="seg" data-fps>' +
+    '<div class="set" data-tab="gfx"><span class="lbl">IMAGES / S</span><span></span><div class="seg" data-fps>' +
     '<button type="button" data-f="auto">Auto</button><button type="button" data-f="60">60</button><button type="button" data-f="30">30</button></div>' +
     '<span class="note" style="grid-column:1/-1">30 : deux fois moins de travail, le téléphone chauffe et se vide beaucoup moins, et l’image peut rester plus nette. Auto : 30 sur téléphone, 60 ailleurs. Jamais plus de 60 (les écrans 120 Hz ne doublent pas le travail).</span></div>' +
-    '<div class="set"><span class="lbl">RALENTI DE FIN</span><span></span><div class="seg" data-replay>' +
+    '<div class="set" data-tab="cam"><span class="lbl">RALENTI DE FIN</span><span></span><div class="seg" data-replay>' +
     '<button type="button" data-r="off">Non</button><button type="button" data-r="on">Oui</button></div>' +
     '<span class="note" style="grid-column:1/-1">À la fin du match, le moment décisif repasse au ralenti (Échap ou Entrée pour passer).</span></div>' +
-    '<div class="set"><span class="lbl">CONTRÔLES</span><span></span><div class="seg" data-ctrl>' +
+    '<div class="set" data-tab="ctrl"><span class="lbl">CONTRÔLES</span><span></span><div class="seg" data-ctrl>' +
     '<button type="button" data-c="auto">Auto</button><button type="button" data-c="kbm">Clavier + souris</button><button type="button" data-c="pad">Manette</button><button type="button" data-c="touch">Tactile</button></div>' +
     '<span class="note" style="grid-column:1/-1" data-cnote></span></div>';
   settingInputs.push({ sens: $('sens' + n), sensOut: $('sensOut' + n), follow: $('follow' + n), followOut: $('followOut' + n) });
@@ -6247,7 +6412,7 @@ function soloAct(t, o) {
   onLobby(soloState());
 }
 function soloStart() {
-  sfx.init();
+  sfx.init(); store.set('ironcircuit.played', '1');
   local.race = S.createRace(getMap(soloMode, soloMaps[soloMode]), { humans: [{ id: 1, name: 'TOI', loadout, team: soloTeam }], diff: soloDiff, ai: soloAi ? C.MAX_CARS : 0, time: soloTime, rules: soloMode, elim: soloMode === 'race' && soloElim, events: soloMode === 'race' && soloEvents });
   local.acc = 0; local.prev = local.cur = null; local.paused = false; local.ending = false; local.rk = rocketCount; local.re = rearCount;
   myId = 1;
@@ -6283,10 +6448,19 @@ function soloTick(dt) {
 function initSolo() {
   document.body.classList.add('solo');
   $('joinForm').hidden = true; $('soloStartRow').hidden = false;
-  $('joinNote').textContent = 'Clavier et souris, manette ou écran tactile. La souris est capturée pendant la course : Échap ouvre le menu.';
+  $('joinNote').textContent = 'Clavier et souris, manette ou écran tactile. Échap met la course en pause.';
   myId = 1;
   $('soloPlay').addEventListener('click', () => { sfx.init(); soloLobby.step = 'mode'; onLobby(soloState()); });
+  // quick race: straight onto the track with the last mode, map and car
+  $('quickPlay').addEventListener('click', () => { sfx.init(); soloLobby.step = 'garage'; onLobby(soloState()); soloStart(); });
   lastLobby = soloState();
+  quickRefresh();
+}
+function quickRefresh() {
+  if (!SOLO) return;
+  const on = store.get('ironcircuit.played') === '1';
+  $('quickPlay').hidden = !on; $('soloPlay').classList.toggle('ghost', on);
+  if (on) $('quickNote').textContent = MODE_NAME[soloMode] + ' · ' + (S.MAP_NAMES[soloMaps[soloMode]] || '') + ' · ' + S.CARS[loadout.car].name;
 }
 
 /* ================= Real GPU time (when the browser exposes it) & Auto resolution ================= */
@@ -6476,7 +6650,8 @@ addEventListener('gamepadconnected', e => { if (mode === 'race') feed('Manette c
 addEventListener('gamepaddisconnected', () => { Object.assign(gp, { st: 0, th: 0, br: 0, a: 0, tu: 0, fi: 0 }); });
 // the focusable controls a pad can reach: visible, enabled buttons and inputs
 function padTargets() {
-  return [...document.querySelectorAll('button, input[type=text], input[type=color]')].filter(el => !el.disabled && el.offsetParent !== null && el.getClientRects().length);
+  const root = sheets.length ? $(sheets[sheets.length - 1]) : document;
+  return [...root.querySelectorAll('button, input[type=text], input[type=color], input[type=range]')].filter(el => !el.disabled && el.offsetParent !== null && el.getClientRects().length);
 }
 function padMove(dx, dy) {
   const list = padTargets(); if (!list.length) return;
@@ -6544,15 +6719,22 @@ function pollPad(dt) {
       gp.navT -= dt;
       const dx = (now[15] ? 1 : 0) - (now[14] ? 1 : 0) || (Math.abs(lx) > 0.5 ? Math.sign(lx) : 0);
       const dy = (now[13] ? 1 : 0) - (now[12] ? 1 : 0) || (Math.abs(ly) > 0.5 ? Math.sign(ly) : 0);
-      if ((dx || dy) && gp.navT <= 0) { document.body.classList.add('padnav'); padMove(dy ? 0 : dx, dy); gp.navT = 0.2; }
+      const ae = document.activeElement;
+      if (dx && !dy && gp.navT <= 0 && ae && ae.type === 'range') { ae.value = +ae.value + dx * (+ae.step || 0.1) * 2; ae.dispatchEvent(new Event('input')); gp.navT = 0.12; }
+      else if ((dx || dy) && gp.navT <= 0) { document.body.classList.add('padnav'); padMove(dy ? 0 : dx, dy); gp.navT = 0.2; }
       if (!dx && !dy) gp.navT = Math.min(gp.navT, 0);
       if (hit(0)) {
         document.body.classList.add('padnav');
         const el = document.activeElement;
         if (el && padTargets().includes(el)) el.click(); else padMove(0, 1);
       }
+      if (hit(4) || hit(5)) {
+        const tb = sheets.length ? $(sheets[sheets.length - 1]).querySelector('.tabs') : garageOpen ? $('gTabs') : null;
+        if (tb) { stepTab(tb, hit(5) ? 1 : -1); document.body.classList.add('padnav'); }
+      }
       if (hit(1) || hit(9)) {
-        if (!$('pause').hidden) closePause();
+        if (sheets.length) closeSheet();
+        else if (!$('pause').hidden) closePause();
         else if (garageOpen) { if (!$('gBack').hidden) $('gBack').click(); }
         else if (!$('lobby').hidden && !$('prevBtn').hidden) $('prevBtn').click();
       }
