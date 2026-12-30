@@ -5135,7 +5135,8 @@ const ink = (() => {
   }
   const greyCol = col => { const l = col.r * 0.299 + col.g * 0.587 + col.b * 0.114; return new THREE.Color().setScalar(l > 0.02 ? 1 : 0); };
   const saved = new Map(), hidden = [];
-  const keep = o => o.userData.inkKeep || o.material.userData.inkKeep || padGlows.includes(o) || o.material === ventGlowMat || Object.values(padTexs).includes(o.material.map);
+  // meshes with several materials (or none) are left as they are
+  const keep = o => !o.material || Array.isArray(o.material) || o.userData.inkKeep || o.material.userData.inkKeep || padGlows.includes(o) || o.material === ventGlowMat || Object.values(padTexs).includes(o.material.map);
   function collect() {
     const list = [];
     for (const root of allRoots.concat(ground)) root.traverse(o => { if (o.isMesh && !keep(o)) list.push(o); });
