@@ -176,6 +176,26 @@ en plus regardent la course et rejoignent la suivante.
 
 ---
 
+## En ligne (sans PC hôte) : Render, formule gratuite
+
+Le même serveur peut tourner sur [Render](https://render.com) : tout le monde ouvre une adresse fixe
+(`https://….onrender.com`), sans PC hôte ni même réseau.
+
+**Mise en place (une seule fois)** : créer un compte gratuit sur Render, puis **New → Blueprint**,
+choisir le dépôt `iron-circuit`. Render lit `render.yaml` (service web gratuit, Francfort, branche `prod`).
+
+**Mettre le jeu en ligne à jour** : on travaille sur `main`, et le jeu en ligne ne change que quand
+on fait passer `main` sur `prod` (`git push origin main:prod`). Render redéploie tout seul en quelques
+minutes ; une partie en cours à ce moment-là est coupée. Pour revenir en arrière : *Rollback* sur un
+déploiement précédent dans le tableau de bord Render.
+
+**Version** : un onglet resté ouvert sur une ancienne version affiche « Nouvelle version » et propose
+de recharger, au lieu de jouer avec un jeu qui ne correspond plus au serveur.
+
+**Limites du gratuit** : le serveur s'endort après 15 min sans joueur (environ 1 min de réveil à la
+première visite), une seule partie à la fois, machine modeste (la simulation demande environ 8 % d'un
+processeur, ça doit passer).
+
 ## 1. Préparer le PC hôte (une seule fois)
 
 1. Installe **Node.js** en version **LTS** depuis https://nodejs.org (installation par défaut).

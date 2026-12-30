@@ -15,6 +15,11 @@ const MODES = Sim.MODES;
 const MODE_FR = { race: 'course', arena: 'arène', ring: 'arène ronde', ball: 'balle', hill: 'roi de la colline', surv: 'survie' };
 const PORT = parseInt(process.argv[2] || process.env.PORT || '3000', 10);
 const MAX_CLIENTS = 16;
+// online (Render, or any host that gives a public address): the lobby shows that address instead of the LAN ones
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+const ONLINE = !!PUBLIC_URL;
+// version of the game files: written into the page, and sent on connect, so an old open tab knows to reload
+const VER = crypto.createHash('sha1').update(['index.html', 'sim.js'].map(f => { try { return fs.readFileSync(path.join(__dirname, 'public', f)); } catch (e) { return ''; } }).join('|')).digest('hex').slice(0, 10);
 
 /* ---------------- HTTP (fichiers du jeu) ---------------- */
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon' };
@@ -27,6 +32,7 @@ const server = http.createServer((req, res) => {
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Introuvable'); }
     res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    if (url === '/index.html') data = data.toString().replace("'__IC_VER__'", "'" + VER + "'");
     res.end(data);
   });
 });
@@ -56,6 +62,7 @@ server.on('upgrade', (req, socket) => {
   socket.setNoDelay(true);
   const cl = { socket, id: nextPid++, open: true, joined: false, name: '', color: 0, buf: Buffer.alloc(0), input: {}, queue: [], ack: 0, rk: 0, re: 0, wantRocket: false, wantRear: false, spec: false, lateEv: [], vote: 'race', ready: false, team: -1, ip: String(req.socket.remoteAddress || '') };
   clients.add(cl);
+  send(cl, { t: 'ver', v: VER, online: ONLINE });
   socket.on('data', d => { cl.buf = Buffer.concat([cl.buf, d]); parseFrames(cl); });
   socket.on('close', () => drop(cl));
   socket.on('error', () => drop(cl));
@@ -133,7 +140,7 @@ function currentMode() {
 }
 function lobbyState() {
   const h = host();
-  return { t: 'lobby', phase, step, cd: startAt === null ? null : Math.max(0, startAt - Date.now()), diff, addrs: lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, vote: p.vote, ready: p.ready, team: p.team })), results,
+  return { t: 'lobby', phase, step, cd: startAt === null ? null : Math.max(0, startAt - Date.now()), diff, addrs: ONLINE ? [PUBLIC_URL] : lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, vote: p.vote, ready: p.ready, team: p.team })), results,
     mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime, map: currentMap(currentMode()), elim, events, aa: autoAim };
 }
 function broadcastLobby() { broadcast(lobbyState()); }
@@ -383,6 +390,7 @@ server.on('error', e => {
   process.exit(1);
 });
 server.listen(PORT, '0.0.0.0', () => {
+  if (ONLINE) { console.log('\n  IRON CIRCUIT — serveur en ligne prêt (version ' + VER + ') : ' + PUBLIC_URL + '\n'); return; }
   console.log('\n  IRON CIRCUIT — serveur LAN prêt\n');
   console.log('  Sur ce PC        : http://localhost:' + PORT);
   const ips = lanAddresses();

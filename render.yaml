@@ -1,0 +1,12 @@
+# Iron Circuit en ligne sur Render (formule gratuite).
+# Render déploie la branche « prod » : on y fait passer main quand on veut mettre le jeu à jour.
+services:
+  - type: web
+    name: iron-circuit
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: prod
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /

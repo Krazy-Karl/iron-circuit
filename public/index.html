@@ -3748,9 +3748,23 @@ function connect() {
   ws.onclose = () => { if (kicked) return; if (mode !== 'join' || myId !== null) showOnly('netErr'); else $('joinNote').textContent = 'Le serveur ne répond pas. Vérifie l’adresse et que la fenêtre du serveur est ouverte.'; ws = null; };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } onMsg(m); };
 }
+// the server writes its version here when it serves the page (the solo file keeps the placeholder)
+const BUILD = '__IC_VER__';
+let serverOnline = false, outdated = false;
 function wsSend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function onMsg(m) {
-  if (m.t === 'welcome') { myId = m.id; myName = m.name; }
+  if (m.t === 'ver') {
+    serverOnline = !!m.online;
+    if (serverOnline) $('netText').textContent = 'La connexion au serveur en ligne est coupée (mise à jour du jeu ou réseau). Recharge la page pour revenir.';
+    // this tab is older than the server (the game was updated while it stayed open): reload
+    if (BUILD.indexOf('__') !== 0 && m.v !== BUILD) {
+      outdated = true; kicked = true; if (ws) ws.close();
+      $('netTitle').textContent = 'NOUVELLE VERSION';
+      $('netText').textContent = 'Le jeu a été mis à jour pendant que cette page était ouverte. Recharge-la pour jouer avec la nouvelle version.';
+      $('reloadBtn').textContent = 'Recharger'; showOnly('netErr');
+    }
+  }
+  else if (m.t === 'welcome') { myId = m.id; myName = m.name; }
   else if (m.t === 'lobby') onLobby(m);
   else if (m.t === 'start') onStart(m);
   else if (m.t === 's') onSnap(m);
@@ -6843,8 +6857,8 @@ function drawPerf(span) {
   else if (!SOLO && perf.sv && perf.sv.tps >= 55 && perf.ping !== null && perf.ping > 100) verdict = 'Ce navigateur lit les messages en retard alors que le serveur va bien. Sur le PC qui héberge, coche « Je regarde seulement » dans le salon (ou n’ouvre pas le jeu sur ce PC), et désactive le mode efficacité d’Edge.';
   else if (fps < 45 && (perf.gpu / n > 10 || perf.upd / n > 8)) verdict = 'Le PC peine à dessiner le jeu. Passe la qualité graphique sur Basse (Échap), puis recharge la page.';
   else if (gpuBad) verdict = 'Images/s basses alors que le jeu calcule vite : la carte graphique est saturée. Baisse la qualité ou la taille de la fenêtre.';
-  else if (netBad) verdict = 'Le réseau est lent ou irrégulier. Rapproche-toi de la box, ou branche le PC hôte en câble.';
-  else if (perf.sv && perf.sv.tps < 50 && mode === 'race') verdict = 'Le PC hôte n’arrive pas à suivre. Ferme les autres programmes ou baisse sa qualité graphique.';
+  else if (netBad) verdict = serverOnline ? 'La connexion est lente ou irrégulière. Rapproche-toi de la box, ou passe en câble.' : 'Le réseau est lent ou irrégulier. Rapproche-toi de la box, ou branche le PC hôte en câble.';
+  else if (perf.sv && perf.sv.tps < 50 && mode === 'race') verdict = serverOnline ? 'Le serveur en ligne n’arrive pas à suivre (formule gratuite).' : 'Le PC hôte n’arrive pas à suivre. Ferme les autres programmes ou baisse sa qualité graphique.';
   else verdict = 'Tout va bien.';
   rows.push('<div class="verdict">' + verdict + '</div>');
   if (watch.text()) rows.push('<div class="verdict">' + watch.text() + '</div>');
