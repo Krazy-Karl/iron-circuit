@@ -314,6 +314,17 @@ manette ramènent à l'écran précédent. En course, **Échap** ouvre la pause 
 Réglages, Commandes, Plein écran, Abandonner.
 Après la course : **Course suivante**, **Garage**, **Changer de mode ou de carte** ou **Menu**.
 
+
+### Jouer solo pendant que les autres jouent en multi
+
+Sur la page du jeu (LAN ou en ligne), l'accueil propose **Jouer en multi** (le salon) ou **Jouer solo**.
+Dans le salon, au garage et aux résultats, **Jouer solo en attendant** fait pareil à tout moment.
+Le solo tourne entièrement dans le navigateur de ce PC, rien à télécharger ni à installer, et ne
+charge ni le PC hôte ni le serveur : course avec IA, arène, survie, entraînement aux armes…
+Dans le salon, le joueur apparaît « EN SOLO » : il ne compte pas parmi les pilotes attendus, la course
+des autres part sans lui (et s'il était l'hôte, le rôle passe au joueur suivant). **Jouer en multi**
+le ramène au salon ; si une course y est en cours, il la regarde puis joue la suivante.
+
 ## 4. Pendant la course
 
 - Clique une fois dans le jeu pour que la souris contrôle la caméra et la tourelle.

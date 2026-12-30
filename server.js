@@ -122,7 +122,8 @@ const STEPS = ['mode', 'map', 'garage'], START_DELAY = 3000;
 let startAt = null;
 let season = {};                          // evening standings, kept while the server runs                       // Date.now() at which the countdown ends, once every driver is ready
 const bans = new Map();                   // ip -> time until which a kicked player cannot come back
-const racersOf = () => players().filter(p => !p.spec).slice(0, Sim.C.MAX_CARS);
+// (a player away in solo on his own PC neither drives nor holds up the start)
+const racersOf = () => players().filter(p => !p.spec && !p.away).slice(0, Sim.C.MAX_CARS);
 function checkReady() {
   const r = racersOf();
   const all = phase === 'lobby' && step === 'garage' && r.length > 0 && r.every(p => p.ready);
@@ -138,20 +139,20 @@ function setStep(s) {
   checkReady();
 }
 const players = () => [...clients].filter(c => c.joined).sort((a, b) => a.id - b.id);
-const host = () => players()[0] || null;
+const host = () => players().find(p => !p.away) || players()[0] || null;   // the host's role passes on while he plays solo
 
 function currentMode() {
   if (lockedMode && step !== 'mode') return lockedMode;
   if (decide === 'host') return hostMode;
   const n = {}; for (const m of MODES) n[m] = 0;
-  for (const p of players()) n[p.vote]++;
+  for (const p of players()) if (!p.away) n[p.vote]++;
   const top = Math.max(...Object.values(n)), best = MODES.filter(m => n[m] === top);
   if (best.length === 1) return best[0];
   const h = host(); return h && best.includes(h.vote) ? h.vote : best[0];
 }
 function lobbyState() {
   const h = host();
-  return { t: 'lobby', phase, step, cd: startAt === null ? null : Math.max(0, startAt - Date.now()), diff, addrs: ONLINE ? [PUBLIC_URL] : lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, vote: p.vote, ready: p.ready, team: p.team })), results,
+  return { t: 'lobby', phase, step, cd: startAt === null ? null : Math.max(0, startAt - Date.now()), diff, addrs: ONLINE ? [PUBLIC_URL] : lanAddresses().map(ip => 'http://' + ip + ':' + PORT), host: h ? h.id : null, players: players().map(p => ({ id: p.id, name: p.name, color: p.loadout.color, loadout: p.loadout, spec: p.spec, away: !!p.away, vote: p.vote, ready: p.ready, team: p.team })), results,
     mode: currentMode(), decide, ai: aiFill ? 'fill' : 'none', time: matchTime, map: currentMap(currentMode()), elim, events, aa: autoAim };
 }
 function broadcastLobby() { broadcast(lobbyState()); }
@@ -244,6 +245,12 @@ function onMessage(cl, txt) {
     startRace();
   } else if (m.t === 'ping') {
     send(cl, { t: 'pong', c: m.c, tps: load.tps, busy: load.busy, q: cl.socket.writableLength, iq: cl.queue.length, qt: cl.qt || 0, st: cl.starved || 0, dr: (cl.dropped || 0) + (cl.late || 0) });
+  } else if (m.t === 'away') {
+    // solo on his own PC (the server runs nothing for it); back: a race under way is watched until the next one
+    cl.away = !!m.on; if (cl.away) cl.ready = false;
+    console.log('  ' + (cl.away ? '~ ' + cl.name + ' joue en solo en attendant' : '+ ' + cl.name + ' revient du solo'));
+    checkReady(); broadcastLobby();
+    if (!cl.away && phase === 'race' && race) { send(cl, { t: 'start', cars: race.info(), diff, mode: race.rules || race.mode, map: raceMap, spectator: true }); if (paused) send(cl, { t: 'paused', on: true }); }
   } else if (m.t === 'spec' && phase !== 'race') {
     cl.spec = !!m.on; if (cl.spec) cl.ready = false; checkReady(); broadcastLobby();
   } else if (m.t === 'hpause' && isHost && phase === 'race') {

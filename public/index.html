@@ -514,19 +514,21 @@ body.touch #crossTxt{top:64px}
 <div id="join" class="overlay home">
   <div class="panel">
     <header class="homeHead">
-      <p class="eyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
+      <p class="eyebrow" id="homeEyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
       <h1>IRON <br>CIRCUIT</h1>
       <p class="lede">Six voitures blindées, aucune règle.</p>
     </header>
     <nav class="homeMenu" aria-label="Menu principal">
       <div class="homeMenu" id="soloStartRow" hidden>
         <button type="button" class="btn" id="quickPlay" hidden><span>Course rapide</span><small id="quickNote"></small></button>
-        <button type="button" class="btn" id="soloPlay"><span>Jouer</span><small>Choisir le mode, la carte et la voiture</small></button>
+        <button type="button" class="btn" id="soloPlay"><span id="soloPlayTxt">Jouer</span><small>Choisir le mode, la carte et la voiture</small></button>
+        <button type="button" class="btn ghost" id="multiBtn" hidden><span>Jouer en multi</span><small id="multiNote">Revenir au salon de la partie</small></button>
       </div>
       <form id="joinForm" class="homeMenu" autocomplete="off">
         <label class="field" for="nameInput"><span class="lbl">TON NOM DE PILOTE</span><input id="nameInput" maxlength="14" placeholder="MATRICULE 47" required></label>
-        <button type="submit" class="btn" id="joinBtn"><span>Rejoindre</span><small>Entrer dans le salon de la partie</small></button>
+        <button type="submit" class="btn" id="joinBtn"><span>Jouer en multi</span><small>Entrer dans le salon de la partie</small></button>
       </form>
+      <button type="button" class="btn ghost lanOnly goSolo"><span>Jouer solo</span><small>Sur ce PC, contre des IA : rien à installer</small></button>
       <button type="button" class="btn ghost" data-open="ctrlSheet"><span>Commandes</span><small>Clavier, manette, tactile, plaques au sol</small></button>
       <button type="button" class="btn ghost" data-open="setSheet"><span>Réglages</span><small>Contrôles, caméra, graphismes</small></button>
     </nav>
@@ -584,6 +586,7 @@ body.touch #crossTxt{top:64px}
     <div class="row lnav">
       <button type="button" class="btn" id="nextBtn">Suivant</button>
       <button type="button" class="btn ghost" id="prevBtn">Retour</button>
+      <button type="button" class="btn ghost lanOnly goSolo" title="Une partie solo sur ce PC ; les autres jouent sans toi">Jouer solo en attendant</button>
       <span class="note" id="waitNote"></span>
     </div>
   </div>
@@ -613,6 +616,7 @@ body.touch #crossTxt{top:64px}
       <button type="button" class="btn ghost" id="resGarageBtn">Garage</button>
       <button type="button" class="btn ghost" id="resSetupBtn">Changer de mode ou de carte</button>
       <button type="button" class="btn ghost" id="menuBtn">Menu</button>
+      <button type="button" class="btn ghost lanOnly goSolo" title="Une partie solo sur ce PC ; les autres jouent sans toi">Jouer solo en attendant</button>
     </div>
     <p class="note" id="resWait"></p>
   </div>
@@ -684,6 +688,7 @@ body.touch #crossTxt{top:64px}
         <button type="button" class="btn" id="gGo">Prêt</button>
         <button type="button" class="btn ghost" id="gBack">Retour : carte</button>
         <button type="button" class="btn ghost" id="gForce" hidden>Forcer le départ</button>
+        <button type="button" class="btn ghost lanOnly goSolo" title="Une partie solo sur ce PC ; les autres jouent sans toi">Jouer solo en attendant</button>
       </div>
       <p class="note" id="gWait"></p>
     </div>
@@ -882,7 +887,10 @@ function useTrack(Tk) {
 }
 useTrack(T);
 const srand = S.mulberry(1847), srnd = (a, b) => a + srand() * (b - a);
-const SOLO = !!window.IRON_SOLO;
+// SOLO: the race runs in this browser. Always on in the single-file build; on the network page a
+// player can switch to it ("Jouer solo") and back to the lobby ("Jouer en multi").
+const SOLO_BUILD = !!window.IRON_SOLO;
+let SOLO = SOLO_BUILD, netSolo = false, netId = null, netLobby = null, netLost = false, netWasRace = false;
 const r3 = v => Math.round(v * 1000) / 1000;
 const settings = {
   sens: parseFloat(store.get('ironcircuit.sens')) || 1,
@@ -3752,7 +3760,7 @@ function connect() {
   try { ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws'); }
   catch (e) { $('joinNote').textContent = 'Impossible de joindre le serveur.'; return; }
   ws.onopen = () => { $('joinNote').textContent = 'Connecté au serveur. Choisis ton nom et rejoins le salon.'; $('joinBtn').disabled = false; };
-  ws.onclose = () => { if (kicked) return; if (mode !== 'join' || myId !== null) showOnly('netErr'); else $('joinNote').textContent = 'Le serveur ne répond pas. Vérifie l’adresse et que la fenêtre du serveur est ouverte.'; ws = null; };
+  ws.onclose = () => { if (netSolo) { netLost = true; netStatus(); return; } if (kicked) return; if (mode !== 'join' || myId !== null) showOnly('netErr'); else $('joinNote').textContent = 'Le serveur ne répond pas. Vérifie l’adresse et que la fenêtre du serveur est ouverte.'; ws = null; };
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } onMsg(m); };
 }
 // the server writes its version here when it serves the page (the solo file keeps the placeholder)
@@ -3760,8 +3768,19 @@ const BUILD = '__IC_VER__';
 let serverOnline = false, outdated = false;
 function wsSend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function onMsg(m) {
+  if (netSolo && m.t !== 'ver' && m.t !== 'pong') {
+    if (m.t === 'welcome') { netId = m.id; myName = m.name; }
+    else if (m.t === 'lobby') {
+      // a race over there has just ended: say so, even during a solo race
+      if (netWasRace && m.phase === 'lobby' && mode === 'race') feed('Course multi terminée : « Jouer en multi » depuis le menu pour les rejoindre', 'good');
+      netWasRace = m.phase === 'race'; netLobby = m; netStatus();
+    }
+    else if (m.t === 'kicked') { kicked = true; netLost = true; netStatus(); }
+    return;
+  }
   if (m.t === 'ver') {
     serverOnline = !!m.online;
+    if (serverOnline) $('homeEyebrow').textContent = 'Pénitencier de Fort-Ardoise · En ligne';
     if (serverOnline) $('netText').textContent = 'La connexion au serveur en ligne est coupée (mise à jour du jeu ou réseau). Recharge la page pour revenir.';
     // this tab is older than the server (the game was updated while it stayed open): reload
     if (BUILD.indexOf('__') !== 0 && m.v !== BUILD) {
@@ -4013,7 +4032,7 @@ const STEPS = ['mode', 'map', 'garage'];
 let cdEnd = null, cdShown = '', afterRace = false;
 const lineup = new Map();   // other drivers' cars parked behind yours in the garage
 const act = (t, o) => { if (SOLO) soloAct(t, o || {}); else wsSend(Object.assign({ t }, o)); };
-const racerIds = m => new Set(m.players.filter(p => !p.spec).slice(0, C.MAX_CARS).map(p => p.id));
+const racerIds = m => new Set(m.players.filter(p => !p.spec && !p.away).slice(0, C.MAX_CARS).map(p => p.id));
 const meIn = m => m && m.players.find(p => p.id === myId);
 const toggleReady = () => { const me = meIn(lastLobby); wsSend({ t: 'ready', on: !(me && me.ready) }); };
 $('specInput').addEventListener('change', e => wsSend({ t: 'spec', on: e.target.checked }));
@@ -4066,7 +4085,7 @@ function playerCards(ul, m, isHost, showReady) {
     const lo = document.createElement('span'); lo.className = 'pc-lo'; lo.textContent = p.loadout ? loadoutLine(p.loadout) : '';
     if (p.loadout) li.title = p.name + ' : ' + loadoutLine(p.loadout);
     const st = document.createElement('span'); st.className = 'pc-st';
-    st.textContent = !racer ? 'SPECTATEUR' : showReady ? (p.ready ? 'PRÊT ✓' : ul.id === 'resPlayers' ? 'PAS PRÊT' : 'CHOISIT…') : '';
+    st.textContent = p.away ? 'EN SOLO' : !racer ? 'SPECTATEUR' : showReady ? (p.ready ? 'PRÊT ✓' : ul.id === 'resPlayers' ? 'PAS PRÊT' : 'CHOISIT…') : '';
     if (isHost && p.id !== myId) {
       const short = ul.classList.contains('gl'), idle = short ? '✕' : 'Exclure';
       const k = document.createElement('button'); k.type = 'button'; k.className = 'kick'; k.textContent = idle;
@@ -5078,9 +5097,12 @@ $('quitBtn').addEventListener('click', () => {
   local.race = null; $('pause').hidden = true; local.paused = false;
   goHome();
 });
-$('pauseTitle').textContent = SOLO ? 'PAUSE' : 'MENU';
-$('pauseEyebrow').textContent = SOLO ? 'Course suspendue' : 'La course continue pendant que ce menu est ouvert';
-$('quitBtn').textContent = SOLO ? 'Abandonner' : 'Quitter la partie';
+function pauseLabels() {
+  $('pauseTitle').textContent = SOLO ? 'PAUSE' : 'MENU';
+  $('pauseEyebrow').textContent = SOLO ? 'Course suspendue' : 'La course continue pendant que ce menu est ouvert';
+  $('quitBtn').textContent = SOLO ? 'Abandonner' : 'Quitter la partie';
+}
+pauseLabels();
 
 /* ================= Wind streaks ================= */
 // Thin lines hanging in the air around the player's car; they stretch with speed and fly past.
@@ -6586,7 +6608,7 @@ function fillMapSeg(seg, md, cur, locked, pick) {
 }
 
 /* ================= Solo: the race runs inside the page ================= */
-const local = SOLO ? { race: null, acc: 0, paused: false, ending: false, rk: 0, re: 0 } : null;
+const local = { race: null, acc: 0, paused: false, ending: false, rk: 0, re: 0 };
 let soloDiff = store.get('ironcircuit.diff') || 'detenu';
 if (!S.DIFFS[soloDiff]) soloDiff = 'detenu';
 const DIFF_NAME = { recrue: 'Recrues', detenu: 'Détenus', legende: 'Légendes' };
@@ -6684,17 +6706,60 @@ function soloTick(dt) {
     setTimeout(() => { if (L.race) { const rows = L.race.results(), md = L.race.mode, score = L.race.score; L.race = null; onResults({ rows, mode: md, score }); } }, L.race.over ? 2500 : 1500);
   }
 }
+let soloWired = false;
 function initSolo() {
   document.body.classList.add('solo');
   $('joinForm').hidden = true; $('soloStartRow').hidden = false;
   $('joinNote').textContent = 'Clavier et souris, manette ou écran tactile. Échap met la course en pause.';
   myId = 1;
-  $('soloPlay').addEventListener('click', () => { sfx.init(); soloLobby.step = 'mode'; onLobby(soloState()); });
-  // quick race: straight onto the track with the last mode, map and car
-  $('quickPlay').addEventListener('click', () => { sfx.init(); soloLobby.step = 'garage'; onLobby(soloState()); soloStart(); });
+  if (!soloWired) {
+    soloWired = true;
+    $('soloPlay').addEventListener('click', () => { sfx.init(); soloLobby.step = 'mode'; onLobby(soloState()); });
+    // quick race: straight onto the track with the last mode, map and car
+    $('quickPlay').addEventListener('click', () => { sfx.init(); soloLobby.step = 'garage'; onLobby(soloState()); soloStart(); });
+  }
   lastLobby = soloState();
   quickRefresh();
 }
+// network page -> solo on this PC. In the lobby the player shows as "en solo" and holds nobody up.
+function enterSolo() {
+  if (SOLO) return;
+  sfx.init();
+  netSolo = true; SOLO = true; netId = myId; netLobby = lastLobby;
+  if (netId !== null) wsSend({ t: 'away', on: true });
+  if (garageOpen) closeGarage();
+  closeSheets(); afterRace = false;
+  initSolo(); pauseLabels();
+  $('multiBtn').hidden = false; $('soloPlayTxt').textContent = 'Jouer solo'; netStatus();
+  goHome();
+}
+// solo -> back to the lobby (a race under way there is watched until the next one)
+function leaveSolo() {
+  if (!netSolo) return;
+  if (netLost || !ws || ws.readyState !== 1) { location.reload(); return; }
+  local.race = null; local.paused = false;
+  netSolo = false; SOLO = false; myId = netId;
+  document.body.classList.remove('solo'); pauseLabels();
+  $('soloStartRow').hidden = true; $('multiBtn').hidden = true; $('joinForm').hidden = myId !== null;
+  if (myId === null) { $('joinNote').textContent = 'Connecté au serveur. Choisis ton nom et rejoins le salon.'; goHome(); return; }
+  if (garageOpen) closeGarage();
+  setMap('race'); mode = 'join';
+  wsSend({ t: 'away', on: false }); wsSend({ t: 'loadout', l: loadout });
+  if (netLobby) onLobby(netLobby);
+}
+// while in solo: what is happening in the lobby, on the home screen and the "Jouer en multi" button
+function netStatus() {
+  if (!netSolo) return;
+  const m = netLobby, n = m ? m.players.filter(p => !p.away).length : 0;
+  const txt = netLost ? 'Connexion au salon perdue : recharger la page'
+    : !m || netId === null ? 'Rejoindre le salon de la partie'
+    : m.phase === 'race' ? 'Course en cours au salon (' + n + ' pilote' + (n > 1 ? 's' : '') + ') : tu la regardes, puis la suivante'
+    : n ? n + ' pilote' + (n > 1 ? 's' : '') + ' au salon : rejoins-les' : 'Le salon est vide';
+  $('multiNote').textContent = txt;
+  $('joinNote').textContent = 'Solo sur ce PC : les autres jouent sans toi.';
+}
+document.querySelectorAll('.goSolo').forEach(b => b.addEventListener('click', enterSolo));
+$('multiBtn').addEventListener('click', leaveSolo);
 function quickRefresh() {
   if (!SOLO) return;
   const on = store.get('ironcircuit.played') === '1';
@@ -7044,6 +7109,7 @@ function frame(now) {
 requestAnimationFrame(t => { last = t; frame(t); });
 window.IRON_STARTED = true;
 if (SOLO) initSolo(); else connect();
+if (SOLO_BUILD) { $('multiBtn').hidden = true; $('homeEyebrow').textContent = 'Pénitencier de Fort-Ardoise · Solo'; }
 })();
 </script>
 </body>
