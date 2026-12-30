@@ -59,6 +59,16 @@ mines, fumée, flash) et plaques au sol. Six modes :
   personne n'est juste devant. Les IA tentent moins le raccourci quand elle est debout, et
   passent en force quand elles s'y engagent. Les routes larges (Grand Prix) n'en ont pas.
 
+  **Portails de service** : sur trois circuits, un raccourci est fermé par un rideau de fer
+  au lieu d'une barricade. On ne peut ni le casser ni le traverser. Il se lève quelques secondes
+  juste après le passage du leader, et c'est donc surtout ceux qui le suivent qui en profitent.
+
+  **Bandes de boost** : des chevrons jaunes peints en travers d'une partie de la route, de quatre
+  à six par circuit. Elles se ressemblent toutes, mais chacune ne s'allume qu'à une condition
+  propre, qui n'est écrite nulle part dans le jeu : à toi de la découvrir. Quand elle s'allume,
+  la voiture reçoit une courte poussée sans dépenser de turbo. Les meilleures IA les connaissent
+  mieux que les autres.
+
   **Pièges à flammes** : deux grilles jaune et noir par circuit fermé, qui couvrent 40 % de la
   route contre un bord (le gauche sur l'un, le droit sur l'autre) : on peut toujours passer à
   côté. La première voiture qui roule dessus allume le feu rouge au bord ; une seconde plus
@@ -498,12 +508,16 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 
 | Véhicule | Vitesse max | Accélération | Blindage | Maniabilité | Adhérence | Masse | En bref |
 |---|---|---|---|---|---|---|---|
-| **Rôdeur** | 100 % | 100 % | 100 | 100 % | 100 % | 100 % | L'équilibre |
-| **Furet** | 100 % | 106 % | 75 | 108 % | 80 % | 85 % | Vif mais fragile, glisse en virage |
-| **Faucon** | 102 % | 78 % | 85 | 86 % | 95 % | 95 % | Meilleure pointe, lent à relancer |
-| **Anguille** | 99,5 % | 105 % | 85 | 120 % | 118 % | 90 % | Reine des virages |
-| **Bélier** | 98,5 % | 120 % | 115 | 95 % | 100 % | 125 % | Démarre fort, fait pour éperonner |
-| **Mastodonte** | 97 % | 90 % | 130 | 90 % | 105 % | 140 % | Le tank de l'arène |
+| **Rôdeur** | 100 % | 100 % | 100 | 100 % | 100 % | 100 % | L'équilibre ; les plaques lui donnent plus |
+| **Furet** | 99,5 % | 118 % | 90 | 110 % | 98 % | 85 % | La meilleure relance ; un frôlement remplit vite son turbo |
+| **Faucon** | 101 % | 86 % | 98 | 90 % | 95 % | 95 % | Meilleure pointe ; l'aspiration le sert plus que les autres |
+| **Anguille** | 99 % | 102 % | 92 | 115 % | 112 % | 90 % | Reine des virages ; ses dérapages remplissent le turbo |
+| **Bélier** | 99 % | 115 % | 108 | 95 % | 102 % | 125 % | Démarre fort ; chaque coup d'éperon remplit son turbo |
+| **Mastodonte** | 98,5 % | 88 % | 115 | 90 % | 105 % | 140 % | Le tank ; huile, EMP et flash le gênent moitié moins |
+
+Les écarts entre voitures sont faibles : chacune a son style et son atout de pilotage,
+affiché au garage. Les essais avec des IA de même niveau montrent qu'aucune ne domine
+l'ensemble des circuits, et qu'un meilleur pilote bat presque toujours une meilleure voiture.
 
 **Son des moteurs** : chaque voiture a son propre moteur.
 

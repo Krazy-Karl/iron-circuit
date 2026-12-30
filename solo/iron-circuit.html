@@ -885,9 +885,9 @@ const C = {
 // line: how well it takes the inside of bends; slip: driving mistakes; turret: turret speed;
 // glance: how willing it is to look back (and drive blind) at a car behind; ahead: holding back when far in front
 const DIFFS = {
-  recrue:  { lat: 0.8, speed: 0.9,  acc: 0.35, aggr: 0.55, dmg: 0.75, fov: 0.8,  react: 0.75, corner: 0.42, line: 0.25, slip: 1,    turret: 0.7,  glance: 0.12, ahead: 0.9 },
-  detenu:  { lat: 0.9, speed: 0.96, acc: 0.6,  aggr: 0.8,  dmg: 0.9,  fov: 0.95, react: 0.45, corner: 0.35, line: 0.65, slip: 0.35, turret: 0.85, glance: 0.3,  ahead: 0.93 },
-  legende: { lat: 0.97, speed: 1.0,  acc: 0.85, aggr: 1.0,  dmg: 1.0,  fov: 1.1,  react: 0.25, corner: 0.29, line: 1,    slip: 0,    turret: 1,    glance: 0.5,  ahead: 0.97 }
+  recrue:  { lat: 0.38, strip: 0, speed: 0.9, rs: 0.74,  acc: 0.35, aggr: 0.55, dmg: 0.75, fov: 0.8,  react: 0.75, corner: 0.42, line: 0.25, slip: 1,    turret: 0.7,  glance: 0.12, ahead: 0.9 },
+  detenu:  { lat: 0.47, strip: 0.4, speed: 0.96, rs: 0.82, acc: 0.6,  aggr: 0.8,  dmg: 0.9,  fov: 0.95, react: 0.45, corner: 0.35, line: 0.65, slip: 0.35, turret: 0.85, glance: 0.3,  ahead: 0.93 },
+  legende: { lat: 0.56, strip: 0.85, speed: 1.0, rs: 0.88,  acc: 0.85, aggr: 1.0,  dmg: 1.0,  fov: 1.1,  react: 0.25, corner: 0.29, line: 1,    slip: 0,    turret: 1,    glance: 0.5,  ahead: 0.97 }
 };
 // AI personalities: each AI car gets one, so a race has hunters, racers, saboteurs and brutes
 const AI_STYLES = {
@@ -958,6 +958,10 @@ const okColor = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
 // tr: the car's driving trait (see CAR_TRAITS): draft (slipstream reach, pull and turbo), drift (turbo
 // from a drift), near (turbo from a near miss), ram (turbo from a hit it lands), resist (oil, EMP and
 // flash wear off sooner), pad (a pad gives more)
+// each car feels at home on a circuit or two: a little more speed and grip there (kept out of every screen)
+const AFF = (() => { const o = {}; try { const t = (typeof atob === 'function' ? atob : b => Buffer.from(b, 'base64').toString('binary'))('ZW1vcmRvcmVhOnJlbHdvcnA7c2tjb2QsZWlyZW5pZmZhcjp5dmFlaDtlcmVpcnJhYyxnbml0cmFrOm1hcjt0cm9wLHVhZXRhbHA6dHVvY3M7eHVhZW5ydW9mLHhpcnBkbmFyZzpyb3RwZWNyZXRuaTtlc2lvZHJhLG5veW5hYzpyZXRmaXJk').split('').reverse().join(''); for (const p of t.split(';')) { const [k, v] = p.split(':'); o[k] = v.split(','); } } catch (e) {} return o; })();
+const AFF_SPD = 1.025, AFF_GRIP = 1.08;
+const affin = (tid, car) => !!(AFF[car] && AFF[car].indexOf(tid) >= 0);
 const CAR_TRAITS = {
   prowler:     { pad: 1,               tag: 'Récupérateur', info: 'Les plaques donnent plus : une roquette de plus, réparation +15.' },
   scout:       { near: 2.5, drift: 1.3, tag: 'Faufileur',    info: 'Un frôlement remplit 2,5 fois plus le turbo, un dérapage 1,3 fois plus.' },
@@ -968,11 +972,11 @@ const CAR_TRAITS = {
 };
 const CARS = {
   prowler:     { name: 'Rôdeur',     desc: 'Équilibré partout, sans point faible ni point fort marqué.',                          spd: 1,    armor: 100, steer: 1,    acc: 1,    grip: 1,    mass: 1, wmod: { tag: 'Bien refroidi', info: 'Surchauffe 15 % plus lente.', heat: 0.87 } },
-  scout:       { name: 'Furet',      desc: 'Léger et vif : la meilleure relance, mais fragile et il glisse dans les virages.', spd: 0.985,  armor: 75,  steer: 1.1, acc: 1.18, grip: 0.9, mass: 0.85, wmod: { tag: 'Gâchette rapide', info: 'Cadence +12 % et tourelle +20 %, mais −8 % de dégâts par tir.', rate: 1.12, turn: 1.2, dmg: 0.92 } },
-  interceptor: { name: 'Faucon',     desc: 'La plus haute vitesse de pointe, mais lent à relancer et lourd dans les virages serrés.', spd: 1.04, armor: 85, steer: 0.9, acc: 0.8, grip: 0.9, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
-  drifter:     { name: 'Anguille',   desc: 'Colle à la route : la plus rapide en virage, moins vite en ligne droite.', spd: 0.975, armor: 85, steer: 1.15, acc: 1.02, grip: 1.35, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
-  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.98, armor: 115, steer: 0.95, acc: 1.15, grip: 1.05, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
-  heavy:       { name: 'Mastodonte', desc: 'Très blindé et dur à déstabiliser, mais lent à relancer.',                          spd: 0.975, armor: 130, steer: 0.9,  acc: 0.88,  grip: 1.1, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
+  scout:       { name: 'Furet',      desc: 'Léger et vif : la meilleure relance, mais peu blindé et un peu court en vitesse de pointe.', spd: 0.995,  armor: 90,  steer: 1.1, acc: 1.18, grip: 0.98, mass: 0.85, wmod: { tag: 'Gâchette rapide', info: 'Cadence +12 % et tourelle +20 %, mais −8 % de dégâts par tir.', rate: 1.12, turn: 1.2, dmg: 0.92 } },
+  interceptor: { name: 'Faucon',     desc: 'La plus haute vitesse de pointe, mais lent à relancer et moins accrocheur en virage.', spd: 1.01, armor: 98, steer: 0.9, acc: 0.86, grip: 0.95, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
+  drifter:     { name: 'Anguille',   desc: 'Colle à la route : la plus rapide en virage, moins vite en ligne droite.', spd: 0.99, armor: 92, steer: 1.15, acc: 1.02, grip: 1.12, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
+  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.99, armor: 108, steer: 0.95, acc: 1.15, grip: 1.02, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
+  heavy:       { name: 'Mastodonte', desc: 'Très blindé et dur à déstabiliser, mais lent à relancer et le plus lent en pointe.',                          spd: 0.985, armor: 115, steer: 0.9,  acc: 0.88,  grip: 1.05, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
 };
 // PRIMARY (turret, left click, heats up): damage first.
 // rate: shots/s · dmg per bullet · heat per shot · pellets per shot · spread (rad) · bullet speed · life (s) · turret turn rate (rad/s)
@@ -1276,14 +1280,14 @@ function makeStrips(T, def) {
   const apex = ([a, b]) => { let m = a; for (let i = a; i < b; i++) if (K[i % N] > K[m % N]) m = i; return m % N; };
   // the tightest bends: a slide strip at the apex, on the inside
   const tight = bends.slice().sort((p, q) => K[apex(q)] - K[apex(p)]);
-  for (const bd of tight.slice(0, 2)) { const m = apex(bd); add(m, inside(m) * 4.5, 'slide'); }
+  for (const bd of tight.slice(0, 2)) { const m = apex(bd); add(m, inside(m) * C.HALF_W, 'slide'); }   // (against the inside kerb: on the racing line)
   // a clean strip out of a bend onto a straight, mid-road
   for (const bd of bends) { if (out.filter(o => o.kind === 'clean').length >= 2) break; const e = bd[1] + 18; if (K[e % N] < 1 / 200) add(e, 0, 'clean'); }
   // a chain: out of one bend, then out of the next one
   for (let k = 0; k + 1 < bends.length; k++) {
     const e1 = bends[k][1] + 10, e2 = bends[k + 1][1] + 10; if (e2 - e1 > 220 || e2 - e1 < 60) continue;
-    const a = add(e1, -inside(bends[k][1] % N) * 3, 'clean'); if (a < 0) continue;
-    if (add(e2, -inside(bends[k + 1][1] % N) * 3, 'chain', a) < 0) out.pop();
+    const a = add(e1, inside(bends[k][1] % N) * 3, 'clean'); if (a < 0) continue;
+    if (add(e2, inside(bends[k + 1][1] % N) * 3, 'chain', a) < 0) out.pop();
     else break;
   }
   // wake strips on the straights (more on a twisty circuit)
@@ -2085,7 +2089,7 @@ function updateProgress(T, c) {
 
 function createRace(T, opts) {
   const N = T.N, HALF_W = C.HALF_W, CAR_R = C.CAR_R;
-  const D = DIFFS[opts.diff] || DIFFS.detenu;
+  const D0 = DIFFS[opts.diff] || DIFFS.detenu; let D = D0;   // (a test bench can give one AI another level: aiLoadouts[i].diff)
   const ARENA_MODE = T.kind === 'arena', ARM = ARENA_MODE ? C.ARENA_ARM : C.ARM_DELAY, BALL = !!T.ball;
   const HILL = ARENA_MODE && !BALL && opts.rules === 'hill', SURV = ARENA_MODE && !BALL && opts.rules === 'surv';
   // free-for-all arena: a bounty on the leader's head, worth a second kill to whoever takes it
@@ -2140,6 +2144,8 @@ function createRace(T, opts) {
       car.zd = [0, 0, 0, 0]; car.zprot = mechProt(L.car, M); car.turboK = cd.turbo; car.hitK = part && part.hit || 1;
       car.ammoB += bay.ammo || 0; car.rearB = bay.item || 0;
     }
+    if (T.kind === 'track' && affin(T.id, L.car)) { car.spd *= AFF_SPD; car.gripK = (car.gripK || 1) * AFF_GRIP; }
+    if (!h && opts.aiLoadouts && DIFFS[opts.aiLoadouts[(aiN - 1) % opts.aiLoadouts.length].diff]) car.aiD = DIFFS[opts.aiLoadouts[(aiN - 1) % opts.aiLoadouts.length].diff];
     placeCar(car);
     R.cars.push(car);
   }
@@ -2611,6 +2617,16 @@ function createRace(T, opts) {
         if (ahead > 15 && ahead < 110) { a.laneTarget = p.lat; a.laneT = 2; a.padLock = 1.5; break; }
       }
     }
+    // boost strips: the better ones know them and line up (slide strips: drift over them)
+    a.slideFor = -1;
+    if (D.strip && STRIPS.length && a.padLock <= 0) for (let i = 0; i < STRIPS.length; i++) {
+      const p = STRIPS[i]; let ahead = p.i - c.idx; if (ahead < -N / 2) ahead += N;
+      if (ahead < -3 || ahead > 70) continue;
+      const key = i + ':' + Math.floor(c.progress / N);
+      if (a.stripKey !== key) { a.stripKey = key; a.stripGo = Math.random() < D.strip && (p.kind !== 'wake' || R.cars.some(o => o !== c && o.alive && ((o.idx - c.idx + N) % N) < 45)); }
+      if (a.stripGo) { a.laneTarget = p.lat; a.laneT = 1; if (p.kind === 'slide' && ahead < 14) a.slideFor = i; }
+      break;
+    }
     if (a.laneT <= 0) { a.laneT = rnd(2, 5); a.laneTarget = rnd(-6.5, 6.5); }
     // drums ahead: line up on the open side of the next one
     let weave = false;
@@ -2631,7 +2647,7 @@ function createRace(T, opts) {
       if (a.cut == null) T.cuts.forEach((sc, k) => {
         let ahead = sc.a - c.idx; if (ahead < 0) ahead += N;
         const key = lap * 10 + k;
-        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; const gt = sc.gate; if (Math.random() < (sc.wide ? 0.5 : opts.cutRate != null ? opts.cutRate : 0.3 + 0.3 * D.aggr) * (gt && gt.alive ? (gt.svc ? 0 : 0.5) : 1)) a.cut = k; /* a standing barricade: fewer try, and they go through it flat out */ }
+        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; const gt = sc.gate; if (Math.random() < (opts.cutRate != null ? opts.cutRate : sc.wide ? 0.5 : 0.3 + 0.3 * D.aggr) * (gt && gt.alive ? (gt.svc ? 0 : 0.5) : 1)) a.cut = k; /* a standing barricade: fewer try, and they go through it flat out */ }
       });
       // ran wide into a shortcut's mouth without meaning to: take it rather than fight its walls
       if (a.cut == null && c.dirt) { const h = T.inCut(c.x, c.z, 0); if (h && h.o < 2 && !(h.sc.gate && h.sc.gate.alive)) a.cut = T.cuts.indexOf(h.sc); }
@@ -2686,7 +2702,7 @@ function createRace(T, opts) {
     let diff = wrapA(Math.atan2(tx - c.x, tz - c.z) - c.h);
     if (a.blind > 0) diff += Math.sin(R.time * 3.3 + a.seed) * 0.5;
     // rubber band against the leading human
-    let mul = D.speed;
+    let mul = D.rs || D.speed;   // (rs: the race pace; speed: arena and ball)
     const hs = humanCars().filter(h => !h.finished);
     if (R.phase === 'race' && hs.length) {
       const ref = Math.max.apply(null, hs.map(h => h.progress));
@@ -2703,7 +2719,7 @@ function createRace(T, opts) {
     ctl.steer = clamp(diff * 1.5 / (c.steerK || 1), -1, 1);   // (gentle: a twitchy hand weaves and scrubs speed off)
     ctl.throttle = spd < targetSpd;
     ctl.brake = spd > targetSpd + 3;
-    ctl.drift = bend > 0.85 && spd > 22 && Math.abs(diff) > 0.25;
+    ctl.drift = (bend > 0.85 && spd > 22 && Math.abs(diff) > 0.25) || (a.slideFor >= 0 && spd > 18 && Math.abs(diff) > 0.12);
     // turbo: the good drivers save it for the straights, the recruits fire it off at random
     ctl.turbo = bend < 0.15 && c.nitro > 0.45 && (D.line >= 0.6 ? bend < 0.08 || c.nitro > 0.9 : Math.sin(R.time * 0.7 + a.seed) > 0.2);
     if (a.lapse > 0) ctl.steer *= 0.6;
@@ -3214,7 +3230,7 @@ function createRace(T, opts) {
           if (inp.rk) fireRocket(c, inp.lk);
           if (inp.re) useRear(c);
         }
-      } else { ctl = (BALL ? aiBall : ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive && !TRAIN); if (TRAIN) { ctl.turbo = false; ctl.throttle = ctl.throttle && c.vF < 15; } }
+      } else { D = c.aiD || D0; ctl = (BALL ? aiBall : ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive && !TRAIN); D = D0; if (TRAIN) { ctl.turbo = false; ctl.throttle = ctl.throttle && c.vF < 15; } }
       const rate = c.gun.turn * (c.human ? 1 : D.turret);
       const arc = gunArc(c.gun), aim = c.gun.mount === 'fixed' ? c.h + fixedAssist(c) : c.aimYaw;
       const relT = clamp(wrapA(aim - c.h), -arc, arc), relC = clamp(wrapA(c.turretYaw - c.h), -arc, arc);
