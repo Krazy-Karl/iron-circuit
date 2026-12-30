@@ -63,7 +63,8 @@ server.on('upgrade', (req, socket) => {
   const cl = { socket, id: nextPid++, open: true, joined: false, name: '', color: 0, buf: Buffer.alloc(0), input: {}, queue: [], ack: 0, rk: 0, re: 0, wantRocket: false, wantRear: false, spec: false, lateEv: [], vote: 'race', ready: false, team: -1, ip: String(req.socket.remoteAddress || '') };
   clients.add(cl);
   send(cl, { t: 'ver', v: VER, online: ONLINE });
-  socket.on('data', d => { cl.buf = Buffer.concat([cl.buf, d]); parseFrames(cl); });
+  cl.seen = Date.now();
+  socket.on('data', d => { cl.seen = Date.now(); cl.buf = Buffer.concat([cl.buf, d]); parseFrames(cl); });
   socket.on('close', () => drop(cl));
   socket.on('error', () => drop(cl));
 });
@@ -86,6 +87,16 @@ function parseFrames(cl) {
   }
   cl.buf = b;
 }
+// Heartbeat: a ping every 5 s (browsers answer it on their own). A player whose connection died without
+// closing (crash, Wi-Fi lost, a host's proxy that keeps the socket open) is dropped after 20 s of silence,
+// instead of staying in the lobby as a ghost that never gets ready.
+setInterval(() => {
+  const now = Date.now();
+  for (const cl of [...clients]) {
+    if (now - cl.seen > 20000) { console.log('  (connexion muette : ' + (cl.name || 'inconnu') + ')'); drop(cl); }
+    else sendRaw(cl, frame(Buffer.alloc(0), 9));
+  }
+}, 5000);
 function drop(cl) {
   if (!cl.open) return;
   cl.open = false;

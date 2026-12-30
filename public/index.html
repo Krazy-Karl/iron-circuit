@@ -260,6 +260,13 @@ body.solo .lanOnly{display:none!important}
 .pcards.compact{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}.pcards.compact .pc-lo{display:none}.pcards.compact li{padding:6px 10px}
 .pcards .kick{font:600 12px var(--f-ui);letter-spacing:.1em;background:transparent;color:var(--dim);border:1px solid var(--line);padding:4px 8px;cursor:pointer}
 .pcards .kick:hover,.pcards .kick.arm{color:var(--blood);border-color:var(--blood)}
+/* garage: one line per driver, the set-up in a tooltip, so the list never covers the cars */
+.pcards.gl{gap:4px;max-height:min(42vh,300px);overflow:auto}
+.pcards.gl li{padding:5px 8px 5px 10px;border-left-width:4px}
+.pcards.gl .pc-lo{display:none}
+.pcards.gl .pc-top b{font-size:17px}
+.pcards.gl .pc-st{grid-row:auto;font-size:12px;gap:6px}
+.pcards.gl .kick{padding:1px 7px;font-size:13px;line-height:1.4}
 .cdBig{margin:0;font:400 44px/1 var(--f-display);color:var(--sodium)}
 .btn.isReady{background:var(--mend);color:#0c1a12}
 .gside{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(360px,34vw);display:grid;gap:8px;background:rgba(19,22,27,.88);border:1px solid var(--line);padding:14px}
@@ -683,8 +690,8 @@ body.touch #crossTxt{top:64px}
   </div>
   <aside class="gside lanOnly" aria-label="Pilotes">
     <p class="cdBig" id="gCd" hidden></p>
-    <span class="lbl">PILOTES · CHOIX EN DIRECT</span>
-    <ul class="pcards" id="gPlayers"></ul>
+    <span class="lbl" id="gPlLbl">PILOTES</span>
+    <ul class="pcards gl" id="gPlayers"></ul>
   </aside>
 </div>
 
@@ -4057,18 +4064,24 @@ function playerCards(ul, m, isHost, showReady) {
     const tag = document.createElement('small'); tag.textContent = [p.id === m.host ? 'HÔTE' : '', p.id === myId ? 'TOI' : ''].filter(Boolean).join(' · ');
     top.append(nm, tag);
     const lo = document.createElement('span'); lo.className = 'pc-lo'; lo.textContent = p.loadout ? loadoutLine(p.loadout) : '';
+    if (p.loadout) li.title = p.name + ' : ' + loadoutLine(p.loadout);
     const st = document.createElement('span'); st.className = 'pc-st';
     st.textContent = !racer ? 'SPECTATEUR' : showReady ? (p.ready ? 'PRÊT ✓' : ul.id === 'resPlayers' ? 'PAS PRÊT' : 'CHOISIT…') : '';
     if (isHost && p.id !== myId) {
-      const k = document.createElement('button'); k.type = 'button'; k.className = 'kick'; k.textContent = 'Exclure';
-      k.title = 'Exclure ' + p.name + ' du salon (il ne pourra pas revenir pendant 2 minutes)';
+      const short = ul.classList.contains('gl'), idle = short ? '✕' : 'Exclure';
+      const k = document.createElement('button'); k.type = 'button'; k.className = 'kick'; k.textContent = idle;
+      k.title = 'Exclure ' + p.name + ' du salon (il ne pourra pas revenir pendant 2 minutes)'; k.setAttribute('aria-label', k.title);
       k.addEventListener('click', () => {
-        if (!k.classList.contains('arm')) { k.classList.add('arm'); k.textContent = 'Confirmer ?'; setTimeout(() => { k.classList.remove('arm'); k.textContent = 'Exclure'; }, 3000); return; }
+        if (!k.classList.contains('arm')) { k.classList.add('arm'); k.textContent = short ? 'Exclure ?' : 'Confirmer ?'; setTimeout(() => { k.classList.remove('arm'); k.textContent = idle; }, 3000); return; }
         wsSend({ t: 'kick', id: p.id });
       });
       st.appendChild(k);
     }
     li.append(top, st, lo); ul.appendChild(li);
+  }
+  if (ul.id === 'gPlayers') {
+    const rs = m.players.filter(p => ids.has(p.id)), n = rs.filter(p => p.ready).length;
+    $('gPlLbl').textContent = 'PILOTES · ' + n + '/' + rs.length + ' PRÊT' + (n > 1 ? 'S' : '');
   }
 }
 // QR code of the game address (qrcode.js, MIT), so a phone can join by scanning it
@@ -4230,8 +4243,7 @@ function lineupTag(c, ready) {
   g.font = '700 26px "Saira Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'center';
   g.lineWidth = 5; g.strokeStyle = 'rgba(0,0,0,.85)'; g.strokeText(c.name, 128, 26);
   g.fillStyle = hex(c.color); g.fillText(c.name, 128, 26);
-  g.font = '700 20px "Saira Condensed", "Arial Narrow", sans-serif';
-  g.strokeText(ready ? 'PRÊT' : 'CHOISIT…', 128, 54); g.fillStyle = ready ? '#3fc28a' : '#9a978e'; g.fillText(ready ? 'PRÊT' : 'CHOISIT…', 128, 54);
+  if (ready) { g.font = '700 20px "Saira Condensed", "Arial Narrow", sans-serif'; g.strokeText('PRÊT ✓', 128, 52); g.fillStyle = '#3fc28a'; g.fillText('PRÊT ✓', 128, 52); }
   c.label.tex.needsUpdate = true;
 }
 function syncLineup(m) {
@@ -4248,7 +4260,7 @@ function syncLineup(m) {
       e = { key, c, ready: null }; lineup.set(p.id, e);
     }
     if (e.ready !== !!p.ready) { e.ready = !!p.ready; lineupTag(e.c, e.ready); }
-    const off = (k - (others.length - 1) / 2) * 6.2, back = 10 + Math.abs(off) * 0.25;
+    const gap = others.length > 3 ? Math.max(4.2, 16 / (others.length - 1)) : 6.2, off = (k - (others.length - 1) / 2) * gap, back = 10 + Math.abs(off) * 0.25;
     e.c.g.position.set(SHOW.x + bx * back + sx * off, 0, SHOW.z + bz * back + sz * off);
     e.c.g.rotation.y = a + 0.45 - off * 0.04;
     seen.add(p.id);
