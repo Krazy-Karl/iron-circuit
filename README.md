@@ -198,6 +198,28 @@ de recharger, au lieu de jouer avec un jeu qui ne correspond plus au serveur.
 première visite), une seule partie à la fois, machine modeste (la simulation demande environ 8 % d'un
 processeur, ça doit passer).
 
+
+### Latence depuis Madagascar (mesures du 30/12/2026, wifi à la maison)
+
+Le ping en jeu vers Render Francfort est de 220 à 260 ms : le serveur va bien (60 étapes/s, charge
+autour de 2 %), le retard vient seulement de la distance. Mesures depuis le navigateur (cloudping.info,
+checkping.io) :
+
+| Destination | Ping |
+|---|---|
+| Johannesburg | **46 ms** |
+| Émirats arabes unis | 158 ms |
+| Londres | 175 ms |
+| Francfort | 190 à 228 ms |
+| Virginie | 254 ms |
+| Singapour | 306 à 325 ms |
+
+Aucune autre région Render ne fait mieux que Francfort. Pour diviser la latence par 4, il faudrait
+un serveur à Johannesburg : Oracle Cloud « Always Free » (région principale Johannesburg, choix
+définitif à l'inscription ; les machines ARM gratuites y sont parfois indisponibles, la petite
+machine AMD gratuite suffit), sinon Fly.io (région `jnb`, payant). Le jeu n'a besoin que de Node.js
+et du port du serveur ; un PC hôte à Madagascar reste aussi une option.
+
 ## 1. Préparer le PC hôte (une seule fois)
 
 1. Installe **Node.js** en version **LTS** depuis https://nodejs.org (installation par défaut).
