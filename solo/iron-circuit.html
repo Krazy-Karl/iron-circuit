@@ -322,7 +322,9 @@ td em{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
 .gstat{display:grid;grid-template-columns:100px minmax(0,1fr) 72px;gap:10px;align-items:center;font-size:14px;line-height:1.25}
 .gstat dt{color:var(--dim)}
 .gstat dd{margin:0;height:8px;background:rgba(255,255,255,.08);position:relative}
-.gstat dd i{position:absolute;inset:0 auto 0 0;background:var(--sodium)}
+.gstat dd i{position:absolute;inset:0 auto 0 0;background:#8b8f96}
+.gstat dd i.up{background:var(--sodium)}.gstat dd i.down{background:#6a4a44}
+.gstat dd s{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:rgba(255,255,255,.55)}
 .gstat b{font-size:15px;text-align:right;font-variant-numeric:tabular-nums}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}
 .swatches button{width:34px;height:34px;border:2px solid var(--line);cursor:pointer;padding:0}
@@ -964,10 +966,6 @@ const okColor = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
 // tr: the car's driving trait (see CAR_TRAITS): draft (slipstream reach, pull and turbo), drift (turbo
 // from a drift), near (turbo from a near miss), ram (turbo from a hit it lands), resist (oil, EMP and
 // flash wear off sooner), pad (a pad gives more)
-// each car feels at home on a circuit or two: a little more speed and grip there (kept out of every screen)
-const AFF = (() => { const o = {}; try { const t = (typeof atob === 'function' ? atob : b => Buffer.from(b, 'base64').toString('binary'))('ZW1vcmRvcmVhOnJlbHdvcnA7c2tjb2QsZWlyZW5pZmZhcjp5dmFlaDtlcmVpcnJhYyxnbml0cmFrOm1hcjt0cm9wLHVhZXRhbHA6dHVvY3M7eHVhZW5ydW9mLHhpcnBkbmFyZzpyb3RwZWNyZXRuaTtlc2lvZHJhLG5veW5hYzpyZXRmaXJk').split('').reverse().join(''); for (const p of t.split(';')) { const [k, v] = p.split(':'); o[k] = v.split(','); } } catch (e) {} return o; })();
-const AFF_SPD = 1.025, AFF_GRIP = 1.08;
-const affin = (tid, car) => !!(AFF[car] && AFF[car].indexOf(tid) >= 0);
 const CAR_TRAITS = {
   prowler:     { pad: 1,               tag: 'Récupérateur', info: 'Les plaques donnent plus : une roquette de plus, réparation +15.' },
   scout:       { near: 2.5, drift: 1.3, tag: 'Faufileur',    info: 'Un frôlement remplit 2,5 fois plus le turbo, un dérapage 1,3 fois plus.' },
@@ -1928,7 +1926,7 @@ function carPhysics(T, c, ctl, dt, onWall) {
   // (top speed counts the sideways part too: a car that slides does not go faster than its engine)
   // the pull fades as the car nears its top speed (more at low speed, less near the top): relaunching out of a
   // slow corner takes long enough for the acceleration stat to tell
-  const vRel = Math.min(1, Math.hypot(vF, vL) / Math.max(1, maxF)), pull = C.ACC_FADE ? 1 + C.ACC_FADE * (0.4 - vRel * vRel) : 1;
+  const vRel = Math.min(1, Math.hypot(vF, vL) / Math.max(1, maxF)), pull = C.ACC_FADE ? Math.max(0.2, 1 + C.ACC_FADE * (0.4 - vRel * vRel)) : 1;
   if (!air && ctl.throttle && Math.hypot(vF, vL) < maxF) vF += (turbo || strip ? 40 : 26) * (c.accK || 1) * pull * (MK ? MK[1] : 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
@@ -2153,7 +2151,6 @@ function createRace(T, opts) {
       car.zd = [0, 0, 0, 0]; car.zprot = mechProt(L.car, M); car.turboK = cd.turbo; car.hitK = part && part.hit || 1;
       car.ammoB += bay.ammo || 0; car.rearB = bay.item || 0;
     }
-    if (T.kind === 'track' && affin(T.id, L.car)) { car.spd *= AFF_SPD; car.gripK = (car.gripK || 1) * AFF_GRIP; }
     if (!h && opts.aiLoadouts && DIFFS[opts.aiLoadouts[(aiN - 1) % opts.aiLoadouts.length].diff]) car.aiD = DIFFS[opts.aiLoadouts[(aiN - 1) % opts.aiLoadouts.length].diff];
     placeCar(car);
     R.cars.push(car);
@@ -6712,12 +6709,23 @@ function statRows(el, rows) {
   for (const [label, frac, text] of rows) {
     const d = document.createElement('div'); d.className = 'gstat';
     const dt = document.createElement('dt'); dt.textContent = label;
-    const dd = document.createElement('dd'); const bar = document.createElement('i'); bar.style.width = Math.round(35 + 65 * clamp(frac, 0, 1)) + '%'; dd.appendChild(bar);
-    const b = document.createElement('b'); b.textContent = text;
+    // one scale for every option: the bar is the value against the best of them (from zero, so 147 and
+    // 150 km/h look nearly the same); the colour and the tick (the average) show where this one stands out
+    const o = typeof frac === 'number' ? { w: frac, d: 0, top: false } : frac;
+    const dd = document.createElement('dd'); const bar = document.createElement('i'); bar.style.width = (100 * clamp(o.w, 0.03, 1)).toFixed(1) + '%';
+    if (!o.neutral) bar.className = o.d > 0.007 ? 'up' : o.d < -0.007 ? 'down' : '';
+    dd.appendChild(bar);
+    if (o.avg != null) { const t = document.createElement('s'); t.style.left = (100 * o.avg).toFixed(1) + '%'; dd.appendChild(t); }
+    if (o.d) dd.title = (o.d > 0 ? '+' : '') + Math.round(o.d * 100) + ' % par rapport à la moyenne';
+    const b = document.createElement('b'); b.textContent = (o.top && !o.neutral ? '★ ' : '') + text;
     d.append(dt, dd, b); el.appendChild(d);
   }
 }
-const span = (vals, v) => { const lo = Math.min(...vals), hi = Math.max(...vals); return hi > lo ? (v - lo) / (hi - lo) : 1; };
+const span = (vals, v, neutral) => {
+  const hi = Math.max(...vals), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+  if (hi <= 0) return { w: 0, d: 0 };
+  return { w: v / hi, avg: avg / hi, d: avg > 0 ? v / avg - 1 : 0, top: v >= hi - 1e-9 && Math.min(...vals) < hi, neutral: !!neutral };
+};
 function renderGarage() {
   const segFill = (id, defs, key) => {
     const el = $(id); el.textContent = '';
@@ -6743,18 +6751,18 @@ function renderGarage() {
   note('gRocketDesc', S.W_NAMES[rk.w], rk.desc);
   note('gItemDesc', '', it.desc);
   statRows($('gCarStats'), [
-    ['Vitesse', span(cars.map(c => c.spd), st.spd), Math.round(C.BASE_MAX * st.spd * C.KMH) + ' km/h'],
+    ['Vitesse', span(cars.map(c => c.spd), car.spd), Math.round(C.BASE_MAX * st.spd * C.KMH) + ' km/h'],
     ['Blindage', span(cars.map(c => c.armor), car.armor), car.armor + ' PV'],
-    ['Accélération', span(cars.map(c => c.acc), st.acc), Math.round(st.acc * 100) + ' %'],
-    ['Maniabilité', span(cars.map(c => c.steer), st.steer), Math.round(st.steer * 100) + ' %'],
+    ['Accélération', span(cars.map(c => c.acc), car.acc), Math.round(st.acc * 100) + ' %'],
+    ['Maniabilité', span(cars.map(c => c.steer), car.steer), Math.round(st.steer * 100) + ' %'],
     ['Adhérence', span(cars.map(c => c.grip), car.grip), Math.round(car.grip * 100) + ' %'],
-    ['Masse', span(cars.map(c => c.mass), car.mass), Math.round(car.mass * 100) + ' %']
+    ['Masse', span(cars.map(c => c.mass), car.mass, true), Math.round(car.mass * 100) + ' %']
   ]);
   const heatS = g => g.heat * g.rate;
   statRows($('gGunStats'), [
     ['Dégâts/s', span(guns.map(dps), dps(gun)), Math.round(dps(gun)) + (gun.kind === 'grenade' ? ' (zone)' : gun.burn ? ' + feu' : '')],
     ['Portée', span(guns.map(range), range(gun)), Math.round(range(gun)) + ' m'],
-    ['Autonomie', span(guns.map(g => -heatS(g)), -heatS(gun)), (1 / Math.max(0.01, heatS(gun) - 0.12)).toFixed(1) + ' s de tir'],
+    ['Autonomie', span(guns.map(g => 1 / Math.max(0.05, heatS(g))), 1 / Math.max(0.05, heatS(gun))), (1 / Math.max(0.01, heatS(gun) - 0.12)).toFixed(1) + ' s de tir'],
     ['Rotation', span(guns.map(g => g.mount === 'fixed' ? 0 : g.turn), gun.mount === 'fixed' ? 0 : gun.turn), gun.mount === 'fixed' ? 'fixe' : Math.round(gun.turn * 180 / PI) + '°/s']
   ]);
   const rks = Object.values(S.ROCKETS), tot = k => k.dmg * (k.count || 1) * (k.kind ? 1 : wm.sdmg || 1);
