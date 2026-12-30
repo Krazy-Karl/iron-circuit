@@ -183,6 +183,8 @@ Le même serveur peut tourner sur [Render](https://render.com) : tout le monde o
 
 **Mise en place (une seule fois)** : créer un compte gratuit sur Render, puis **New → Blueprint**,
 choisir le dépôt `iron-circuit`. Render lit `render.yaml` (service web gratuit, Francfort, branche `prod`).
+Pour que Render redéploie tout seul à chaque push, son application GitHub doit être installée avec accès
+au dépôt (GitHub → Settings → Applications → Installed GitHub Apps → Render).
 
 **Mettre le jeu en ligne à jour** : on travaille sur `main`, et le jeu en ligne ne change que quand
 on fait passer `main` sur `prod` (`git push origin main:prod`). Render redéploie tout seul en quelques
