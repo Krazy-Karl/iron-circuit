@@ -389,6 +389,8 @@ body.rain::after{content:"";position:fixed;inset:0;pointer-events:none;backgroun
 .tb.on{background:rgba(255,178,46,.85);color:#15110a;border-color:var(--sodium)}
 .tb b{display:block;font-size:17px}
 .tb.empty{opacity:.45}
+#tFireKnob{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:rgba(236,230,214,.55);border:2px solid rgba(21,17,10,.5);opacity:0;pointer-events:none}
+#tFire.on #tFireKnob{opacity:1}
 #tFire{width:96px;height:96px;right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));font-size:16px;border-color:rgba(224,64,47,.8)}
 #tRocket{width:68px;height:68px;right:calc(136px + env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px))}
 #tTurbo{width:68px;height:68px;right:calc(30px + env(safe-area-inset-right,0px));bottom:calc(136px + env(safe-area-inset-bottom,0px));border-color:rgba(74,168,255,.8)}
@@ -504,7 +506,7 @@ body.touch #crossTxt{top:64px}
   <div id="tStickZone"></div>
   <div id="tLookZone"></div>
   <div id="tStick"><span class="up">GAZ</span><div id="tKnob"></div><span class="dn">FREIN</span></div>
-  <button type="button" class="tb" id="tFire" aria-label="Tir">TIR</button>
+  <button type="button" class="tb" id="tFire" aria-label="Tir">TIR<i id="tFireKnob"></i></button>
   <button type="button" class="tb" id="tRocket" aria-label="Arme secondaire">ROQ.<b id="tRocketN">0</b></button>
   <button type="button" class="tb" id="tTurbo" aria-label="Turbo">TURBO</button>
   <button type="button" class="tb" id="tDrift" aria-label="Dérapage">DÉRAP.</button>
@@ -747,8 +749,9 @@ body.touch #crossTxt{top:64px}
         <div><dt><kbd>LB</kbd><kbd>RB</kbd></dt><dd>Dans les menus : changer d’onglet</dd></div>
       </dl>
       <dl class="controls" data-tab="touch">
-        <div><dt><kbd>Joystick</kbd></dt><dd>À gauche : conduire (haut gaz, bas frein)</dd></div>
-        <div><dt><kbd>Glisser</kbd></dt><dd>À droite ou sur TIR : viser</dd></div>
+        <div><dt><kbd>Joystick</kbd></dt><dd>À gauche : conduire (gaz auto, bas frein)</dd></div>
+        <div><dt><kbd>TIR</kbd></dt><dd>Tirer ; glisser le pouce : viser</dd></div>
+        <div><dt><kbd>Glisser</kbd></dt><dd>À droite : viser</dd></div>
         <div><dt><kbd>Double tap</kbd></dt><dd>À droite : recentrer</dd></div>
         <div><dt><kbd>Boutons</kbd></dt><dd>Roquette, turbo, dérapage, objet</dd></div>
       </dl>
@@ -3744,6 +3747,8 @@ const settings = {
   mblur: store.get('ironcircuit.mblur') === null || store.get('ironcircuit.mblur') === undefined ? store.get('ironcircuit.quality') !== 'low' && !matchMedia('(pointer: coarse)').matches : store.get('ironcircuit.mblur') === '1',
   ctrl: ['auto', 'kbm', 'pad', 'touch'].includes(store.get('ironcircuit.ctrl')) ? store.get('ironcircuit.ctrl') : 'auto',
   replay: store.get('ironcircuit.replay') === 'off' ? 'off' : 'on',
+  // touch joystick: auto = the car accelerates while the thumb is on the stick (pull back to brake), up = push up to accelerate
+  gas: store.get('ironcircuit.gas') === 'up' ? 'up' : 'auto',
   // images per second: auto = 30 on a phone or tablet (half the work: it heats far less), 60 elsewhere
   fps: ['auto', '60', '30'].includes(store.get('ironcircuit.fps')) ? store.get('ironcircuit.fps') : 'auto',
   // camera: free (the mouse turns the view), chase (the view stays behind the car, the mouse moves the crosshair),
@@ -8039,12 +8044,18 @@ function rocketRelease() {
   rocketCount++; lockId = -1; lockT = 0;
 }
 function resetTouch() {
-  Object.assign(tc, { st: 0, th: 0, br: 0, dr: 0, tu: 0, fi: 0 });
+  Object.assign(tc, { st: 0, th: 0, br: 0, dr: 0, tu: 0, fi: 0, ax: 0, ay: 0 }); $('tFireKnob').style.transform = '';
   touchPtr.clear(); $('tStick').classList.remove('on'); $('tKnob').style.transform = '';
   document.querySelectorAll('#touchUi .tb').forEach(b => b.classList.remove('on'));
 }
 const touchPtr = new Map();   // pointerId -> { kind, x0, y0, x, y }
-const STICK_R = 56;
+const STICK_R = 56, AIM_R = 46;
+// the TIR button is also an aiming stick: held, it fires; pushed off its centre, the view keeps turning that way
+function aimAt(t) {
+  const dx = t.x - t.x0, dy = t.y - t.y0, L = Math.hypot(dx, dy), k = L > AIM_R ? AIM_R / L : 1;
+  tc.ax = dx * k / AIM_R; tc.ay = dy * k / AIM_R;
+  $('tFireKnob').style.transform = 'translate(' + (dx * k).toFixed(0) + 'px,' + (dy * k).toFixed(0) + 'px)';
+}
 function touchAim(dx, dy) {
   if (lookYaw === null) return;
   const sens = 0.0055 * settings.sens;
@@ -8058,7 +8069,8 @@ function stickAt(t) {
   $('tKnob').style.transform = 'translate(' + kx.toFixed(0) + 'px,' + ky.toFixed(0) + 'px)';
   const nx = kx / STICK_R, ny = ky / STICK_R, ax = Math.abs(nx);
   tc.st = ax < 0.12 ? 0 : -Math.sign(nx) * Math.pow((ax - 0.12) / 0.88, 1.3);
-  tc.th = ny < -0.28 ? 1 : 0; tc.br = ny > 0.42 ? 1 : 0;
+  tc.br = ny > 0.42 ? 1 : 0;
+  tc.th = settings.gas === 'auto' ? 1 - tc.br : ny < -0.28 ? 1 : 0;   // (auto: steering hard keeps the throttle on)
 }
 // (empty values: back to its resting place, set in the CSS)
 function placeStick(x, y) { const el = $('tStick'); el.style.left = x === '' ? '' : x + 'px'; el.style.top = y === '' ? '' : y + 'px'; }
@@ -8076,7 +8088,7 @@ function touchDown(e, kind, el) {
     if (time - tc.lastTap < 0.3) { lookOff = 0; lookPitch = 0.14; }
     tc.lastTap = time;
   }
-  else if (kind === 'fire') { tc.fi = 1; perf.clicks++; }
+  else if (kind === 'fire') { tc.fi = 1; perf.clicks++; tc.ax = tc.ay = 0; }
   else if (kind === 'rocket') rocketPress();
   else if (kind === 'turbo') tc.tu = 1;
   else if (kind === 'drift') tc.dr = 1;
@@ -8088,13 +8100,14 @@ function touchMove(e) {
   e.preventDefault();
   const dx = e.clientX - t.x, dy = e.clientY - t.y; t.x = e.clientX; t.y = e.clientY;
   if (t.kind === 'stick') stickAt(t);
-  else if (t.kind === 'look' || t.kind === 'fire') touchAim(dx, dy);
+  else if (t.kind === 'look') touchAim(dx, dy);
+  else if (t.kind === 'fire') { aimAt(t); touchAim(dx * 0.35, dy * 0.35); }   // (a little direct pull too, for fine corrections)
 }
 function touchUp(e) {
   const t = touchPtr.get(e.pointerId); if (!t) return;
   touchPtr.delete(e.pointerId); t.el.classList.remove('on');
   if (t.kind === 'stick') { tc.st = tc.th = tc.br = 0; $('tStick').classList.remove('on'); $('tKnob').style.transform = ''; placeStick('', ''); }
-  else if (t.kind === 'fire') tc.fi = 0;
+  else if (t.kind === 'fire') { tc.fi = 0; tc.ax = tc.ay = 0; $('tFireKnob').style.transform = ''; }
   else if (t.kind === 'rocket') rocketRelease();
   else if (t.kind === 'turbo') tc.tu = 0;
   else if (t.kind === 'drift') tc.dr = 0;
@@ -8127,6 +8140,15 @@ function touchFrame(dt) {
     $('tItemN').textContent = p.rearN || 0;
     $('tItem').classList.toggle('empty', !(p.rearN > 0));
     $('tItem').hidden = MODE === 'ball';
+  }
+  $('tStick').querySelector('.up').textContent = settings.gas === 'auto' ? 'GAZ AUTO' : 'GAZ';
+  // TIR pushed off centre: turn the view at a rate that grows with the push (dead zone in the middle)
+  if (tc.fi && lookYaw !== null && (tc.ax || tc.ay)) {
+    const curve = v => { const a = Math.abs(v); return a < 0.18 ? 0 : Math.sign(v) * Math.pow((a - 0.18) / 0.82, 1.5); };
+    const rate = 2.6 * settings.sens;
+    lookOff = clamp(lookOff - curve(tc.ax) * rate * dt, -lookArc(), lookArc());
+    lookPitch = clamp(lookPitch + curve(tc.ay) * rate * 0.45 * dt, -0.3, 0.45);
+    tc.idle = 0;
   }
   // the view drifts back to the front when the right thumb lets go
   tc.idle += dt;
@@ -8773,6 +8795,9 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<div class="set" data-tab="ctrl"><span class="lbl">CONTRÔLES</span><span></span><div class="seg" data-ctrl>' +
     '<button type="button" data-c="auto">Auto</button><button type="button" data-c="kbm">Clavier + souris</button><button type="button" data-c="pad">Manette</button><button type="button" data-c="touch">Tactile</button></div>' +
     '<span class="note" style="grid-column:1/-1" data-cnote></span></div>' +
+    '<div class="set" data-tab="ctrl"><span class="lbl">JOYSTICK TACTILE</span><span></span><div class="seg" data-gas>' +
+    '<button type="button" data-g="auto">Gaz auto</button><button type="button" data-g="up">Gaz vers le haut</button></div>' +
+    '<span class="note" style="grid-column:1/-1">Gaz auto : la voiture accélère tant que le pouce est sur le joystick, même en braquant à fond ; tirer vers le bas freine puis recule. Le bouton TIR sert aussi à viser : appuie, puis glisse le pouce, la vue tourne de ce côté.</span></div>' +
     '<div class="set" data-tab="snd"><label for="fxv' + n + '">Volume des effets</label><output id="fxvOut' + n + '"></output>' +
     '<input type="range" id="fxv' + n + '" min="0" max="1" step="0.05"></div>' +
     '<div class="set" data-tab="snd"><label for="muv' + n + '">Volume de la musique</label><output id="muvOut' + n + '"></output>' +
@@ -8790,6 +8815,7 @@ function renderSettings() {
   document.querySelectorAll('[data-fps] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === settings.fps)));
   document.querySelectorAll('[data-replay] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === settings.replay)));
   document.querySelectorAll('[data-ctrl] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === settings.ctrl)));
+  document.querySelectorAll('[data-gas] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === settings.gas)));
   document.querySelectorAll('[data-cam] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === settings.cam)));
   document.querySelectorAll('[data-camnote]').forEach(n => { n.textContent = { free: 'La souris tourne la caméra autour de la voiture et la tourelle vise le centre de l’écran.', chase: 'La caméra reste derrière la voiture, comme dans un jeu de course. La souris déplace le viseur à l’écran (il revient au centre quand tu la lâches).', auto: 'La caméra reste derrière la voiture et la tourelle vise toute seule l’adversaire visible le plus proche, dans un cône de ±35° devant toi, avec un peu de retard et d’imprécision : à toi de tirer. Pratique sur téléphone et pour débuter.' + (autoOk() ? '' : ' Interdite par l’hôte dans cette partie : caméra poursuite à la place.') }[settings.cam]; });
   document.querySelectorAll('[data-cnote]').forEach(n => { n.textContent = { auto: 'Auto suit ce que tu touches : écran tactile, clavier et souris, ou manette.', kbm: 'Boutons tactiles cachés, touches du clavier affichées.', pad: 'Boutons de la manette affichés dans le jeu.', touch: 'Joystick et boutons à l’écran, pour téléphone et tablette.' }[settings.ctrl]; });
@@ -8813,6 +8839,9 @@ document.querySelectorAll('[data-style] button').forEach(b => b.addEventListener
 }));
 document.querySelectorAll('[data-ctrl] button').forEach(b => b.addEventListener('click', () => {
   settings.ctrl = b.dataset.c; store.set('ironcircuit.ctrl', settings.ctrl); renderSettings();
+}));
+document.querySelectorAll('[data-gas] button').forEach(b => b.addEventListener('click', () => {
+  settings.gas = b.dataset.g; store.set('ironcircuit.gas', settings.gas); renderSettings();
 }));
 function setCam(v) { settings.cam = v; store.set('ironcircuit.cam', v); lookOff = 0; lookPitch = 0.14; renderSettings(); }
 document.querySelectorAll('[data-cam] button').forEach(b => b.addEventListener('click', () => setCam(b.dataset.v)));

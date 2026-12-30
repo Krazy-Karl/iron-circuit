@@ -799,9 +799,9 @@ l'écran pendant la course. Sur un PC portable tactile, choisis « Tactile » da
 
 | Tactile | Action |
 |---|---|
-| Joystick (moitié gauche, il se place sous ton pouce) | Diriger · vers le haut : gaz · vers le bas : frein, marche arrière |
+| Joystick (moitié gauche, il se place sous ton pouce) | Diriger · la voiture accélère tant que le pouce est dessus, même en braquant à fond (gaz auto) · vers le bas : frein, marche arrière |
 | Glisser sur la moitié droite | Viser (la vue revient vers l'avant quand tu lâches) |
-| `TIR` | Arme principale ; garde le doigt dessus et glisse pour viser en tirant |
+| `TIR` | Arme principale, et joystick de visée : garde le pouce dessus et pousse-le d'un côté, la vue tourne de ce côté tant que tu le tiens poussé (plus tu pousses, plus elle tourne vite) |
 | `ROQ.` | Arme secondaire (maintenir pour verrouiller une roquette guidée) |
 | `TURBO` · `DÉRAP.` | Turbo · dérapage (saut en mode Balle) |
 | `OBJET` | Objet (`E`) |
@@ -810,7 +810,8 @@ l'écran pendant la course. Sur un PC portable tactile, choisis « Tactile » da
 
 **Réglage « Contrôles »** (dans le menu) : *Auto* suit ce que tu touches en dernier (écran,
 clavier et souris, ou manette) ; *Clavier + souris*, *Manette* et *Tactile* forcent un type
-(les touches affichées dans le jeu suivent ce choix). Sur petit écran, le menu et le HUD se
+(les touches affichées dans le jeu suivent ce choix). **Joystick tactile** : *Gaz auto* (par
+défaut) ou *Gaz vers le haut* (l'ancien réglage : pousser vers le haut pour accélérer). Sur petit écran, le menu et le HUD se
 compactent ; en portrait, le jeu demande de tourner l'appareil.
 
 ---
