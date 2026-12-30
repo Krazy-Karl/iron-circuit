@@ -41,9 +41,9 @@ const C = {
 // line: how well it takes the inside of bends; slip: driving mistakes; turret: turret speed;
 // glance: how willing it is to look back (and drive blind) at a car behind; ahead: holding back when far in front
 const DIFFS = {
-  recrue:  { lat: 0.38, strip: 0, speed: 0.9, rs: 0.74,  acc: 0.35, aggr: 0.55, dmg: 0.75, fov: 0.8,  react: 0.75, corner: 0.42, line: 0.25, slip: 1,    turret: 0.7,  glance: 0.12, ahead: 0.9 },
-  detenu:  { lat: 0.47, strip: 0.4, speed: 0.96, rs: 0.82, acc: 0.6,  aggr: 0.8,  dmg: 0.9,  fov: 0.95, react: 0.45, corner: 0.35, line: 0.65, slip: 0.35, turret: 0.85, glance: 0.3,  ahead: 0.93 },
-  legende: { lat: 0.56, strip: 0.85, speed: 1.0, rs: 0.88,  acc: 0.85, aggr: 1.0,  dmg: 1.0,  fov: 1.1,  react: 0.25, corner: 0.29, line: 1,    slip: 0,    turret: 1,    glance: 0.5,  ahead: 0.97 }
+  recrue:  { lat: 0.55, strip: 0, speed: 0.9, rs: 0.84,  acc: 0.35, aggr: 0.55, dmg: 0.75, fov: 0.8,  react: 0.75, corner: 0.42, line: 0.25, slip: 1,    turret: 0.7,  glance: 0.12, ahead: 0.9 },
+  detenu:  { lat: 0.75, strip: 0.4, speed: 0.96, rs: 0.93, acc: 0.6,  aggr: 0.8,  dmg: 0.9,  fov: 0.95, react: 0.45, corner: 0.35, line: 0.65, slip: 0.35, turret: 0.85, glance: 0.3,  ahead: 0.93 },
+  legende: { lat: 0.97, strip: 0.85, speed: 1.0, rs: 1,  acc: 0.85, aggr: 1.0,  dmg: 1.0,  fov: 1.1,  react: 0.25, corner: 0.29, line: 1,    slip: 0,    turret: 1,    glance: 0.5,  ahead: 0.97 }
 };
 // AI personalities: each AI car gets one, so a race has hunters, racers, saboteurs and brutes
 const AI_STYLES = {

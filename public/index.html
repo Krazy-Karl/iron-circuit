@@ -4163,14 +4163,16 @@ document.querySelectorAll('#aiSeg button').forEach(b => b.addEventListener('clic
 document.querySelectorAll('#roptSeg button').forEach(b => b.addEventListener('click', () => act('ropt', { k: b.dataset.k, on: b.getAttribute('aria-pressed') !== 'true' })));
 document.querySelectorAll('#aaSeg button').forEach(b => b.addEventListener('click', () => act('aa', { on: b.dataset.v === '1' })));
 document.querySelectorAll('#lobbySeg button').forEach(b => b.addEventListener('click', () => act('diff', { d: b.dataset.d })));
-$('nextBtn').addEventListener('click', () => { sfx.init(); act('step', { s: lastLobby.step === 'mode' ? 'map' : 'garage' }); });
-$('prevBtn').addEventListener('click', () => { if (lastLobby.step === 'map') act('step', { s: 'mode' }); else if (SOLO) goHome(); });
+// after a solo race, « Course suivante » goes to the map step and starts from there (the garage is skipped)
+let quickNext = false;
+$('nextBtn').addEventListener('click', () => { sfx.init(); if (quickNext && SOLO && lastLobby.step === 'map') { quickNext = false; soloStart(); return; } act('step', { s: lastLobby.step === 'mode' ? 'map' : 'garage' }); });
+$('prevBtn').addEventListener('click', () => { quickNext = false; if (lastLobby.step === 'map') act('step', { s: 'mode' }); else if (SOLO) goHome(); });
 $('gBack').addEventListener('click', () => act('step', { s: 'map' }));
 $('gGo').addEventListener('click', () => { sfx.init(); if (SOLO) soloStart(); else toggleReady(); });
 $('gForce').addEventListener('click', () => { sfx.init(); wsSend({ t: 'start' }); });
-$('nextRaceBtn').addEventListener('click', () => { sfx.init(); if (SOLO) soloStart(); else toggleReady(); });
-$('resGarageBtn').addEventListener('click', () => { afterRace = false; if (SOLO) act('step', { s: 'garage' }); else onLobby(lastLobby); });
-$('resSetupBtn').addEventListener('click', () => { afterRace = false; act('step', { s: 'mode' }); });
+$('nextRaceBtn').addEventListener('click', () => { sfx.init(); if (SOLO) { afterRace = false; quickNext = true; act('step', { s: 'map' }); } else toggleReady(); });
+$('resGarageBtn').addEventListener('click', () => { afterRace = false; quickNext = false; if (SOLO) act('step', { s: 'garage' }); else onLobby(lastLobby); });
+$('resSetupBtn').addEventListener('click', () => { afterRace = false; quickNext = false; act('step', { s: 'mode' }); });
 $('menuBtn').addEventListener('click', goHome);
 $('reloadBtn').addEventListener('click', () => location.reload());
 $('nameInput').value = store.get('ironcircuit.name') || '';
@@ -4288,7 +4290,7 @@ function onLobby(m) {
   const best = SOLO && m.mode === 'race' && m.ai === 'fill' ? parseFloat(store.get(bestKey())) || 0 : 0;
   $('bestNote').textContent = best ? 'Ton record sur ce circuit (' + DIFF_NAME[m.diff].toLowerCase() + ') : ' + fmtTime(best) : '';
   $('stMode').hidden = m.step !== 'mode'; $('stMap').hidden = m.step !== 'map';
-  $('nextBtn').hidden = !isHost; $('nextBtn').textContent = m.step === 'mode' ? 'Suivant : carte' : 'Suivant : garage';
+  $('nextBtn').hidden = !isHost; $('nextBtn').textContent = m.step === 'mode' ? 'Suivant : carte' : quickNext && SOLO ? (m.mode === 'race' || m.mode === 'mech' ? 'Démarrer la course' : 'Démarrer le match') : 'Suivant : garage';
   $('prevBtn').hidden = !((isHost && m.step === 'map') || (SOLO && m.step === 'mode'));
   $('prevBtn').textContent = m.step === 'map' ? 'Retour : mode' : 'Menu';
   $('waitNote').textContent = isHost ? '' : m.step === 'mode' ? (vote ? 'Vote, puis l’hôte passe à la carte.' : 'L’hôte choisit le mode de jeu…') : 'L’hôte choisit la carte et les réglages…';
