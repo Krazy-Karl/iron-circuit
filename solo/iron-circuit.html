@@ -165,10 +165,12 @@ body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:a
 .pageTop .back:hover,.pageTop .back:focus-visible{border-color:var(--sodium);color:var(--sodium)}
 .page.home .panel{max-width:min(760px,100%);align-content:start;padding-top:36px}
 .page.home{background:linear-gradient(90deg,rgba(8,9,12,.95) 0,rgba(8,9,12,.85) 45%,rgba(8,9,12,0) 80%)}
-.page.home .panel>*:not(.pageTop):not(.lnav){margin-left:24px}
+.page.home .panel>*:not(.pageTop){margin-left:24px}
+body.demo #setSheet{background:linear-gradient(90deg,rgba(8,9,12,.94) 0,rgba(8,9,12,.86) 38%,rgba(8,9,12,0) 52%)}
+body.demo #setSheet .panel{max-width:min(640px,100%)}
+#demoTag{display:none}
+body.demo #demoTag{display:block;position:fixed;right:24px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:11;font:600 13px var(--f-ui);letter-spacing:.18em;text-transform:uppercase;color:var(--dim);background:rgba(8,9,12,.7);border:1px solid var(--line);padding:6px 12px}
 .page.home .pageTop{padding-left:24px}
-.page.home .lnav{background:none;border:0;margin:0;padding:0 0 0 24px;position:static}
-@media (max-width:620px),(max-height:520px){.page.home .panel .lnav{display:none}}
 .tabOff{display:none!important}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .tabs button{font:600 16px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px 7px;cursor:pointer}
@@ -405,6 +407,20 @@ body.touch #crossTxt{top:64px}
   .lnav{margin:0 calc(-1 * clamp(14px,4vw,28px)) -20px;padding:10px clamp(14px,4vw,28px) 12px;bottom:calc(-24px - env(safe-area-inset-bottom,0px))}
 }
 @media (pointer:coarse){ .seg button,.btn,.swatches button{touch-action:manipulation} .seg button{min-height:40px} }
+/* screens after "Jouer" (mode, map, garage): the home screen's layout, a full-height column on the
+   left with the hazard stripe, the scene on the right, the action bar pinned to the bottom */
+.overlay.col{place-items:start;padding:0 0 0 max(16px,env(safe-area-inset-left,0px));background:linear-gradient(90deg,rgba(8,9,12,.95) 0,rgba(8,9,12,.85) 40%,rgba(8,9,12,0) 72%)}
+.overlay.col>.panel{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;max-height:none;overflow:visible;gap:16px;background:none;border:0;border-right:1px solid var(--line);padding:32px 36px 0 0;max-width:min(760px,100%)}
+.overlay.col.garage>.panel{max-width:min(540px,100%);gap:10px}
+.overlay.col>.panel::before{inset:0 auto 0 -16px;width:8px;height:auto}
+.overlay.col>.panel>*{margin-left:24px;flex:none}
+.overlay.col>.panel>[hidden]{display:none}
+.overlay.col .lnav,.overlay.col .gnav{position:sticky;bottom:0;margin:auto -36px 0 0;padding:14px 36px calc(16px + env(safe-area-inset-bottom,0px)) 24px;background:linear-gradient(180deg,rgba(9,10,13,.9),#090a0d 30%);border-top:1px solid var(--line)}
+@media (max-width:620px),(max-height:520px){
+  .overlay.col>.panel{padding:16px 16px 0 0;gap:10px}
+  .overlay.col>.panel>*{margin-left:18px}
+  .overlay.col .lnav,.overlay.col .gnav{margin-right:-16px;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px)) 18px}
+}
 </style>
 </head>
 <body>
@@ -497,7 +513,7 @@ body.touch #crossTxt{top:64px}
   </div>
 </div>
 
-<div id="lobby" class="overlay" hidden>
+<div id="lobby" class="overlay col" hidden>
   <div class="panel wide">
     <ol class="steps" aria-label="Étapes"><li data-s="mode"><b>1</b>Mode</li><li data-s="map"><b>2</b>Carte</li><li data-s="garage"><b>3</b>Garage</li></ol>
     <section id="stMode" class="step">
@@ -594,7 +610,7 @@ body.touch #crossTxt{top:64px}
   </div>
 </div>
 
-<div id="garage" class="overlay garage" hidden>
+<div id="garage" class="overlay garage col" hidden>
   <div class="panel">
     <ol class="steps" aria-label="Étapes"><li data-s="mode"><b>1</b>Mode</li><li data-s="map"><b>2</b>Carte</li><li data-s="garage"><b>3</b>Garage</li></ol>
     <h2>GARAGE</h2>
@@ -707,9 +723,9 @@ body.touch #crossTxt{top:64px}
       <span><i style="background:#4aa8ff"></i>Bouclier +50 (arène)</span>
     </div>
     <div class="optSum"><span class="lbl">VISÉE AUTO</span><span>La tourelle vise seule : caméra « Poursuite + visée auto ». Les contrôles se règlent sur Auto par défaut.</span><button type="button" class="btn ghost" data-open="setSheet" data-go="cam">Choisir la caméra</button></div>
-    <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
   </div>
 </div>
+<p id="demoTag">Aperçu en direct · course d’IA</p>
 <div id="setSheet" class="overlay sheet page" data-title="Réglages" hidden>
   <div class="panel">
     <div class="pageTop"><button type="button" class="back" data-close aria-label="Retour">← Retour</button><p class="eyebrow crumb"></p></div>
@@ -720,7 +736,6 @@ body.touch #crossTxt{top:64px}
       <button type="button" data-t="gfx">Graphismes</button>
     </div>
     <div class="settings" data-settings></div>
-    <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
   </div>
 </div>
 <div id="optSheet" class="overlay sheet page" data-title="Options" hidden>
@@ -768,7 +783,6 @@ body.touch #crossTxt{top:64px}
         </div>
       </div>
     <p class="note" id="optLock"></p>
-    <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
   </div>
 </div>
 <div id="inviteSheet" class="overlay sheet page" data-title="Inviter" hidden>
@@ -779,7 +793,6 @@ body.touch #crossTxt{top:64px}
         <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span><span class="note">Sur un téléphone, scanne le code avec l’appareil photo.</span></div>
         <canvas id="qr" width="132" height="132" aria-label="QR code de l’adresse du jeu"></canvas>
       </div>
-    <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
   </div>
 </div>
 
@@ -6249,6 +6262,7 @@ function onMsg(m) {
 }
 const SCREENS = ['join', 'lobby', 'results', 'netErr', 'pause', 'garage'];
 function showOnly(id) {
+  if (demoStarting) return;   // the demo race starts behind the settings page without leaving it
   // a page belongs to the screen it was opened from: that screen refreshing keeps it open
   // (the LAN lobby updates all the time), going to another screen closes it
   if (sheets.length) {
@@ -6275,7 +6289,7 @@ function openSheet(id) {
   el.querySelector('.panel').style.maxWidth = !home && bp && bp.offsetWidth ? Math.max(bp.offsetWidth, 560) + 'px' : '';
   const crumb = el.querySelector('.crumb');
   if (crumb) crumb.textContent = [SCREEN_NAME[sheetBase] || 'Course'].concat(sheets.map(i => $(i).dataset.title), el.dataset.title).join(' / ');
-  el.hidden = false; sheets.push(id); el.scrollTop = 0;
+  el.hidden = false; sheets.push(id); el.scrollTop = 0; demoSync();
   const tb = el.querySelector('.tabs'); if (tb && !tb.dataset.cur) setTab(tb, defaultTab(id));
   const f = el.querySelector('.tabs button[aria-pressed="true"]') || el.querySelector('[data-close]'); if (f) f.focus();
 }
@@ -6285,10 +6299,10 @@ function closeSheet() {
   $(id).hidden = true;
   if (sheets.length) { $(sheets[sheets.length - 1]).hidden = false; return; }
   if (sheetBase) { const b = $(sheetBase); b.hidden = false; const f = b.querySelector('[data-open="' + id + '"]'); if (f) f.focus(); }
-  sheetBase = null;
+  sheetBase = null; demoSync();
 }
 // leaving for another screen: drop every page without going back
-function closeSheets() { while (sheets.length) $(sheets.pop()).hidden = true; sheetBase = null; }
+function closeSheets() { while (sheets.length) $(sheets.pop()).hidden = true; sheetBase = null; if (demo) demoStop(); }
 const defaultTab = id => id === 'ctrlSheet' ? (lastKind === 'touch' ? 'touch' : lastKind === 'pad' ? 'pad' : 'kbm') : id === 'setSheet' ? 'ctrl' : '';
 function setTab(tb, t) {
   if (!t) return;
@@ -8452,7 +8466,7 @@ function updateVisuals(dt, time) {
       if (Math.random() < dt * 22) fire.spawn(s.x + rnd(-1, 1), Y + rnd(0.8, 1.6), s.z + rnd(-1, 1), rnd(-0.4, 0.4), rnd(2, 4.5), rnd(-0.4, 0.4), rnd(0.4, 0.75), 1.4, 3, 0xffffff, 0.9, -2, 1);
       if (Math.random() < dt * 14) smoke.spawn(s.x, Y + 2, s.z, rnd(-0.6, 0.6), rnd(2.5, 4), rnd(-0.6, 0.6), rnd(1.8, 3), 1.5, 5, 0x1e1c1b, 0.7);
     }
-    if (c.label) drawLabel(c, s.armor);
+    if (c.label) { drawLabel(c, s.armor); if (demo) c.label.sp.visible = false; }   // no name tags over the settings page
   }
   for (const o of rocketObjs.values()) {
     const p = o.m.position;
@@ -8853,6 +8867,7 @@ function updateCamera(dt, time) {
     camera.position.copy(camPos);
     camLook.set(p.x + Math.sin(specYaw) * 8, (p.y || 0) + 1.5, p.z + Math.cos(specYaw) * 8); camera.lookAt(camLook);
     camera.fov += (62 - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix();
+    if (demo && innerWidth > 800) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.24, 0, innerWidth, innerHeight);
     sodiumLamp.position.set(p.x, 13, p.z);
     listener.x = p.x; listener.z = p.z;
     return;
@@ -8987,6 +9002,40 @@ function soloStart() {
   myId = 1;
   onStart({ cars: local.race.info(), spectator: false, mode: soloMode, map: soloMaps[soloMode] });
   lockPointer();
+}
+/* demo race behind the settings page (opened from the home screen): six AIs race, the camera
+   follows them on the right of the page, so every graphics change shows at once */
+let demo = null, demoStarting = false;
+function demoSync() {
+  const want = !$('setSheet').hidden && sheetBase === 'join' && mode === 'join';
+  if (want && !demo) demoStart(); else if (!want && demo) demoStop();
+}
+function demoStart() {
+  const map = (S.cleanMap && S.cleanMap('race', soloMaps.race)) || undefined;
+  const race = S.createRace(getMap('race', map), { humans: [], diff: 2, ai: C.MAX_CARS, time: 180, rules: 'race' });
+  for (let i = 0; i < 60 * 4; i++) race.step(1 / 60, {});   // skip the countdown
+  const keep = document.activeElement;
+  demo = { race, acc: 0 };
+  demoStarting = true; onStart({ cars: race.info(), spectator: true, mode: 'race', map }); demoStarting = false;
+  $('hudRoot').hidden = true; $('countdown').hidden = true; $('spect').hidden = true;
+  document.body.classList.remove('racing'); document.body.classList.add('demo');
+  specIdx = 0; if (keep) keep.focus();
+}
+function demoStop() {
+  demo = null;
+  for (const c of cars) scene.remove(c.g);
+  cars = []; myCar = null; curSnap = null; snaps = [];
+  clearWorld(); endRaceView(); camera.clearViewOffset();
+  document.body.classList.remove('demo');
+  setMap('race'); mode = 'join';
+}
+function demoTick(dt) {
+  const D = demo;
+  D.acc = Math.min(D.acc + dt, 0.1);
+  let evs = null, sn = null;
+  while (D.acc >= 1 / 60) { D.race.step(1 / 60, {}); sn = D.race.snapshot(); evs = evs ? evs.concat(sn.ev) : sn.ev; D.acc -= 1 / 60; }
+  if (sn) { sn.ev = evs; onSnap(sn); }
+  if (D.race.over || D.race.cars.some(c => c.finished)) { demoStop(); demoStart(); }   // loop before the finish
 }
 function soloTick(dt) {
   const L = local;
@@ -9330,6 +9379,7 @@ function frame(now) {
   pollPad(dt);
   touchFrame(dt);
   if (local) soloTick(dt);
+  if (demo) demoTick(dt);
   const tB = performance.now();
   watch.ph(2);
   netTick(dt);

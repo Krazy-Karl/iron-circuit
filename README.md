@@ -204,6 +204,8 @@ jouer et héberger en même temps peut le ralentir. Deux possibilités :
 Le **premier joueur arrivé est l'hôte**. La partie se prépare en **trois écrans**, que
 tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suivant** et **Retour** :
 
+Ces trois écrans reprennent la mise en page de l'accueil : une colonne à gauche, la scène à droite, les boutons Suivant / Retour en bas de la colonne.
+
 1. **Mode** : une carte par mode avec une ligne de résumé ; les règles complètes du mode
    choisi s'affichent au-dessus. Puis **qui choisit** : l'hôte seul, ou **un vote**
    de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
@@ -256,7 +258,7 @@ partie est en cours, l'IA prend sa voiture.
 En solo, l'accueil propose **Course rapide** (directement sur la piste avec le dernier mode,
 la dernière carte et la dernière voiture ; elle apparaît après une première partie), **Jouer**
 (les mêmes écrans : Mode, Carte et Garage, puis **Démarrer**), **Commandes** et **Réglages**.
-Ces deux derniers sont des pages à part, à la place de l'écran d'où on vient et dans la même mise en page, avec le chemin en haut (« Accueil / Réglages ») ; elles sont rangées en onglets (Clavier + souris,
+Ces deux derniers sont des pages à part, à la place de l'écran d'où on vient et dans la même mise en page, avec le chemin en haut (« Accueil / Réglages ») ; elles sont rangées en onglets ; ouverte depuis l'accueil, la page Réglages fait tourner à droite une **course d'IA en direct**, pour voir aussitôt l'effet de la qualité, du style Encre ou du flou (Clavier + souris,
 Manette, Tactile, Plaques au sol ; Contrôles, Caméra, Graphismes) ; **Retour**, `Échap` ou B à la
 manette ramènent à l'écran précédent. En course, **Échap** ouvre la pause : Reprendre, **Recommencer** (solo),
 Réglages, Commandes, Plein écran, Abandonner.
