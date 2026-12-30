@@ -864,6 +864,7 @@ function mulberry(seed) {
 
 const C = {
   LAPS: 3, N: 1200, HALF_W: 11, CAR_R: 1.5, BASE_MAX: 36, KMH: 4.2,
+  A_LAT: 20,   // sideways grip (m/s²) at grip 1: above v² / r the car runs wide (understeer); grip and drift change it
   TURRET_ARC: 75 * PI / 180, PITCH_MIN: -10 * PI / 180, PITCH_MAX: 10 * PI / 180, GUN_Y: 2.04, ARM_DELAY: 5, RESPAWN_DELAY: 2.5, MAX_CARS: 6, FINISH_GRACE: 45,
   ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_PTS: 100, ARENA_ARM: 0,
   // arena points: the fatal blow takes the kill; anyone else who did real damage in the 10 s before gets an assist
@@ -884,9 +885,9 @@ const C = {
 // line: how well it takes the inside of bends; slip: driving mistakes; turret: turret speed;
 // glance: how willing it is to look back (and drive blind) at a car behind; ahead: holding back when far in front
 const DIFFS = {
-  recrue:  { speed: 0.9,  acc: 0.35, aggr: 0.55, dmg: 0.75, fov: 0.8,  react: 0.75, corner: 0.42, line: 0.25, slip: 1,    turret: 0.7,  glance: 0.12, ahead: 0.9 },
-  detenu:  { speed: 0.96, acc: 0.6,  aggr: 0.8,  dmg: 0.9,  fov: 0.95, react: 0.45, corner: 0.35, line: 0.65, slip: 0.35, turret: 0.85, glance: 0.3,  ahead: 0.93 },
-  legende: { speed: 1.0,  acc: 0.85, aggr: 1.0,  dmg: 1.0,  fov: 1.1,  react: 0.25, corner: 0.29, line: 1,    slip: 0,    turret: 1,    glance: 0.5,  ahead: 0.97 }
+  recrue:  { lat: 0.8, speed: 0.9,  acc: 0.35, aggr: 0.55, dmg: 0.75, fov: 0.8,  react: 0.75, corner: 0.42, line: 0.25, slip: 1,    turret: 0.7,  glance: 0.12, ahead: 0.9 },
+  detenu:  { lat: 0.9, speed: 0.96, acc: 0.6,  aggr: 0.8,  dmg: 0.9,  fov: 0.95, react: 0.45, corner: 0.35, line: 0.65, slip: 0.35, turret: 0.85, glance: 0.3,  ahead: 0.93 },
+  legende: { lat: 0.97, speed: 1.0,  acc: 0.85, aggr: 1.0,  dmg: 1.0,  fov: 1.1,  react: 0.25, corner: 0.29, line: 1,    slip: 0,    turret: 1,    glance: 0.5,  ahead: 0.97 }
 };
 // AI personalities: each AI car gets one, so a race has hunters, racers, saboteurs and brutes
 const AI_STYLES = {
@@ -954,13 +955,24 @@ const okColor = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
 // wmod: what the car does to its weapons. One strength, one weakness each, so no car shoots best overall:
 // dmg/rate/heat/turn/range multiply the primary's damage, fire rate, heat per shot, turret speed and bullet
 // speed (= range); ammo adds to the secondary's ammo (start and cap); sdmg multiplies the secondary's blast.
+// tr: the car's driving trait (see CAR_TRAITS): draft (slipstream reach, pull and turbo), drift (turbo
+// from a drift), near (turbo from a near miss), ram (turbo from a hit it lands), resist (oil, EMP and
+// flash wear off sooner), pad (a pad gives more)
+const CAR_TRAITS = {
+  prowler:     { pad: 1,               tag: 'Récupérateur', info: 'Les plaques donnent plus : une roquette de plus, réparation +15.' },
+  scout:       { near: 2.5, drift: 1.3, tag: 'Faufileur',    info: 'Un frôlement remplit 2,5 fois plus le turbo, un dérapage 1,3 fois plus.' },
+  interceptor: { draft: 2,             tag: 'Aspiration',   info: 'Prend l’aspiration de plus loin, elle tire plus fort et remplit le turbo 2 fois plus vite.' },
+  drifter:     { drift: 1.8,           tag: 'Glisseur',     info: 'Un dérapage remplit le turbo 1,8 fois plus vite.' },
+  ram:         { ram: 1,               tag: 'Éperonneur',   info: 'Chaque coup qu’il porte en éperonnant remplit son turbo.' },
+  heavy:       { resist: 0.5,          tag: 'Inébranlable', info: 'Huile, EMP et flash le gênent deux fois moins longtemps.' }
+};
 const CARS = {
-  prowler:     { name: 'Rôdeur',     desc: 'L’équilibre entre vitesse et blindage.',                          spd: 1,    armor: 100, steer: 1,    acc: 1,    grip: 1,    mass: 1, wmod: { tag: 'Bien refroidi', info: 'Surchauffe 15 % plus lente.', heat: 0.87 } },
-  scout:       { name: 'Furet',      desc: 'Léger, vif au démarrage, mais fragile et il glisse dans les virages.', spd: 1.0,  armor: 75,  steer: 1.08, acc: 1.06, grip: 0.8, mass: 0.85, wmod: { tag: 'Gâchette rapide', info: 'Cadence +12 % et tourelle +20 %, mais −8 % de dégâts par tir.', rate: 1.12, turn: 1.2, dmg: 0.92 } },
-  interceptor: { name: 'Faucon',     desc: 'La meilleure vitesse de pointe, mais lent à relancer et peu maniable.', spd: 1.02, armor: 85, steer: 0.86, acc: 0.78, grip: 0.95, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
-  drifter:     { name: 'Anguille',   desc: 'Colle à la route et tourne court : la reine des virages, moins rapide en ligne droite.', spd: 0.995, armor: 85, steer: 1.2, acc: 1.05, grip: 1.18, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
-  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.985, armor: 115, steer: 0.95, acc: 1.2, grip: 1, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
-  heavy:       { name: 'Mastodonte', desc: 'Lent mais très blindé, il pousse fort.',                          spd: 0.97, armor: 130, steer: 0.9,  acc: 0.9,  grip: 1.05, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
+  prowler:     { name: 'Rôdeur',     desc: 'Équilibré partout, sans point faible ni point fort marqué.',                          spd: 1,    armor: 100, steer: 1,    acc: 1,    grip: 1,    mass: 1, wmod: { tag: 'Bien refroidi', info: 'Surchauffe 15 % plus lente.', heat: 0.87 } },
+  scout:       { name: 'Furet',      desc: 'Léger et vif : la meilleure relance, mais fragile et il glisse dans les virages.', spd: 0.985,  armor: 75,  steer: 1.1, acc: 1.18, grip: 0.9, mass: 0.85, wmod: { tag: 'Gâchette rapide', info: 'Cadence +12 % et tourelle +20 %, mais −8 % de dégâts par tir.', rate: 1.12, turn: 1.2, dmg: 0.92 } },
+  interceptor: { name: 'Faucon',     desc: 'La plus haute vitesse de pointe, mais lent à relancer et lourd dans les virages serrés.', spd: 1.04, armor: 85, steer: 0.9, acc: 0.8, grip: 0.9, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
+  drifter:     { name: 'Anguille',   desc: 'Colle à la route : la plus rapide en virage, moins vite en ligne droite.', spd: 0.975, armor: 85, steer: 1.15, acc: 1.02, grip: 1.35, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
+  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.98, armor: 115, steer: 0.95, acc: 1.15, grip: 1.05, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
+  heavy:       { name: 'Mastodonte', desc: 'Très blindé et dur à déstabiliser, mais lent à relancer.',                          spd: 0.975, armor: 130, steer: 0.9,  acc: 0.88,  grip: 1.1, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
 };
 // PRIMARY (turret, left click, heats up): damage first.
 // rate: shots/s · dmg per bullet · heat per shot · pellets per shot · spread (rad) · bullet speed · life (s) · turret turn rate (rad/s)
@@ -1109,6 +1121,8 @@ TRACKS.aerodrome.cuts = [[800, 1124, 1, { wide: true, via: [[-230,85],[-300,80],
 TRACKS.port.cuts = [[480,680,1]];
 TRACKS.plateau.cuts = [[950, 1150, 1, { wide: true, via: [[-310,200],[-345,110],[-330,30]], prof: [[0.12,0],[0.4,5.5],[0.47,5.6,'l'],[0.492,7.8,'l'],[0.57,2.5,'l'],[0.85,0]] }]];
 TRACKS.karting.cuts = [[460, 860, 1, { wide: true, via: [[-205,-125],[-235,-105],[-225,-75],[-140,-55],[-110,0],[-190,45],[-160,115]] }]];
+// a service gate (see makeStrips' neighbour in buildTrack) instead of a barricade on one shortcut
+TRACKS.ardoise.svc = [1]; TRACKS.docks.svc = [0]; TRACKS.canyon.svc = [1];
 TRACKS.fourneaux.cuts = [[640, 790, 0.8, { prof: [[0.18, 0], [0.3, 1, 's'], [0.44, 4.3, 'l'], [0.48, 6, 'l'], [0.66, 1.2, 'l'], [0.8, 0, 's']], posts: [0.24, 0.76] }]];
 const TUNNEL_H = 8, DRUM_R = 1.7, SLOPE_G = 11, GRAV_T = 25;
 // eased profile through keys [x, h(, 'l' straight)]
@@ -1145,7 +1159,7 @@ function collideGates(T, c, onWall) {
   if (!T.gates || !T.gates.length) return;
   const g = gateAt(T, c.x, c.z, (c.y || 0) + 0.5, WALL_REACH); if (!g) return;
   const al = (c.x - g.x) * g.tx + (c.z - g.z) * g.tz, s = al >= 0 ? 1 : -1, vn = -(c.vx * g.tx + c.vz * g.tz) * s;
-  if (vn > GATE_RAM) { g.alive = false; g.by = c.id; c.vx *= 0.7; c.vz *= 0.7; return; }   // rammed through
+  if (vn > GATE_RAM && !g.svc) { g.alive = false; g.by = c.id; c.vx *= 0.7; c.vz *= 0.7; return; }   // rammed through
   const pen = WALL_REACH - Math.abs(al); c.x += g.tx * s * pen; c.z += g.tz * s * pen;
   if (vn > 0) { c.vx += g.tx * s * vn * 1.4; c.vz += g.tz * s * vn * 1.4; c.vx *= 0.985; c.vz *= 0.985; if (onWall) onWall(c, vn, c.x - g.tx * s * WALL_REACH, c.z - g.tz * s * WALL_REACH); }
 }
@@ -1234,6 +1248,54 @@ function buildCut(T, a, b, k, spec) {
     for (const p of sc.posts) p.y = sc.H[p.j];
   }
   return sc;
+}
+/* Boost strips: chevrons painted across part of the road. They all look alike; each one only fires
+   under its own condition, written nowhere on screen:
+   wake: another car crossed it less than 2 s before (never for the leader with nobody ahead)
+   clean: taken near top speed, square in its middle, without having touched a wall for 2.5 s
+   chain: right after the strip before it fired for this car (a pair on two bends)
+   slide: taken in a real drift
+   Placed from the road's curvature, the same each time; a twisty circuit gets more wake strips (there,
+   the rear weapons protect whoever leads). */
+const STRIP_LEN = 6, STRIP_HALF = 3.2, STRIP_T = 1.1, STRIP_PUSH = 10;
+function makeStrips(T, def) {
+  const N = T.N, K = trackCurvature(T), out = [];
+  const far = (i, q) => { const d = Math.abs(i - q); return Math.min(d, N - d); };
+  const free = i => far(i, 0) > 60 && PAD_GROUPS.every(g => far(i, g) > 18) && T.cuts.every(sc => far(i, sc.a) > 35 && far(i, sc.b) > 25)
+    && (T.traps || []).every(t => far(i, t.i) > 25) && out.every(o => far(i, o.i) > 40) && (def.drums || []).every(d => far(i, d[0]) > 20);
+  const add = (i, lat, kind, prev) => {
+    i = (i + N) % N; if (out.length >= 6 || !free(i)) return -1;
+    lat = clamp(lat, -C.HALF_W + STRIP_HALF + 0.5, C.HALF_W - STRIP_HALF - 0.5);
+    out.push({ i, lat, kind, prev: prev == null ? -1 : prev, x: T.PX[i] + T.NX[i] * lat, z: T.PZ[i] + T.NZ[i] * lat, y: T.H ? T.H[i] : 0, tx: T.TX[i], tz: T.TZ[i], nx: T.NX[i], nz: T.NZ[i] });
+    return out.length - 1;
+  };
+  // bends: runs of samples tighter than 70 m
+  const bends = []; let st = -1;
+  for (let i = 0; i < N + 1; i++) { const on = K[i % N] > 1 / 70; if (on && st < 0) st = i; if (!on && st >= 0) { if (i - st > 8) bends.push([st, i]); st = -1; } }
+  const inside = j => { const ta = T.tangAng(j), turn = wrapA(T.tangAng((j + 6) % N) - T.tangAng((j - 6 + N) % N)); return Math.sign(turn) * Math.sign(T.NX[j] * Math.cos(ta) - T.NZ[j] * Math.sin(ta)) || 1; };
+  const apex = ([a, b]) => { let m = a; for (let i = a; i < b; i++) if (K[i % N] > K[m % N]) m = i; return m % N; };
+  // the tightest bends: a slide strip at the apex, on the inside
+  const tight = bends.slice().sort((p, q) => K[apex(q)] - K[apex(p)]);
+  for (const bd of tight.slice(0, 2)) { const m = apex(bd); add(m, inside(m) * 4.5, 'slide'); }
+  // a clean strip out of a bend onto a straight, mid-road
+  for (const bd of bends) { if (out.filter(o => o.kind === 'clean').length >= 2) break; const e = bd[1] + 18; if (K[e % N] < 1 / 200) add(e, 0, 'clean'); }
+  // a chain: out of one bend, then out of the next one
+  for (let k = 0; k + 1 < bends.length; k++) {
+    const e1 = bends[k][1] + 10, e2 = bends[k + 1][1] + 10; if (e2 - e1 > 220 || e2 - e1 < 60) continue;
+    const a = add(e1, -inside(bends[k][1] % N) * 3, 'clean'); if (a < 0) continue;
+    if (add(e2, -inside(bends[k + 1][1] % N) * 3, 'chain', a) < 0) out.pop();
+    else break;
+  }
+  // wake strips on the straights (more on a twisty circuit)
+  const twisty = bends.length >= 9;
+  const runs = []; st = -1;
+  for (let i = 0; i < N + 1; i++) { const on = K[i % N] < 1 / 150; if (on && st < 0) st = i; if (!on && st >= 0) { runs.push([st, i]); st = -1; } }
+  runs.sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]));
+  let nw = 0;
+  for (const [a, b] of runs) { if (nw >= (twisty ? 3 : 2) || b - a < 50) break; const lat = ((a * 7) % 3 - 1) * 4; if (add(Math.floor((a + b) / 2), lat, 'wake') >= 0) nw++; }
+  // at least four on every circuit: wake strips where the road is calm enough, spread round the lap
+  for (let k = 0; k < 16 && out.length < 4; k++) { const i = Math.floor(N * ((k * 5) % 16 + 0.5) / 16); if (K[i] < 1 / 90) add(i, ((k % 3) - 1) * 4, 'wake'); }
+  return out;
 }
 function buildTrack(THREE, id) {
   const N = C.N, tid = TRACKS[id] ? id : 'ardoise';
@@ -1354,6 +1416,10 @@ function buildTrack(THREE, id) {
     const w = C.HALF_W * 0.8, lat = side * (C.HALF_W - w / 2 - 0.2);
     T.traps.push({ i, x: PX[i] + NX[i] * lat, z: PZ[i] + NZ[i] * lat, y: H ? H[i] : 0, tx: TX[i], tz: TZ[i], half: w / 2, side, st: 0, t: 0, cd: 0, by: -1 });
   }
+  T.strips = makeStrips(T, def);
+  // service gates: a steel shutter instead of the barricade, that nobody can break; it rolls up for a
+  // few seconds when the race leader drives past the fork, so the ones following can take the lane
+  for (const k of def.svc || []) { const sc = T.cuts[k]; if (sc && sc.gate) { sc.gate.svc = true; sc.gate.trig = sc.a; } }
   const polys = (list, kind) => (list || []).map(pts => {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -1808,6 +1874,12 @@ function mechK(zd) {
           (zd[2] - zd[3]) * 0.16,                                    // pull towards the damaged side (rad/s at speed)
           1 - 0.16 * Math.max(zd[2], zd[3])];                         // grip: bent suspension
 }
+// curvature (1/radius) of the main road at each sample, from the turn of the tangent over ±5 samples
+function trackCurvature(T) {
+  const n = T.PX.length, K = new Float32Array(n), ds = T.SEG || 1.5;
+  for (let i = 0; i < n; i++) K[i] = Math.abs(wrapA(T.tangAng((i + 5) % n) - T.tangAng((i - 5 + n) % n))) / (10 * ds);
+  return K;
+}
 function carPhysics(T, c, ctl, dt, onWall) {
   if (!c.alive) {
     const f = Math.exp(-1.6 * dt); c.vx *= f; c.vz *= f; c.vF *= f; c.vL *= f;
@@ -1820,8 +1892,17 @@ function carPhysics(T, c, ctl, dt, onWall) {
   let vF = c.vx * Math.sin(c.h) + c.vz * Math.cos(c.h);
   const auth = Math.min(1, Math.abs(vF) / 6) * (vF < -0.5 ? -1 : 1);
   const hi = 1 - 0.26 * Math.min(1, Math.abs(vF) / 46);
-  c.h += c.steerSm * 2.3 * (c.steerK || 1) * auth * hi * (ctl.drift ? 1.45 : 1) * (air ? 0.3 : 1) * dt;
   const MK = c.zd ? mechK(c.zd) : null;
+  let yaw = c.steerSm * 2.3 * (c.steerK || 1) * auth * hi * (ctl.drift ? 1.45 : 1) * (air ? 0.3 : 1);
+  if (!air) {
+    // the tyres can only turn the car so hard: at speed the nose follows no tighter than v² / (grip · A_LAT)
+    // (a drift swings the tail round past that: the car slides wide, see the grip below)
+    const offG = c.off ? 1 - 0.45 * c.off : 1;
+    const aLat = C.A_LAT * (c.gripK || 1) * (MK ? MK[3] : 1) * offG * (c.oil > 0 ? 0.5 : 1) * (ctl.drift ? 1.6 : 1);
+    const cap = aLat / Math.max(6, Math.abs(vF));
+    if (Math.abs(yaw) > cap) yaw = Math.sign(yaw) * cap;
+  }
+  c.h += yaw * dt;
   if (MK && !air) c.h += MK[2] * Math.min(1, Math.abs(vF) / 20) * Math.sign(vF) * dt;
   if (c.oil > 0) { c.oil -= dt; c.h += c.oilSpin * dt; }
   c.h = wrapA(c.h);
@@ -1829,28 +1910,34 @@ function carPhysics(T, c, ctl, dt, onWall) {
   vF = c.vx * fx + c.vz * fz;
   let vL = c.vx * sx + c.vz * sz;
   const turbo = !air && ctl.turbo && c.nitro > 0.02 && vF > 2 && ctl.throttle;
+  const strip = c.stripT > 0 && !air; if (c.stripT > 0) c.stripT -= dt;   // a boost strip that fired: a short push, no turbo spent
   if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34 * (c.turboK || 1));
-  else c.nitro = Math.min(1, c.nitro + dt * (c.drifting ? 0.06 : 0.022) * (c.nitroK || 1));
+  else c.nitro = Math.min(1, c.nitro + dt * (c.slideOn ? 0.06 * (c.driftK || 1) : 0.022) * (c.nitroK || 1));   // (a real drift, not a car that just slides)
   const offK = !air && c.off ? c.off : 0;   // semi-open circuit: on the grass, gravel or sand
-  const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1.05 : 1) + (turbo ? 14 : 0)) * c.speedMul * (1 - 0.48 * offK) * (MK ? MK[0] : 1);
-  if (!air && ctl.throttle && vF < maxF) vF += (turbo ? 40 : 26) * (c.accK || 1) * (MK ? MK[1] : 1) * dt;
+  const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1 + 0.05 * ((c.tr && c.tr.draft) || 1) : 1) + (turbo ? 14 : 0) + (strip ? STRIP_PUSH : 0)) * c.speedMul * (1 - 0.48 * offK) * (MK ? MK[0] : 1);
+  // (top speed counts the sideways part too: a car that slides does not go faster than its engine)
+  if (!air && ctl.throttle && Math.hypot(vF, vL) < maxF) vF += (turbo || strip ? 40 : 26) * (c.accK || 1) * (MK ? MK[1] : 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
   vF -= vF * (0.06 + 0.5 * offK) * dt;
-  if (vF > maxF) vF -= (vF - maxF) * 2.2 * dt;
+  { const sp = Math.hypot(vF, vL); if (sp > maxF && vF > 0) { const k = 1 - Math.min(0.5, (sp - maxF) * 2.2 * dt / sp); vF *= k; vL *= k; } }
   let grip = ctl.drift ? 2.2 : 9 * (c.gripK || 1) * (MK ? MK[3] : 1);
   if (ctl.drift) vF -= vF * 0.2 * dt;
   if (offK) grip *= 1 - 0.45 * offK;
   if (c.oil > 0) grip = 0.45;
   if (air) grip = 0.3;
   else if (T.gradAt) vF -= SLOPE_G * T.gradAt(c) * dt;   // slower up the hill, faster down
-  vL *= Math.exp(-grip * dt);
+  // the tyres turn the sideways speed into the car's heading rather than wiping it out (a tyre
+  // scrubs off a part): more grip, less speed lost in a bend (a slide keeps it sideways, and wide)
+  const vL0 = vL; vL *= Math.exp(-grip * dt);
+  if (!air) vF = (vF < 0 ? -1 : 1) * Math.sqrt(vF * vF + (vL0 * vL0 - vL * vL) * 0.65);
   c.vx = fx * vF + sx * vL; c.vz = fz * vF + sz * vL;
   c.px = c.x; c.pz = c.z;
   c.x += c.vx * dt; c.z += c.vz * dt;
   if (ctl.jump && !air && T.jump) { c.vy = 10; c.y = (c.y || 0) + 0.05; c.air = true; }
-  c.vF = vF; c.vL = vL; c.turboOn = turbo;
+  c.vF = vF; c.vL = vL; c.turboOn = turbo || strip;
   c.drifting = Math.abs(vL) > 3.5 && Math.abs(vF) > 9;
+  c.slideOn = c.drifting && !!ctl.drift;
   T.collide(c, onWall, dt);
 }
 // relief: the car follows the road, and leaves it where the road drops away faster than gravity pulls
@@ -2042,7 +2129,7 @@ function createRace(T, opts) {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
       gun: carGun(L), rkt: ROCKETS[L.rocket], ammoB: (CARS[L.car].wmod || {}).ammo || 0, sdmg: (CARS[L.car].wmod || {}).sdmg || 1, item: L.item, maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass, ramK: CARS[L.car].ramK, ramHit: CARS[L.car].ramHit,
-      team: BALL ? (h ? teams.humans[k] : teams.ai[aiN]) : -1, tk: 0, nitroK: BALL ? 3 : 1, rkT: 0,
+      team: BALL ? (h ? teams.humans[k] : teams.ai[aiN]) : -1, tk: 0, nitroK: BALL ? 3 : 1, rkT: 0, tr: CAR_TRAITS[L.car] || {}, driftK: (CAR_TRAITS[L.car] || {}).drift || 1,
       ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0, style: h ? null : AI_STYLE_LIST[(aiN + styleOff) % AI_STYLE_LIST.length], mem: {}, vis: {}, gaze: 0, glance: 0, glanceCd: 2, glanceAt: null, hitBy: null, lapse: 0, slipT: 8 + Math.random() * 8 }
     };
     if (!h) aiN++;
@@ -2148,7 +2235,7 @@ function createRace(T, opts) {
       const dx = Math.sin(yaw) * cp, dy = Math.sin(c.turretPitch), dz = Math.cos(yaw) * cp;
       const h = rayHit(c, mz, dx, dy, dz, g.range, rew || 0);
       c.beamL = h.t; c.beamT = 0.12;
-      if (h.car) { damage(h.car, g.dmg * dmgMul * rewK(h.gap), c); if (Math.random() < 0.35) ev({ e: 'sp', x: r2(h.car.x), y: r2((h.car.y || 0) + 1.2), z: r2(h.car.z), n: 2, s: 4, lz: 1 }); }
+      if (h.car) { R.dk = 'prim'; damage(h.car, g.dmg * dmgMul * rewK(h.gap), c); if (Math.random() < 0.35) ev({ e: 'sp', x: r2(h.car.x), y: r2((h.car.y || 0) + 1.2), z: r2(h.car.z), n: 2, s: 4, lz: 1 }); }
       if (BALL) { const B = R.ball, t = (B.x - mz.x) * dx + (B.y - mz.y) * dy + (B.z - mz.z) * dz; if (t > 0 && t < h.t && (mz.x + dx * t - B.x) ** 2 + (mz.y + dy * t - B.y) ** 2 + (mz.z + dz * t - B.z) ** 2 < C.BALL_R ** 2) { B.vx += dx * 1.6; B.vz += dz * 1.6; B.last = c; c.beamL = t; } }
       return;
     }
@@ -2212,7 +2299,7 @@ function createRace(T, opts) {
       const f = 1 - d / k.radius, imp = k.push * (0.35 + 0.65 * f) / (o.mass || 1);
       o.vx += dx / (d || 1) * imp; o.vz += dz / (d || 1) * imp;
       if (o.teth && o.teth.a === o) o.teth = null;
-      damage(o, k.dmg * (0.5 + 0.5 * f), c);
+      R.dk = 'sec'; damage(o, k.dmg * (0.5 + 0.5 * f), c);
     }
     for (const r of R.rockets) {
       if (r.owner === c || Math.hypot(r.x - c.x, r.z - c.z) > k.radius) continue;
@@ -2242,9 +2329,10 @@ function createRace(T, opts) {
   function pickup(c, p) {
     // race: no hoarding. Ammo refills up to the starting count, the item up to one load.
     const k = c.rkt, rCap = Math.max(1, (ARENA_MODE ? ammoMax(k) : ammoStart(k)) + c.ammoB);
-    if (p.type === 'rocket') { if (c.rockets >= rCap) return false; c.rockets = Math.min(rCap, c.rockets + ammoPad(k)); }
+    const pb = c.tr && c.tr.pad ? 1 : 0;   // (the pad trait: one more rocket, more armour)
+    if (p.type === 'rocket') { if (c.rockets >= rCap + pb) return false; c.rockets = Math.min(rCap + pb, c.rockets + ammoPad(k) + pb); }
     else if (p.type === 'item') { const n = REAR_N[c.item] + (c.rearB || 0), cap = ARENA_MODE ? 2 * n : n; if (c.rearN >= cap) return false; c.rear = c.item; c.rearN = Math.min(cap, c.rearN + n); }
-    else if (p.type === 'repair') { if (c.armor >= c.maxArmor) return false; c.armor = Math.min(c.maxArmor, c.armor + 35); }
+    else if (p.type === 'repair') { if (c.armor >= c.maxArmor) return false; c.armor = Math.min(c.maxArmor, c.armor + 35 + 15 * pb); }
     else if (p.type === 'shield') { if (c.shield >= 45) return false; c.shield = 50; c.shieldT = 15; }
     else return false;
     ev({ e: 'pick', c: c.id, type: p.type, rear: c.rear, n: c.rearN, rk: c.rockets });
@@ -2252,8 +2340,10 @@ function createRace(T, opts) {
   }
   // (px, pz): where it hit, for the mechanical race; without it, the attacker's side, or all round
   function damage(c, amt, src, px, pz) {
+    const dk = R.dk; R.dk = null;   // (what did it: only for the test benches' opts.dmgLog)
     if (BALL || (TRAIN && c.human)) return;
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
+    if (opts.dmgLog && src && src !== c) opts.dmgLog(dk || 'env', amt, src, c);
     if (SURV && src && src !== c && src.side === c.side) return;   // survival: humans together against the AI
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
     if (src && src !== c && c.ai && !c.human) c.ai.hitBy = { id: src.id, t: R.time };   // the AI knows where that came from
@@ -2337,9 +2427,9 @@ function createRace(T, opts) {
   // shortcut barricades: state reset for this race, knocked down by fire or by a car going through
   const GATES = T.gates || [], TRAPS = T.traps || [];
   for (const p of TRAPS) Object.assign(p, { st: 0, t: 0, cd: 0, by: -1 });
-  for (const g of GATES) Object.assign(g, { alive: true, hp: GATE_HP, t: 0, by: -1 });
+  for (const g of GATES) Object.assign(g, { alive: true, hp: GATE_HP, t: 0, by: -1, lastLeadLap: -1 });
   function gateDown(g, by) { g.alive = false; g.hp = 0; g.t = GATE_BACK; g.by = -1; ev({ e: 'gate', i: GATES.indexOf(g), x: r2(g.x), y: r2(g.y), z: r2(g.z), c: by ? by.id : -1 }); }
-  function hitGate(g, dmg, owner) { if (!g.alive || R.phase !== 'race') return; g.hp -= dmg; if (g.hp <= 0) gateDown(g, owner); }
+  function hitGate(g, dmg, owner) { if (!g.alive || g.svc || R.phase !== 'race') return; g.hp -= dmg; if (g.hp <= 0) gateDown(g, owner); }
   // traps: 0 idle, 1 lit (fires in 1 s), 2 burning for 3 s, then 10 s before it can be set off again
   function trapsStep(dt) {
     for (const p of TRAPS) {
@@ -2352,8 +2442,40 @@ function createRace(T, opts) {
       }
     }
   }
+  const STRIPS = T.strips || [];
+  for (const p of STRIPS) { p.lastBy = -1; p.lastT = -99; }
+  function stripsStep() {
+    for (const c of R.cars) {
+      if (!c.alive || c.air) { c.onStrip = -1; continue; }
+      let on = -1;
+      for (let i = 0; i < STRIPS.length; i++) {
+        const p = STRIPS[i], dx = c.x - p.x, dz = c.z - p.z;
+        if (Math.abs(dx * p.tx + dz * p.tz) < STRIP_LEN / 2 && Math.abs(dx * p.nx + dz * p.nz) < STRIP_HALF && Math.abs((c.y || 0) - p.y) < 1.5) { on = i; break; }
+      }
+      if (on >= 0 && c.onStrip !== on && R.phase === 'race') {
+        const p = STRIPS[on], lat = (c.x - p.x) * p.nx + (c.z - p.z) * p.nz;
+        const ok = p.kind === 'wake' ? p.lastBy >= 0 && p.lastBy !== c.id && R.time - p.lastT < 2
+          : p.kind === 'clean' ? c.vF > 0.88 * C.BASE_MAX * (c.spd || 1) && Math.abs(lat) < 1.6 && R.time - (c.wallT || -99) > 2.5
+          : p.kind === 'chain' ? !!c.lastStrip && c.lastStrip.i === p.prev && R.time - c.lastStrip.t < 6
+          : p.kind === 'slide' ? !!c.slideOn : false;
+        if (ok) { c.stripT = STRIP_T; c.lastStrip = { i: on, t: R.time }; ev({ e: 'strip', i: on, c: c.id }); }
+        p.lastBy = c.id; p.lastT = R.time;
+      }
+      c.onStrip = on;
+    }
+  }
+  // service gates: up when the leader passes the fork, for 6 s (and only shut once nobody is under it)
+  let svcLead = null;
   function gatesStep(dt) {
+    if (GATES.some(g => g.svc)) {
+      let L = null; for (const c of R.cars) if (c.alive && !c.finished && (!L || c.progress > L.progress)) L = c;
+      for (const g of GATES) if (g.svc) {
+        if (L && g.alive && R.phase === 'race') { let d = L.idx - g.trig; if (d < -N / 2) d += N; if (d >= 0 && d < 12 && g.lastLeadLap !== Math.floor(L.progress / N)) { g.lastLeadLap = Math.floor(L.progress / N); g.alive = false; g.t = 6; ev({ e: 'gate', i: GATES.indexOf(g), x: r2(g.x), y: r2(g.y), z: r2(g.z), c: -1, svc: 1 }); } }
+      }
+      svcLead = L;
+    }
     for (const g of GATES) {
+      if (g.svc) { if (!g.alive && (g.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - g.x, c.z - g.z) > 6)) { g.alive = true; ev({ e: 'gate', i: GATES.indexOf(g), up: 1 }); } continue; }
       if (!g.alive && g.by >= 0) { const c = R.cars[g.by]; gateDown(g, c); if (c) damage(c, 8, null); continue; }   // rammed through (the collision flagged it)
       if (!g.alive && (g.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - g.x, c.z - g.z) > 9)) { g.alive = true; g.hp = GATE_HP; ev({ e: 'gate', i: GATES.indexOf(g), up: 1 }); }
     }
@@ -2395,6 +2517,7 @@ function createRace(T, opts) {
   // ---------- physics (shared with client-side prediction) ----------
   const WALL_MIN = ARENA_MODE ? 15 : 9, WALL_K = ARENA_MODE ? 0.3 : 0.6;
   function onWall(c, vn, wx, wz) {
+    if (vn > 3) c.wallT = R.time;
     if (vn > WALL_MIN) {
       damage(c, (vn - WALL_MIN) * WALL_K, null, wx, wz);
       ev({ e: 'sp', x: r2(wx), y: r2((c.y || 0) + 1), z: r2(wz), n: 10, s: 9 });
@@ -2402,24 +2525,24 @@ function createRace(T, opts) {
     } else if (vn > 2 && Math.random() < 0.3) ev({ e: 'sp', x: r2(wx), y: r2((c.y || 0) + 0.8), z: r2(wz), n: 2, s: 5 });
   }
   const stepCar = (c, ctl, dt) => carPhysics(T, c, ctl, dt, onWall);
-  const crash = (c, amt, src, imp) => { if (opts.crashLog) opts.crashLog.push({ car: c.loadout.car, by: src.loadout.car, amt, imp }); damage(c, amt, src); };
+  const crash = (c, amt, src, imp) => { if (opts.crashLog) opts.crashLog.push({ car: c.loadout.car, by: src.loadout.car, amt, imp }); R.dk = 'ram'; damage(c, amt, src); };
   // turbo earned by driving well: slipstream behind a car, a near miss when overtaking, a long drift
   function driveBonuses(dt) {
     const cars = R.cars;
     for (const a of cars) {
       a.draft = 0; if (a.nearT > 0) a.nearT -= dt; if (a.sayT > 0) a.sayT -= dt;
       if (!a.alive) continue;
-      const sp = Math.hypot(a.vx, a.vz), fx = Math.sin(a.h), fz = Math.cos(a.h);
+      const sp = Math.hypot(a.vx, a.vz), fx = Math.sin(a.h), fz = Math.cos(a.h), tr = a.tr || {}, dk = tr.draft || 1, dReach = 16 + 8 * (dk - 1);
       if (sp > 18) for (const b of cars) {
         if (b === a || !b.alive || Math.abs((a.y || 0) - (b.y || 0)) > 2) continue;
         const rx = b.x - a.x, rz = b.z - a.z, ahead = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
-        if (ahead > 4 && ahead < 16 && side < 1.8) a.draft = 1;
+        if (ahead > 4 && ahead < dReach && side < 1.8 + 0.4 * (dk - 1)) a.draft = 1;
         if (Math.abs(ahead) < 2.5 && side > 2.4 && side < 3.4 && sp - Math.hypot(b.vx, b.vz) > 6 && !(a.nearT > 0)) {
-          a.nitro = Math.min(1, a.nitro + 0.12); a.nearT = 2; ev({ e: 'boost', c: a.id, k: 'near' });
+          a.nitro = Math.min(1, a.nitro + 0.12 * (tr.near || 1)); a.nearT = 2; ev({ e: 'boost', c: a.id, k: 'near' });
         }
       }
-      if (a.draft) { a.nitro = Math.min(1, a.nitro + dt * 0.09); a.draftT = (a.draftT || 0) + dt; } else a.draftT = 0;
-      a.driftT = a.drifting ? (a.driftT || 0) + dt : 0;
+      if (a.draft) { a.nitro = Math.min(1, a.nitro + dt * 0.09 * dk); a.draftT = (a.draftT || 0) + dt; } else a.draftT = 0;
+      a.driftT = a.slideOn ? (a.driftT || 0) + dt : 0;
       if (!(a.sayT > 0)) {
         if (a.draftT > 1.2) { ev({ e: 'boost', c: a.id, k: 'draft' }); a.sayT = 8; }
         else if (a.driftT > 1.2) { ev({ e: 'boost', c: a.id, k: 'drift' }); a.sayT = 8; }
@@ -2441,6 +2564,8 @@ function createRace(T, opts) {
       const jj = -1.3 * rv;
       a.vx -= nx * jj * wa; a.vz -= nz * jj * wa; b.vx += nx * jj * wb; b.vz += nz * jj * wb;
       const imp = -rv;
+      // the ram trait: a hit it lands (it drives into the other) fills its turbo
+      if (imp > 3) for (const [p, q, sg] of [[a, b, 1], [b, a, -1]]) if (p.tr && p.tr.ram && p.alive && ((p.vx * nx + p.vz * nz) * sg) > 2) p.nitro = Math.min(1, p.nitro + 0.05 * Math.min(2, imp / 6));
       if (imp > 3) {
         const mx = hit.x, mz = hit.z;
         ev({ e: 'sp', x: r2(mx), y: r2((a.y || 0) + 1), z: r2(mz), n: Math.min(14, imp | 0), s: 7 });
@@ -2506,9 +2631,11 @@ function createRace(T, opts) {
       if (a.cut == null) T.cuts.forEach((sc, k) => {
         let ahead = sc.a - c.idx; if (ahead < 0) ahead += N;
         const key = lap * 10 + k;
-        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; const gt = sc.gate; if (Math.random() < (sc.wide ? 0.5 : opts.cutRate != null ? opts.cutRate : 0.3 + 0.3 * D.aggr) * (gt && gt.alive ? 0.5 : 1)) a.cut = k; /* a standing barricade: fewer try, and they go through it flat out */ }
+        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; const gt = sc.gate; if (Math.random() < (sc.wide ? 0.5 : opts.cutRate != null ? opts.cutRate : 0.3 + 0.3 * D.aggr) * (gt && gt.alive ? (gt.svc ? 0 : 0.5) : 1)) a.cut = k; /* a standing barricade: fewer try, and they go through it flat out */ }
       });
-      else {
+      // ran wide into a shortcut's mouth without meaning to: take it rather than fight its walls
+      if (a.cut == null && c.dirt) { const h = T.inCut(c.x, c.z, 0); if (h && h.o < 2 && !(h.sc.gate && h.sc.gate.alive)) a.cut = T.cuts.indexOf(h.sc); }
+      if (a.cut != null) {
         const sc = T.cuts[a.cut]; let into = c.idx - sc.a; if (into < -N / 2) into += N;
         if (into > (sc.b - sc.a) - 6 || into < -90) a.cut = null;
       }
@@ -2546,6 +2673,13 @@ function createRace(T, opts) {
         }
         // a driving mistake: drifts wide
         if (a.lapse > 0) lane += a.lapseDir * 3;
+        // passing a shortcut it does not take: keep off the side its mouth opens on
+        for (const k of T.cuts) {
+          let into2 = c.idx - k.a; if (into2 < -N / 2) into2 += N; if (into2 > N / 2) into2 -= N;
+          if (into2 < -40 || into2 > 50) continue;
+          if (k.mouth === undefined) { const m = Math.min(k.M - 1, 12); k.mouth = Math.sign(T.lateral(k.PX[m], k.PZ[m], T.nearest(k.PX[m], k.PZ[m], k.a))) || 1; }
+          if (lane * k.mouth > 2) lane = 2 * k.mouth;
+        }
       }
       tx = T.PX[ti] + T.NX[ti] * lane; tz = T.PZ[ti] + T.NZ[ti] * lane;
     }
@@ -2562,10 +2696,13 @@ function createRace(T, opts) {
     }
     if (c.finished) mul *= 0.65;
     c.speedMul += (mul - c.speedMul) * Math.min(1, dt);
-    const targetSpd = C.BASE_MAX * (c.spd || 1) * c.speedMul * (1 - Math.min(0.4, bend * D.corner)) + (a.lapse > 0 ? 8 : 0);
-    ctl.steer = clamp(diff * 3, -1, 1);
+    let targetSpd = C.BASE_MAX * (c.spd || 1) * c.speedMul;
+    if (sc && into > -14) targetSpd *= 1 - Math.min(0.4, bend * D.corner);
+    else targetSpd = Math.min(targetSpd, aiCornerSpeed(c, D));
+    targetSpd += a.lapse > 0 ? 8 : 0;
+    ctl.steer = clamp(diff * 1.5 / (c.steerK || 1), -1, 1);   // (gentle: a twitchy hand weaves and scrubs speed off)
     ctl.throttle = spd < targetSpd;
-    ctl.brake = spd > targetSpd + 7;
+    ctl.brake = spd > targetSpd + 3;
     ctl.drift = bend > 0.85 && spd > 22 && Math.abs(diff) > 0.25;
     // turbo: the good drivers save it for the straights, the recruits fire it off at random
     ctl.turbo = bend < 0.15 && c.nitro > 0.45 && (D.line >= 0.6 ? bend < 0.08 || c.nitro > 0.9 : Math.sin(R.time * 0.7 + a.seed) > 0.2);
@@ -2579,6 +2716,18 @@ function createRace(T, opts) {
     if (!armed || c.finished || R.raceTime < ARM) { c.aimYaw = c.h; c.aimPitch = 0; return ctl; }
     aiCombat(c, dt);
     return ctl;
+  }
+  // the fastest a car can go now and still make every bend ahead (its own grip, braking ~ 34 m/s²);
+  // the line across the road opens a bend up, the more so for the good drivers
+  function aiCornerSpeed(c, D) {
+    const K = T.curv || (T.curv = trackCurvature(T)), ds = T.SEG || 1.5, aL = C.A_LAT * (c.gripK || 1) * (c.zd ? mechK(c.zd)[3] : 1) * (D.lat || 0.9);
+    let v = 1e9;
+    for (let s = 0; s * ds < 150; s += 2) {
+      const k = K[(c.idx + s) % N], r = 1 / Math.max(k, 1e-4) + 6 * D.line;
+      const vs = Math.sqrt(aL * r + 68 * s * ds);
+      if (vs < v) v = vs;
+    }
+    return v;
   }
   // ---------- AI perception ----------
   // An AI sees what a driver would: the cars in a cone ahead of where it looks (its gaze is its heading,
@@ -2927,8 +3076,8 @@ function createRace(T, opts) {
       if (o === q.owner || !o.alive) continue;
       const d = Math.hypot(o.x - q.x, o.z - q.z, (o.y || 0) + 1 - q.y);
       if (d > k.radius) continue;
-      o.stunT = Math.max(o.stunT, k.stun * (1 - 0.5 * d / k.radius)); o.shield = 0; o.shieldT = 0; o.turboOn = false;
-      damage(o, k.dmg, q.owner);
+      o.stunT = Math.max(o.stunT, k.stun * (1 - 0.5 * d / k.radius) * ((o.tr && o.tr.resist) || 1)); o.shield = 0; o.shieldT = 0; o.turboOn = false;
+      R.dk = 'sec'; damage(o, k.dmg, q.owner);
       ev({ e: 'stun', c: o.id });
     }
     ev({ e: 'emp', x: r2(q.x), y: r2(q.y), z: r2(q.z), r: k.radius });
@@ -2941,7 +3090,7 @@ function createRace(T, opts) {
       const facing = (dx * Math.sin(o.h) + dz * Math.cos(o.h)) / (d || 1);
       if (facing < 0.1 && d > 6) continue;
       const t = 2.5 * clamp(1.15 - d / 34, 0.3, 1);
-      o.blindT = Math.max(o.blindT, t);
+      o.blindT = Math.max(o.blindT, t * ((o.tr && o.tr.resist) || 1));
       if (!o.human) o.ai.blind = Math.max(o.ai.blind, t);
     }
     ev({ e: 'flash', x: r2(q.x), y: r2(q.y), z: r2(q.z) });
@@ -2962,12 +3111,12 @@ function createRace(T, opts) {
         if (landed) q.y = fl + 0.25;
         if (T.blocked(q, q.y)) { q.x = ox; q.z = oz; q.vx *= -0.5; q.vz *= -0.5; }
         const o = hitCar(q, 7);
-        if (o || landed || q.life <= 0) { explode(q.x, q.z, q.owner, q.dmg, q.radius, o, q.y - 0.5, true); done = true; }
+        if (o || landed || q.life <= 0) { R.dk = 'prim'; explode(q.x, q.z, q.owner, q.dmg, q.radius, o, q.y - 0.5, true); done = true; }
       } else if (q.type === 'sticky') {
         if (q.on) {   // stuck on a car: ride with it
           if (q.on.alive) { q.x = q.on.x + q.ox; q.z = q.on.z + q.oz; q.y = (q.on.y || 0) + 1.3; }
-          if (q.fuse !== undefined && (q.fuse -= dt) <= 0) { explode(q.x, q.z, q.owner, q.k.dmg * q.owner.sdmg, q.k.radius, q.on.alive ? q.on : null, q.y - 1); done = true; }
-        } else if (q.ground) { if ((q.fuse -= dt) <= 0) { explode(q.x, q.z, q.owner, q.k.dmg * q.owner.sdmg, q.k.radius, null, q.y); done = true; } }
+          if (q.fuse !== undefined && (q.fuse -= dt) <= 0) { R.dk = 'sec'; explode(q.x, q.z, q.owner, q.k.dmg * q.owner.sdmg, q.k.radius, q.on.alive ? q.on : null, q.y - 1); done = true; }
+        } else if (q.ground) { if ((q.fuse -= dt) <= 0) { R.dk = 'sec'; explode(q.x, q.z, q.owner, q.k.dmg * q.owner.sdmg, q.k.radius, null, q.y); done = true; } }
         else {
           q.vy -= 6 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
           const o = hitCar(q, 4.4);
@@ -2978,7 +3127,7 @@ function createRace(T, opts) {
         q.x += q.vx * dt; q.z += q.vz * dt; hug(q, q.hov, dt);
         const o = hitCar(q, 4.4);
         if (o) {
-          damage(o, q.k.dmg, q.owner);
+          R.dk = 'sec'; damage(o, q.k.dmg, q.owner);
           if (q.owner.alive) { q.owner.teth = { b: o, t: q.k.tether, len: Math.max(6, Math.hypot(o.x - q.owner.x, o.z - q.owner.z) * 0.5) }; ev({ e: 'hook', c: q.owner.id, t: o.id }); }
           done = true;
         } else if (q.life <= 0 || T.blocked(q, q.y)) done = true;
@@ -2997,10 +3146,10 @@ function createRace(T, opts) {
             if (d > k.radius || d < 0.5 || Math.abs((o.y || 0) - (q.y - 1.5)) > 4) continue;
             const a = k.pull * (1 - d / k.radius) * (0.5 + 0.5 / (o.mass || 1));
             o.vx += dx / d * a * dt; o.vz += dz / d * a * dt;
-            if (d < 5) damage(o, 14 * dt, q.owner);
+            if (d < 5) { R.dk = 'sec'; damage(o, 14 * dt, q.owner); }
           }
           for (const r of R.rockets) { const dx = q.x - r.x, dz = q.z - r.z, d = Math.hypot(dx, dz); if (d < k.radius && d > 0.5) { r.vx += dx / d * 40 * dt; r.vz += dz / d * 40 * dt; r.h = Math.atan2(r.vx, r.vz); } }
-          if (q.life <= 0) { explode(q.x, q.z, q.owner, k.dmg * q.owner.sdmg, 8, null, q.y - 1.5); done = true; }
+          if (q.life <= 0) { R.dk = 'sec'; explode(q.x, q.z, q.owner, k.dmg * q.owner.sdmg, 8, null, q.y - 1.5); done = true; }
         }
       } else if (q.type === 'flash') {
         q.vy -= 18 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt;
@@ -3016,7 +3165,7 @@ function createRace(T, opts) {
       if (c.stunT > 0) c.stunT -= dt;
       if (c.blindT > 0) c.blindT -= dt;
       if (c.beamT > 0) { c.beamT -= dt; if (c.beamT <= 0) c.beamL = 0; }
-      if (c.burnT > 0) { c.burnT -= dt; if (c.alive) damage(c, (c.burnBy && c.burnBy.gun.burn || 6) * dt, c.burnBy); }
+      if (c.burnT > 0) { c.burnT -= dt; if (c.alive) { R.dk = 'prim'; damage(c, (c.burnBy && c.burnBy.gun.burn || 6) * dt, c.burnBy); } }
       const th = c.teth;
       if (th) {
         const o = th.b; th.t -= dt;
@@ -3078,6 +3227,7 @@ function createRace(T, opts) {
     carCollisions();
     driveBonuses(dt);
     if (GATES.length) gatesStep(dt);
+    if (STRIPS.length) stripsStep();
     if (TRAPS.length) trapsStep(dt);
     if (BOUNTY && R.phase === 'race') {
       // the target: the clear leader (30 points and 10 ahead of the next); it stays on them while they lead
@@ -3126,7 +3276,7 @@ function createRace(T, opts) {
           if (qx * qx + qz * qz < (b.fire ? 4.4 : 2.7) && ry > (b.fire ? -0.4 : 0.1) && ry < 2.5) {
             if (b.fire && !BALL) { c.burnT = b.fire.burnT; c.burnBy = b.owner; }
             if (BALL) { const k = b.dmg * 0.2 / (c.mass || 1) / (Math.hypot(b.vx, b.vz) || 1); c.vx += b.vx * k; c.vz += b.vz * k; }
-            damage(c, b.dmg * clamp(1 - 0.5 * (gap - REW_FULL) / (REW_HALF - REW_FULL), 0.5, 1), b.owner, b.x, b.z); hit = spark = true; hc = [c.id, qx, qy - cy, qz]; b.x = cx + qx; b.y = qy; b.z = cz + qz; break; }
+            R.dk = 'prim'; damage(c, b.dmg * clamp(1 - 0.5 * (gap - REW_FULL) / (REW_HALF - REW_FULL), 0.5, 1), b.owner, b.x, b.z); hit = spark = true; hc = [c.id, qx, qy - cy, qz]; b.x = cx + qx; b.y = qy; b.z = cz + qz; break; }
         }
       }
       if (!hit && BALL) {
@@ -3176,7 +3326,7 @@ function createRace(T, opts) {
       if (!boom) for (const br of R.barrels) if (br.alive && Math.abs(br.y + 0.7 - r.y) < 1.2 && (r.x - br.x) ** 2 + (r.z - br.z) ** 2 < 1.5) { boom = true; break; }
       if (!boom && BALL && (R.ball.x - r.x) ** 2 + (R.ball.z - r.z) ** 2 + (R.ball.y - r.y) ** 2 < (C.BALL_R + 0.8) ** 2) boom = true;
       if (!boom && T.blocked(r, r.y)) boom = true;
-      if (boom) { R.rockets.splice(i, 1); explode(r.x, r.z, r.owner, r.dmg, r.radius, direct, r.y - 1, r.mini); }
+      if (boom) { R.rockets.splice(i, 1); R.dk = 'sec'; explode(r.x, r.z, r.owner, r.dmg, r.radius, direct, r.y - 1, r.mini); }
     }
     stepProj(dt);
     stepEffects(dt);
@@ -3186,7 +3336,7 @@ function createRace(T, opts) {
       m.arm -= dt; m.life -= dt;
       let boom = m.life <= 0;
       if (m.arm <= 0 && !boom) for (const c of R.cars) { if ((c.x - m.x) ** 2 + (c.z - m.z) ** 2 < 5.8 && Math.abs((c.y || 0) - m.y) < 1.5) { boom = true; break; } }
-      if (boom) { R.mines.splice(i, 1); explode(m.x, m.z, m.owner, 30, 5.5, null, m.y); }
+      if (boom) { R.mines.splice(i, 1); R.dk = 'mine'; explode(m.x, m.z, m.owner, 30, 5.5, null, m.y); }
     }
     // oil
     for (let i = R.slicks.length - 1; i >= 0; i--) {
@@ -3196,8 +3346,9 @@ function createRace(T, opts) {
       for (const c of R.cars) {
         if (!c.alive || (c === s.owner && s.safe > 0)) continue;
         if ((c.x - s.x) ** 2 + (c.z - s.z) ** 2 < 13 && Math.abs((c.y || 0) - s.y) < 1.5 && !c.air) {
-          if (c.oil <= 0) { c.oilSpin = (Math.random() < 0.5 ? -1 : 1) * rnd(1.6, 2.6); ev({ e: 'oil', c: c.id }); }
-          c.oil = 0.9;
+          const rs = (c.tr && c.tr.resist) || 1;
+          if (c.oil <= 0) { c.oilSpin = (Math.random() < 0.5 ? -1 : 1) * rnd(1.6, 2.6) * rs; ev({ e: 'oil', c: c.id }); }
+          c.oil = 0.9 * rs;
         }
       }
     }
@@ -3449,7 +3600,7 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
 </script>
 <script>
@@ -4536,7 +4687,18 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
       const l = new THREE.Mesh(capGeo, lampMat); l.position.set(p.x, py + 2.9, p.z); trackRoot.add(l);
     }
     // the barricade across the mouth: steel posts, timber planks, hazard boards (kept out of the merge: it falls and comes back)
-    if (sc.gate) {
+    if (sc.gate && sc.gate.svc) {
+      // service gate: a steel roller shutter in a frame, with a lamp on top (it rolls up for a few seconds)
+      const g = sc.gate, grp = new THREE.Group(); grp.position.set(g.x, g.y, g.z); grp.rotation.y = Math.atan2(g.tx, g.tz); grp.userData.live = true;
+      const W = g.half * 2, shut = stdMat({ color: 0x8a9096, roughness: 0.45, metalness: 0.6 });
+      const part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; grp.add(o); };
+      for (const x of [-g.half - 0.2, g.half + 0.2]) part(new THREE.BoxGeometry(0.4, 3.4, 0.5), steel, x, 1.7, 0);
+      part(new THREE.BoxGeometry(W + 0.8, 0.5, 0.6), steel, 0, 3.4, 0);
+      for (let k = 0; k < 7; k++) part(new THREE.BoxGeometry(W, 0.4, 0.08), shut, 0, 0.25 + k * 0.42, 0.02 * (k % 2));
+      part(new THREE.BoxGeometry(W * 0.9, 0.3, 0.1), bandMat, 0, 2.95, 0.08);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3a20 })); lamp.position.set(0, 3.85, 0); grp.add(lamp);
+      trackRoot.add(grp); (Tk.gateObjs || (Tk.gateObjs = []))[Tk.gates.indexOf(g)] = grp;
+    } else if (sc.gate) {
       const g = sc.gate, grp = new THREE.Group(); grp.position.set(g.x, g.y, g.z); grp.rotation.y = Math.atan2(g.tx, g.tz); grp.userData.live = true;
       const tex = propTex(), plank = stdMat({ map: tex.plank, roughness: 0.9 }), W = g.half * 2;
       const part = (geo, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = o.receiveShadow = true; grp.add(o); };
@@ -4664,6 +4826,26 @@ beamMat.userData.inkKeep = true;
 const holoMats = {};
 for (const t of PAD_TYPES) { holoMats[t] = new THREE.MeshBasicMaterial({ map: holoTexs[t], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); holoMats[t].userData.inkKeep = true; }
 const holoGeo = new THREE.PlaneGeometry(3, 3.75);
+// boost strips: yellow chevrons on dark steel, pointing the way; they all look alike (each has its own hidden condition)
+const stripTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const g = cv.getContext('2d');
+  g.fillStyle = '#1b1d20'; g.fillRect(0, 0, 128, 256);
+  g.fillStyle = '#ffb21e';
+  for (let k = 0; k < 4; k++) { const y = 230 - k * 62; g.beginPath(); g.moveTo(8, y); g.lineTo(64, y - 44); g.lineTo(120, y); g.lineTo(120, y - 18); g.lineTo(64, y - 62); g.lineTo(8, y - 18); g.closePath(); g.fill(); }
+  g.fillStyle = '#ffb21e'; g.fillRect(0, 0, 6, 256); g.fillRect(122, 0, 6, 256);
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+})();
+const stripGeo = new THREE.PlaneGeometry(S.STRIP_HALF * 2, S.STRIP_LEN);
+function buildStrips(Tk, root) {
+  Tk.stripObjs = (Tk.strips || []).map(p => {
+    const m = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ map: stripTex, color: 0xb0a080, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.position.set(p.x, p.y + 0.05, p.z); m.rotation.order = 'YXZ'; m.rotation.set(-PI / 2, Math.atan2(p.tx, p.tz) + PI, 0);   // flat, chevrons pointing along the road
+    m.userData.flash = 0; root.add(m); return m;
+  });
+}
+function stripsTick(dt) {
+  for (const m of MAP.stripObjs || []) { if (m.userData.flash > 0) { m.userData.flash -= dt; m.material.color.setRGB(1 + 2 * m.userData.flash, 1 + 1.5 * m.userData.flash, 0.6 + m.userData.flash); } else if (m.userData.flash > -1) { m.userData.flash = -2; m.material.color.setHex(0xb0a080); } }
+}
 function buildPads(list, root, rot) {
   const im = {}, holo = {}, glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: radialTex, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, list.length));
   const beam = new THREE.InstancedMesh(beamGeo, beamMat, Math.max(1, list.length)); beam.count = list.length;
@@ -4726,6 +4908,7 @@ function aimProxy(Tk) {
 for (const id in TRK) {
   const root = new THREE.Group(); root.visible = id === 'ardoise'; scene.add(root); allRoots.push(root);
   buildTrackScenery(TRK[id], root);
+  buildStrips(TRK[id], root);
   trackSet[id] = { root, pads: buildPads(TRK[id].pads, root, p => TRK[id].tangAng(p.gi) + PI), aimMeshes: TRK[id].H ? aimProxy(TRK[id]) : [] };
 }
 useTrack(T); trackRoot = trackSet.ardoise.root;
@@ -6521,6 +6704,8 @@ function renderGarage() {
   const dps = g => g.dmg * g.pellets * g.rate + (g.burn || 0) * 0.6, range = g => g.kind === 'beam' ? g.range : g.kind === 'grenade' ? 58 : g.speed * g.life;
   const note = (id, tag, txt) => { const el = $(id); el.textContent = ''; if (tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = tag + ' · '; el.appendChild(b); } el.appendChild(document.createTextNode(txt)); };
   note('gCarDesc', '', car.desc + ' ');
+  const ctr = S.CAR_TRAITS[loadout.car];
+  if (ctr && ctr.tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = 'Pilotage : ' + ctr.tag + '. '; $('gCarDesc').append(b, document.createTextNode(ctr.info + ' ')); }
   if (wm.tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = 'Armement : ' + wm.tag + '. '; $('gCarDesc').append(b, document.createTextNode(wm.info)); }
   note('gGunDesc', S.W_NAMES[gun.w] + ' · ' + S.MOUNTS[gun.mount], gun.desc);
   note('gRocketDesc', S.W_NAMES[rk.w], rk.desc);
@@ -7136,7 +7321,13 @@ function handleEvent(e) {
     case 'gate': {
       const grp = MAP.gateObjs && MAP.gateObjs[e.i]; if (MAP.gates && MAP.gates[e.i]) MAP.gates[e.i].alive = !!e.up;
       if (grp) grp.visible = !!e.up;
+      if (!e.up && e.svc) { sfx.pickup && sfx.pickup(); break; }   // the service gate rolls up (it is never broken)
       if (!e.up) { debris.burst(e.x, e.y + 1, e.z, 16, 1.2, [0x6a4c30, 0x82603e, 0x3a3e45, 0xd8a41e]); sfx.boom && sfx.boom(e.x, e.z, 0.6); if (e.c >= 0 && mine(e.c)) feed('Barricade enfoncée : raccourci ouvert', 'good'); }
+      break;
+    }
+    case 'strip': {
+      const st = MAP.stripObjs && MAP.stripObjs[e.i]; if (st) st.userData.flash = 0.6;
+      if (mine(e.c)) { feed('Accélération !', 'good'); sfx.pickup && sfx.pickup(); }
       break;
     }
     case 'boost': if (mine(e.c)) feed(e.k === 'near' ? 'Frôlé ! Turbo +12 %' : e.k === 'draft' ? 'Aspiration : vitesse et turbo en hausse' : 'Belle glisse : le turbo se recharge', 'good'); break;
@@ -9688,6 +9879,7 @@ function frame(now) {
   watch.ph(3);
   updateVisuals(dt, time);
   ruleFx.frame(dt, time);
+  if (MODE === 'race') stripsTick(dt);
   watch.ph(4);
   if (!rp) { updateBall(dt); updateCamera(dt, time); }
   replay.record();

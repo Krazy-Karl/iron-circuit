@@ -1925,7 +1925,18 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
       const l = new THREE.Mesh(capGeo, lampMat); l.position.set(p.x, py + 2.9, p.z); trackRoot.add(l);
     }
     // the barricade across the mouth: steel posts, timber planks, hazard boards (kept out of the merge: it falls and comes back)
-    if (sc.gate) {
+    if (sc.gate && sc.gate.svc) {
+      // service gate: a steel roller shutter in a frame, with a lamp on top (it rolls up for a few seconds)
+      const g = sc.gate, grp = new THREE.Group(); grp.position.set(g.x, g.y, g.z); grp.rotation.y = Math.atan2(g.tx, g.tz); grp.userData.live = true;
+      const W = g.half * 2, shut = stdMat({ color: 0x8a9096, roughness: 0.45, metalness: 0.6 });
+      const part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; grp.add(o); };
+      for (const x of [-g.half - 0.2, g.half + 0.2]) part(new THREE.BoxGeometry(0.4, 3.4, 0.5), steel, x, 1.7, 0);
+      part(new THREE.BoxGeometry(W + 0.8, 0.5, 0.6), steel, 0, 3.4, 0);
+      for (let k = 0; k < 7; k++) part(new THREE.BoxGeometry(W, 0.4, 0.08), shut, 0, 0.25 + k * 0.42, 0.02 * (k % 2));
+      part(new THREE.BoxGeometry(W * 0.9, 0.3, 0.1), bandMat, 0, 2.95, 0.08);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3a20 })); lamp.position.set(0, 3.85, 0); grp.add(lamp);
+      trackRoot.add(grp); (Tk.gateObjs || (Tk.gateObjs = []))[Tk.gates.indexOf(g)] = grp;
+    } else if (sc.gate) {
       const g = sc.gate, grp = new THREE.Group(); grp.position.set(g.x, g.y, g.z); grp.rotation.y = Math.atan2(g.tx, g.tz); grp.userData.live = true;
       const tex = propTex(), plank = stdMat({ map: tex.plank, roughness: 0.9 }), W = g.half * 2;
       const part = (geo, m, x, y, z, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.z = rz; o.castShadow = o.receiveShadow = true; grp.add(o); };
@@ -2053,6 +2064,26 @@ beamMat.userData.inkKeep = true;
 const holoMats = {};
 for (const t of PAD_TYPES) { holoMats[t] = new THREE.MeshBasicMaterial({ map: holoTexs[t], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); holoMats[t].userData.inkKeep = true; }
 const holoGeo = new THREE.PlaneGeometry(3, 3.75);
+// boost strips: yellow chevrons on dark steel, pointing the way; they all look alike (each has its own hidden condition)
+const stripTex = (() => {
+  const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const g = cv.getContext('2d');
+  g.fillStyle = '#1b1d20'; g.fillRect(0, 0, 128, 256);
+  g.fillStyle = '#ffb21e';
+  for (let k = 0; k < 4; k++) { const y = 230 - k * 62; g.beginPath(); g.moveTo(8, y); g.lineTo(64, y - 44); g.lineTo(120, y); g.lineTo(120, y - 18); g.lineTo(64, y - 62); g.lineTo(8, y - 18); g.closePath(); g.fill(); }
+  g.fillStyle = '#ffb21e'; g.fillRect(0, 0, 6, 256); g.fillRect(122, 0, 6, 256);
+  const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
+})();
+const stripGeo = new THREE.PlaneGeometry(S.STRIP_HALF * 2, S.STRIP_LEN);
+function buildStrips(Tk, root) {
+  Tk.stripObjs = (Tk.strips || []).map(p => {
+    const m = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ map: stripTex, color: 0xb0a080, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.position.set(p.x, p.y + 0.05, p.z); m.rotation.order = 'YXZ'; m.rotation.set(-PI / 2, Math.atan2(p.tx, p.tz) + PI, 0);   // flat, chevrons pointing along the road
+    m.userData.flash = 0; root.add(m); return m;
+  });
+}
+function stripsTick(dt) {
+  for (const m of MAP.stripObjs || []) { if (m.userData.flash > 0) { m.userData.flash -= dt; m.material.color.setRGB(1 + 2 * m.userData.flash, 1 + 1.5 * m.userData.flash, 0.6 + m.userData.flash); } else if (m.userData.flash > -1) { m.userData.flash = -2; m.material.color.setHex(0xb0a080); } }
+}
 function buildPads(list, root, rot) {
   const im = {}, holo = {}, glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: radialTex, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, list.length));
   const beam = new THREE.InstancedMesh(beamGeo, beamMat, Math.max(1, list.length)); beam.count = list.length;
@@ -2115,6 +2146,7 @@ function aimProxy(Tk) {
 for (const id in TRK) {
   const root = new THREE.Group(); root.visible = id === 'ardoise'; scene.add(root); allRoots.push(root);
   buildTrackScenery(TRK[id], root);
+  buildStrips(TRK[id], root);
   trackSet[id] = { root, pads: buildPads(TRK[id].pads, root, p => TRK[id].tangAng(p.gi) + PI), aimMeshes: TRK[id].H ? aimProxy(TRK[id]) : [] };
 }
 useTrack(T); trackRoot = trackSet.ardoise.root;
@@ -3910,6 +3942,8 @@ function renderGarage() {
   const dps = g => g.dmg * g.pellets * g.rate + (g.burn || 0) * 0.6, range = g => g.kind === 'beam' ? g.range : g.kind === 'grenade' ? 58 : g.speed * g.life;
   const note = (id, tag, txt) => { const el = $(id); el.textContent = ''; if (tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = tag + ' · '; el.appendChild(b); } el.appendChild(document.createTextNode(txt)); };
   note('gCarDesc', '', car.desc + ' ');
+  const ctr = S.CAR_TRAITS[loadout.car];
+  if (ctr && ctr.tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = 'Pilotage : ' + ctr.tag + '. '; $('gCarDesc').append(b, document.createTextNode(ctr.info + ' ')); }
   if (wm.tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = 'Armement : ' + wm.tag + '. '; $('gCarDesc').append(b, document.createTextNode(wm.info)); }
   note('gGunDesc', S.W_NAMES[gun.w] + ' · ' + S.MOUNTS[gun.mount], gun.desc);
   note('gRocketDesc', S.W_NAMES[rk.w], rk.desc);
@@ -4525,7 +4559,13 @@ function handleEvent(e) {
     case 'gate': {
       const grp = MAP.gateObjs && MAP.gateObjs[e.i]; if (MAP.gates && MAP.gates[e.i]) MAP.gates[e.i].alive = !!e.up;
       if (grp) grp.visible = !!e.up;
+      if (!e.up && e.svc) { sfx.pickup && sfx.pickup(); break; }   // the service gate rolls up (it is never broken)
       if (!e.up) { debris.burst(e.x, e.y + 1, e.z, 16, 1.2, [0x6a4c30, 0x82603e, 0x3a3e45, 0xd8a41e]); sfx.boom && sfx.boom(e.x, e.z, 0.6); if (e.c >= 0 && mine(e.c)) feed('Barricade enfoncée : raccourci ouvert', 'good'); }
+      break;
+    }
+    case 'strip': {
+      const st = MAP.stripObjs && MAP.stripObjs[e.i]; if (st) st.userData.flash = 0.6;
+      if (mine(e.c)) { feed('Accélération !', 'good'); sfx.pickup && sfx.pickup(); }
       break;
     }
     case 'boost': if (mine(e.c)) feed(e.k === 'near' ? 'Frôlé ! Turbo +12 %' : e.k === 'draft' ? 'Aspiration : vitesse et turbo en hausse' : 'Belle glisse : le turbo se recharge', 'good'); break;
@@ -7077,6 +7117,7 @@ function frame(now) {
   watch.ph(3);
   updateVisuals(dt, time);
   ruleFx.frame(dt, time);
+  if (MODE === 'race') stripsTick(dt);
   watch.ph(4);
   if (!rp) { updateBall(dt); updateCamera(dt, time); }
   replay.record();
