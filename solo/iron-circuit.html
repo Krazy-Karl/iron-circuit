@@ -156,6 +156,9 @@ body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:a
 /* layers: a screen opened over the current one, with its own Back */
 /* sub-pages: a screen of their own, same place and layout as the screen they come from */
 .page{z-index:10}
+/* keyboard / pad focus scrolls a button into view above the sticky bottom bar, not under it */
+.overlay,.panel{scroll-padding-bottom:110px}
+@media (max-width:620px){.overlay,.panel,#garage *{scroll-padding-bottom:170px}}
 .page .panel>*{min-height:min-content}   /* a full-height page must not squash a scrolling row (tabs) */
 .pageTop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .pageTop .back{font:600 15px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--bone);background:var(--plate-2);border:1px solid var(--line);padding:6px 12px;cursor:pointer}
@@ -173,8 +176,8 @@ body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:a
 @media (max-width:900px),(max-height:520px){.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;font-size:14px;padding:6px 9px 5px}}
 .tabs button:not([aria-pressed="true"]):hover,.tabs button:focus-visible{color:var(--bone)}
 /* home: one column on the left, every entry the same width, the scene shows on the right */
-.home{place-items:stretch start;padding-top:0;padding-bottom:0;background:linear-gradient(90deg,rgba(8,9,12,.94) 0,rgba(8,9,12,.8) 30%,rgba(8,9,12,0) 62%)}
-.home .panel{max-width:430px;min-height:100%;align-content:safe center;gap:28px;background:none;border:0;border-right:1px solid var(--line);padding:48px 36px 28px 0}
+.home{place-items:start;padding-top:0;padding-bottom:0;background:linear-gradient(90deg,rgba(8,9,12,.94) 0,rgba(8,9,12,.8) 30%,rgba(8,9,12,0) 62%)}
+.home .panel{max-width:430px;min-height:100vh;min-height:100dvh;align-content:safe center;gap:28px;background:none;border:0;border-right:1px solid var(--line);padding:48px 36px 28px 0}
 .home .panel::before{inset:0 auto 0 -16px;width:8px;height:auto;background:repeating-linear-gradient(-45deg,var(--sodium) 0 14px,#121212 14px 28px)}
 .homeHead{display:grid;gap:12px;padding-left:24px}
 .home h1{font-size:clamp(56px,9vw,96px)}
