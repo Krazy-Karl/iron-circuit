@@ -667,7 +667,7 @@ body.touch #crossTxt{top:64px}
         <div><dt><kbd>Espace</kbd></dt><dd>Dérapage, recharge le turbo</dd></div>
         <div><dt><kbd>Maj</kbd></dt><dd>Turbo</dd></div>
         <div><dt><kbd>E</kbd></dt><dd>Objet : huile, mines ou fumée</dd></div>
-        <div><dt><kbd>V</kbd></dt><dd>Changer de caméra</dd></div>
+        <div><dt><kbd>V</kbd></dt><dd>Caméra : libre, poursuite, poursuite + visée auto</dd></div>
         <div><dt><kbd>C</kbd></dt><dd>Recentrer la vue</dd></div>
         <div><dt><kbd>B</kbd></dt><dd>Mode Balle : caméra balle ou voiture</dd></div>
         <div><dt><kbd>M</kbd></dt><dd>Couper le son</dd></div>
@@ -702,6 +702,7 @@ body.touch #crossTxt{top:64px}
       <span><i style="background:#b779ff"></i>Fumée</span>
       <span><i style="background:#4aa8ff"></i>Bouclier +50 (arène)</span>
     </div>
+    <div class="optSum"><span class="lbl">VISÉE AUTO</span><span>La tourelle vise seule : caméra « Poursuite + visée auto ». Les contrôles se règlent sur Auto par défaut.</span><button type="button" class="btn ghost" data-open="setSheet" data-go="cam">Choisir la caméra</button></div>
     <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
   </div>
 </div>
@@ -3755,7 +3756,7 @@ function openSheet(id) {
   const bp = base && base.querySelector('.panel');
   el.querySelector('.panel').style.maxWidth = !home && bp && bp.offsetWidth ? Math.max(bp.offsetWidth, 560) + 'px' : '';
   const crumb = el.querySelector('.crumb');
-  if (crumb) crumb.textContent = (SCREEN_NAME[sheetBase] || 'Course') + ' / ' + el.dataset.title;
+  if (crumb) crumb.textContent = [SCREEN_NAME[sheetBase] || 'Course'].concat(sheets.map(i => $(i).dataset.title), el.dataset.title).join(' / ');
   el.hidden = false; sheets.push(id); el.scrollTop = 0;
   const tb = el.querySelector('.tabs'); if (tb && !tb.dataset.cur) setTab(tb, defaultTab(id));
   const f = el.querySelector('.tabs button[aria-pressed="true"]') || el.querySelector('[data-close]'); if (f) f.focus();
@@ -3784,7 +3785,8 @@ function stepTab(tb, d) {
   const b = L[(i + d + L.length) % L.length]; if (b) b.click();
 }
 document.addEventListener('click', e => {
-  const o = e.target.closest('[data-open]'); if (o) { openSheet(o.dataset.open); return; }
+  const o = e.target.closest('[data-open]');
+  if (o) { openSheet(o.dataset.open); if (o.dataset.go) { const tb = $(o.dataset.open).querySelector('.tabs'); if (tb) setTab(tb, o.dataset.go); } return; }
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
   const tb = e.target.closest('.tabs button'); if (tb && tb.dataset.t) setTab(tb.parentElement, tb.dataset.t);
 });
