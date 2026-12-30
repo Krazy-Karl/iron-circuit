@@ -869,7 +869,7 @@ function mulberry(seed) {
 }
 
 const C = {
-  LAPS: 3, N: 1200, HALF_W: 11, CAR_R: 1.5, BASE_MAX: 36, KMH: 4.2,
+  LAPS: 3, N: 1200, HALF_W: 11, CAR_R: 1.5, BASE_MAX: 36, KMH: 4.2, ACC_FADE: 0,
   A_LAT: 20,   // sideways grip (m/s²) at grip 1: above v² / r the car runs wide (understeer); grip and drift change it
   TURRET_ARC: 75 * PI / 180, PITCH_MIN: -10 * PI / 180, PITCH_MAX: 10 * PI / 180, GUN_Y: 2.04, ARM_DELAY: 5, RESPAWN_DELAY: 2.5, MAX_CARS: 6, FINISH_GRACE: 45,
   ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_PTS: 100, ARENA_ARM: 0,
@@ -1926,7 +1926,10 @@ function carPhysics(T, c, ctl, dt, onWall) {
   const offK = !air && c.off ? c.off : 0;   // semi-open circuit: on the grass, gravel or sand
   const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1 + 0.05 * ((c.tr && c.tr.draft) || 1) : 1) + (turbo ? 14 : 0) + (strip ? STRIP_PUSH : 0)) * c.speedMul * (1 - 0.48 * offK) * (MK ? MK[0] : 1);
   // (top speed counts the sideways part too: a car that slides does not go faster than its engine)
-  if (!air && ctl.throttle && Math.hypot(vF, vL) < maxF) vF += (turbo || strip ? 40 : 26) * (c.accK || 1) * (MK ? MK[1] : 1) * dt;
+  // the pull fades as the car nears its top speed (more at low speed, less near the top): relaunching out of a
+  // slow corner takes long enough for the acceleration stat to tell
+  const vRel = Math.min(1, Math.hypot(vF, vL) / Math.max(1, maxF)), pull = C.ACC_FADE ? 1 + C.ACC_FADE * (0.4 - vRel * vRel) : 1;
+  if (!air && ctl.throttle && Math.hypot(vF, vL) < maxF) vF += (turbo || strip ? 40 : 26) * (c.accK || 1) * pull * (MK ? MK[1] : 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
   vF -= vF * (0.06 + 0.5 * offK) * dt;
@@ -3623,7 +3626,7 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
 </script>
 <script>
