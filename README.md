@@ -550,18 +550,30 @@ même niveau (courses de 6 voitures tirées parmi les 9, armes au hasard, 36 cou
 circuit) : places moyennes de 3,3 à 3,7 sur l'ensemble des circuits, les voitures qui penchent
 vers le pilotage un peu devant en course, celles qui penchent vers le combat devant en arène.
 
-**Musique** : jouée par le jeu lui-même (aucun fichier audio), un thème par type de circuit :
-nuit (Ardoise, Karting, arènes de nuit), port (Docks, Port), désert (Canyon, Plateau, Carrière,
-Casse), acier (Fourneaux, Raffinerie, Fonderie), vitesse (Aérodrome, Grand Prix, Stade), plus un
-thème calme pour les menus. Elle monte par couches : nappe et arpège avant le départ, batterie et
-basse en course, caisse claire et filtres ouverts en combat ou en turbo, mélodie au dernier tour
-(ou dans les 30 dernières secondes d'un match). Étouffée pendant la pause.
+**Musique** : six morceaux instrumentaux composés pour le jeu avec **ACE-Step 1.5** (modèle de
+musique ouvert, licence MIT), un style par type de circuit pour qu'ils ne se ressemblent pas :
+métal industriel de nuit (Ardoise, Karting, arènes de nuit), rock groove (Docks, Port), stoner
+rock du désert (Canyon, Plateau, Carrière, Casse), métal industriel mécanique (Fourneaux,
+Raffinerie, Fonderie), drum and bass métal (Aérodrome, Grand Prix, Stade), et un thème sombre
+pour les menus. Ils tournent en boucle et se fondent l'un dans l'autre quand on change d'écran ;
+étouffés avant le départ et pendant la pause, un peu plus forts en combat et au dernier tour.
+Fichiers : `public/audio/music/` (intégrés à la version solo).
 
-**Effets sonores** : fabriqués au chargement, comme les moteurs : chaque arme a son coup (claquement,
-corps, queue), l'explosion a son souffle grave, son grondement et ses crépitements, les balles qui
-touchent une voiture font un tintement métallique (parfois un ricochet), la mine tombe avec un
-bruit de métal puis deux bips d'armement. Les sons lointains sont plus faibles, plus sourds et
-placés à gauche ou à droite ; les explosions résonnent dans le décor.
+**Effets sonores** : de vrais enregistrements, tous en licence **CC0** (domaine public) :
+- tirs : *The Free Firearm Sound Library* (Still North Media, sur OpenGameArt) — AK-47 et AR-15
+  pour la mitrailleuse, PPSh pour la gatling, Benelli Nova et Mossberg pour le fusil à pompe,
+  Mosin-Nagant pour le canon ; prises de près, et prises à mi-distance pour les tirs lointains ;
+- explosions : « Explosions » (EZduzziteh), « Chunky Explosion » (joth), « Muffled Distant
+  Explosion » (Nenad Simic) ; roquette : « Missile sound » (mikeask) ; flammes : « Fireplace sound
+  loop » (pagdev) ;
+- impacts, débris et chocs : « 75 CC0 breaking / falling / hit sfx » (rubberduck), « Metal Impact
+  Sounds » (bmaczero) ; laser : « 50 CC0 Sci-Fi SFX » (rubberduck) ; seul l'éclair de l'EMP est fabriqué.
+
+Chaque son a plusieurs prises jouées au hasard avec une hauteur un peu différente. Les sons
+lointains sont plus faibles, plus sourds et placés à gauche ou à droite ; une explosion
+proche ajoute un grave et une pluie de débris, une explosion lointaine n'est plus qu'un grondement
+étouffé. Fichiers : `public/audio/sfx/`, réunis dans `public/sounds.js` par
+`python3 tools/build-audio.py`.
 Réglages → **Son** : volume des effets et de la musique. Touche **M** : couper tout le son.
 
 **Son des moteurs** : chaque voiture a son propre moteur.

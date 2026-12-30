@@ -22,7 +22,7 @@ const ONLINE = !!PUBLIC_URL;
 const VER = crypto.createHash('sha1').update(['index.html', 'sim.js'].map(f => { try { return fs.readFileSync(path.join(__dirname, 'public', f)); } catch (e) { return ''; } }).join('|')).digest('hex').slice(0, 10);
 
 /* ---------------- HTTP (fichiers du jeu) ---------------- */
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' };
 const server = http.createServer((req, res) => {
   let url;
   try { url = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
@@ -31,7 +31,16 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(PUB + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Introuvable'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    const type = MIME[path.extname(file)] || 'application/octet-stream';
+    // (the music streams from audio elements, which ask for byte ranges to seek and loop)
+    const rg = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (rg && (rg[1] || rg[2])) {
+      const n = data.length, a = rg[1] ? +rg[1] : Math.max(0, n - +rg[2]), b = rg[1] && rg[2] ? Math.min(n - 1, +rg[2]) : n - 1;
+      if (a >= n || a > b) { res.writeHead(416, { 'Content-Range': 'bytes */' + n }); return res.end(); }
+      res.writeHead(206, { 'Content-Type': type, 'Content-Range': 'bytes ' + a + '-' + b + '/' + n, 'Accept-Ranges': 'bytes', 'Content-Length': b - a + 1, 'Cache-Control': 'max-age=3600' });
+      return res.end(data.subarray(a, b + 1));
+    }
+    res.writeHead(200, { 'Content-Type': type, 'Cache-Control': path.extname(file) === '.mp3' ? 'max-age=3600' : 'no-cache', 'Accept-Ranges': 'bytes' });
     if (url === '/index.html') data = data.toString().replace("'__IC_VER__'", "'" + VER + "'");
     res.end(data);
   });

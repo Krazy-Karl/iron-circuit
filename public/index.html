@@ -850,6 +850,7 @@ body.touch #crossTxt{top:64px}
 
 <script src="three.min.js"></script>
 <script src="sim.js"></script>
+<script src="sounds.js"></script>
 <script src="qrcode.js"></script>
 <script>
 // if the game script fails to start, say why in the menu instead of hanging on "Connexion au serveur…"
@@ -2924,99 +2925,57 @@ const sfx = (() => {
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(gain, at + 0.004); g.gain.exponentialRampToValueAtTime(0.001, at + dur);
     s.connect(fl); fl.connect(g); g.connect(dest || master); s.start(at, Math.random() * 0.5); s.stop(at + dur + 0.05);
   }
-  /* ---- Sound bank: weapons, impacts and explosions, made at load time like the engine loops ----
-     Each sound is built sample by sample (a crack, a body, a tail, some grit), saturated, then played
-     with a little random pitch so no two shots are alike. Far sounds are quieter, duller (the air eats
-     the highs) and panned to where they are; explosions also go to a short echo of the surroundings. */
+  /* ---- Sound bank: real recordings (CC0, see the README's audio credits) ----
+     Gunshots from the Free Firearm Sound Library (real guns recorded near and at mid distance),
+     explosions, impacts and debris from OpenGameArt CC0 packs. They ship in sounds.js and are
+     decoded once. Each play picks a random take and a slightly different pitch; far sounds use
+     the mid-distance recording when there is one, are quieter, duller (the air eats the highs) and
+     panned to where they are; explosions also go to a short echo of the surroundings. */
   const bank = {};
-  let verb = null, verbIn = null;
+  let verb = null, verbIn = null, decoding = false;
   function mk(dur, fn, seed = 1) {
     const sr = ctx.sampleRate, n = Math.round(dur * sr), a = new Float32Array(n);
     let s = seed * 9301 + 49297; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647) * 2 - 1;
     fn(a, sr, r);
     let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(a[i]));
     const b = ctx.createBuffer(1, n, sr), o = b.getChannelData(0);
-    for (let i = 0; i < n; i++) o[i] = a[i] / (pk || 1) * Math.min(1, (n - i) / (sr * 0.01));   // (fade the very end)
+    for (let i = 0; i < n; i++) o[i] = a[i] / (pk || 1) * Math.min(1, (n - i) / (sr * 0.01));
     return b;
   }
-  const hp1 = (x, sr, f) => { const k = Math.exp(-2 * PI * f / sr); let px = 0, py = 0; for (let i = 0; i < x.length; i++) { const y = k * (py + x[i] - px); px = x[i]; py = y; x[i] = y; } return x; };
-  const lp1 = (x, sr, f) => { const k = 1 - Math.exp(-2 * PI * f / sr); let y = 0; for (let i = 0; i < x.length; i++) { y += k * (x[i] - y); x[i] = y; } return x; };
-  // a gunshot: muzzle crack (bright, a few ms), the barrel's body (a low thump), and the blast's tail
-  function shot(dur, crackF, crackT, bodyF, bodyT, tailF, tailT, drive, seed) {
-    return mk(dur, (a, sr, r) => {
-      const n = a.length, cr = new Float32Array(n), tl = new Float32Array(n);
-      for (let i = 0; i < n; i++) { const t = i / sr; cr[i] = r() * Math.exp(-t / crackT); tl[i] = r() * Math.exp(-t / tailT) * Math.min(1, t / 0.004); }
-      hp1(cr, sr, crackF); lp1(tl, sr, tailF); lp1(tl, sr, tailF);
-      let ph = 0;
-      for (let i = 0; i < n; i++) {
-        const t = i / sr, f = bodyF * (1 + 1.5 * Math.exp(-t / 0.012)); ph += 2 * PI * f / sr;
-        a[i] = Math.tanh((cr[i] * 1.2 + Math.sin(ph) * Math.exp(-t / bodyT) * 1.1 + tl[i] * 0.9) * drive);
-      }
-    }, seed);
-  }
-  // an explosion: a sharp front, a sub-bass punch that drops in pitch, a rumbling tail and burning crackles
-  function blast(dur, seed, sub = 1) {
-    return mk(dur, (a, sr, r) => {
-      const n = a.length, rum = new Float32Array(n), fr = new Float32Array(n);
-      for (let i = 0; i < n; i++) { const t = i / sr; rum[i] = r() * Math.exp(-t / (dur * 0.28)) * Math.min(1, t / 0.006); fr[i] = r() * Math.exp(-t / 0.03); }
-      lp1(rum, sr, 420); lp1(rum, sr, 300); lp1(rum, sr, 260);
-      hp1(fr, sr, 900);
-      let ph = 0;
-      for (let i = 0; i < n; i++) {
-        const t = i / sr; ph += 2 * PI * (32 + 70 * Math.exp(-t / 0.09)) / sr;
-        let v = fr[i] * 0.9 + rum[i] * 3.2 + Math.sin(ph) * Math.exp(-t / 0.35) * 1.3 * sub;
-        // crackles: sparse clicks thinning out over the tail (debris and fire)
-        if (t > 0.08 && r() > 0.9993 + t * 0.00015) { const L = Math.round(sr * 0.004), g = 0.5 * Math.exp(-t / (dur * 0.5)); for (let k = 0; k < L && i + k < n; k++) a[i + k] += r() * g * (1 - k / L); }
-        a[i] += Math.tanh(v * 1.6);
-      }
-    }, seed);
-  }
-  // struck metal: a few inharmonic partials ringing out over a click
-  function metal(dur, fs, decay, seed, click = 0.6) {
-    return mk(dur, (a, sr, r) => {
-      const amps = fs.map(() => 0.5 + 0.5 * Math.abs(r()));
-      for (let i = 0; i < a.length; i++) {
-        const t = i / sr; let v = r() * Math.exp(-t / 0.003) * click;
-        fs.forEach((f, k) => { v += Math.sin(2 * PI * f * t + k) * amps[k] * Math.exp(-t / (decay / (1 + k * 0.4))); });
-        a[i] = v;
-      }
-    }, seed);
-  }
   function build() {
-    if (bank.mg) return;
-    const B = bank;
-    B.mg = [1, 2, 3].map(s => shot(0.16, 1800, 0.004, 210, 0.025, 2600, 0.045, 2.2, s));
-    B.gatling = [1, 2, 3].map(s => shot(0.09, 2400, 0.003, 260, 0.014, 3200, 0.022, 2.0, s + 10));
-    B.cannon = [1, 2].map(s => shot(0.75, 900, 0.008, 70, 0.16, 900, 0.2, 2.8, s + 20));
-    B.shotgun = [1, 2].map(s => shot(0.45, 1200, 0.006, 120, 0.06, 1800, 0.12, 2.6, s + 30));
-    B.gl = [shot(0.3, 500, 0.004, 90, 0.07, 700, 0.06, 2.2, 40)];
-    B.laser = [1, 2].map(s => mk(0.22, (a, sr, r) => { let p1 = 0, p2 = 0; for (let i = 0; i < a.length; i++) { const t = i / sr, f = 2400 * Math.exp(-t / 0.05) + 380; p1 += 2 * PI * f / sr; p2 += 2 * PI * f * 1.503 / sr; a[i] = (Math.sin(p1) + 0.5 * Math.sign(Math.sin(p2)) * 0.4 + r() * 0.15 * Math.exp(-t / 0.01)) * Math.exp(-t / 0.07); } }, s + 50));
-    B.rocket = [mk(1.0, (a, sr, r) => { const n = a.length, h = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / sr; h[i] = r() * Math.min(1, t / 0.05) * Math.exp(-t / 0.5); } hp1(h, sr, 700); let ph = 0; for (let i = 0; i < n; i++) { const t = i / sr; ph += 2 * PI * 60 / sr; a[i] = h[i] * 1.2 + (i < sr * 0.05 ? r() * (1 - i / (sr * 0.05)) : 0) + Math.sin(ph) * 0.5 * Math.exp(-t / 0.08); } }, 60)];
-    B.boom = [1, 2, 3].map(s => blast(2.4, s + 70));
-    B.boomS = [1, 2].map(s => blast(1.2, s + 80, 0.6));
-    B.hit = [1, 2, 3, 4].map(s => metal(0.18, [1900 + s * 230, 3100 + s * 170, 4700 + s * 90, 6900], 0.03, s + 90, 0.9));
-    B.ric = [1, 2].map(s => mk(0.35, (a, sr, r) => { let ph = 0; for (let i = 0; i < a.length; i++) { const t = i / sr, f = 3400 - 2200 * t / 0.35 + (s * 300); ph += 2 * PI * f / sr; a[i] = Math.sin(ph) * Math.exp(-t / 0.09) * 0.7 + r() * Math.exp(-t / 0.004); } }, s + 100));
-    B.clank = [metal(0.5, [640, 1520, 2690, 4110], 0.12, 110, 1.2)];
-    B.crunch = [1, 2].map(s => mk(0.4, (a, sr, r) => { const n = a.length; for (let i = 0; i < n; i++) { const t = i / sr; a[i] = r() * Math.exp(-t / 0.06) * (r() > 0.6 ? 1 : 0.3) + Math.sin(2 * PI * 85 * t) * Math.exp(-t / 0.07) * 1.4; } lp1(a, sr, 2600); }, s + 120));
-    B.zap = [mk(0.6, (a, sr, r) => { let ph = 0; for (let i = 0; i < a.length; i++) { const t = i / sr; ph += 2 * PI * (1600 * Math.exp(-t / 0.15) + 90) / sr; a[i] = (Math.sign(Math.sin(ph)) * 0.5 + r() * (0.5 + 0.5 * Math.sin(t * 380))) * Math.exp(-t / 0.18); } }, 130)];
+    if (decoding || !ctx) return;
+    decoding = true;
+    const SRC = window.IRON_SFX || {};
+    for (const name in SRC) {
+      bank[name] = [];
+      for (const uri of SRC[name]) {
+        const bin = atob(uri), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        const done = b => { bank[name].push(b); };
+        try { const p = ctx.decodeAudioData(u.buffer, done, () => {}); if (p && p.catch) p.catch(() => {}); } catch (e) { /* (an undecodable take is skipped) */ }
+      }
+    }
+    // the EMP is not a real-world sound: a crackling electric zap, made here
+    bank.zap = [mk(0.6, (a, sr, r) => { let ph = 0; for (let i = 0; i < a.length; i++) { const t = i / sr; ph += 2 * PI * (1600 * Math.exp(-t / 0.15) + 90) / sr; a[i] = (Math.sign(Math.sin(ph)) * 0.3 + r() * (0.6 + 0.4 * Math.sin(t * 380))) * Math.exp(-t / 0.18); } }, 130)];
     // the surroundings: a short, diffuse echo made of decaying noise
     const sr = ctx.sampleRate, L = Math.round(sr * 1.6), ir = ctx.createBuffer(2, L, sr);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < L; i++) { const t = i / sr; y += 0.35 * ((Math.random() * 2 - 1) - y); d[i] = y * Math.exp(-t / 0.38) * (t < 0.012 ? 0 : 1); } }
     verb = ctx.createConvolver(); verb.buffer = ir; verbIn = ctx.createGain(); verbIn.gain.value = 0.35; verbIn.connect(verb); verb.connect(master);
   }
-  // play a sound from the bank at (x, z): distance gain, distance muffling, stereo position
+  // play a sound from the bank at (x, z) (x undefined: at the listener, e.g. your own gun)
   function play(name, x, z, range, gain, o = {}) {
     if (!ctx || muted) return null;
     build();
-    const set = bank[name]; if (!set) return null;
     const near = x === undefined, d = near ? 0 : Math.hypot(listener.x - x, listener.z - z);
     const v = near ? 1 : clamp(1 - d / range, 0, 1); if (v * gain < 0.01) return null;
+    let set = bank[name];
+    if (!near && d > range * 0.3 && bank[name + 'Far'] && bank[name + 'Far'].length) set = bank[name + 'Far'];
+    if (!set || !set.length) return null;
     const t = ctx.currentTime + (o.delay || 0), s = ctx.createBufferSource(), g = ctx.createGain();
     s.buffer = set[Math.floor(Math.random() * set.length)];
-    s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.vary === undefined ? 0.12 : o.vary));
+    s.playbackRate.value = (o.rate || 1) * (1 + (Math.random() - 0.5) * (o.vary === undefined ? 0.1 : o.vary));
     g.gain.value = gain * v * v;
     let head = s;
-    if (!near && d > 8) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = clamp(18000 * Math.pow(1 - d / range, 2.2), 500, 18000); head.connect(f); head = f; }
+    if (!near && d > 8) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = clamp(18000 * Math.pow(1 - d / range, 1.8), 700, 18000); head.connect(f); head = f; }
     head.connect(g);
     let out = g;
     if (!near && ctx.createStereoPanner && typeof camera !== 'undefined') {
@@ -3025,7 +2984,8 @@ const sfx = (() => {
     }
     out.connect(master);
     if (o.verb && verbIn) { const sg = ctx.createGain(); sg.gain.value = o.verb * (0.4 + 0.6 * (1 - v)); out.connect(sg); sg.connect(verbIn); }
-    s.start(t);
+    if (o.dur) { const off = o.offset !== undefined ? o.offset : Math.random() * Math.max(0, s.buffer.duration - o.dur); g.gain.setValueAtTime(gain * v * v, t + o.dur * 0.6); g.gain.linearRampToValueAtTime(0, t + o.dur); s.start(t, off, o.dur + 0.02); }
+    else s.start(t);
     return s;
   }
   function dropOthers() { if (!eng) return; const t = ctx.currentTime; for (const id in eng.ov) { const ov = eng.ov[id]; ov.v.g.gain.setTargetAtTime(0, t, 0.1); setTimeout(() => ov.v.stop(), 600); delete eng.ov[id]; } }
@@ -3111,34 +3071,43 @@ const sfx = (() => {
     },
     mg(x, z, mine, kind) {
       if (budget-- <= 0) return; const own = mine ? undefined : x;
-      if (kind === 'flamer') { if (Math.random() < 0.4) noise(0.3, 900, 350, (mine ? 0.16 : 0.1 * vol(x, z, 60)), 'bandpass', 0.5); return; }
-      const k = bank[kind] || kind === 'cannon' || kind === 'shotgun' || kind === 'gatling' ? kind : 'mg';
-      const g = { mg: 0.32, gatling: 0.26, cannon: 0.7, shotgun: 0.6 }[k] || 0.32;
-      play(k, own, z, k === 'cannon' ? 160 : 110, mine ? g * 0.75 : g, { verb: k === 'cannon' || k === 'shotgun' ? 0.25 : 0.08, vary: k === 'gatling' ? 0.2 : 0.12 });
+      if (kind === 'flamer') { if (Math.random() < 0.5) play('fire', own, z, 60, mine ? 0.5 : 0.4, { dur: 0.45, vary: 0.2 }); return; }
+      const k = kind === 'cannon' || kind === 'shotgun' || kind === 'gatling' ? kind : 'mg';
+      const g = { mg: 0.5, gatling: 0.42, cannon: 0.85, shotgun: 0.75 }[k];
+      play(k, own, z, k === 'cannon' ? 170 : 120, mine ? g * 0.8 : g, { verb: k === 'cannon' || k === 'shotgun' ? 0.25 : 0.1, vary: k === 'gatling' ? 0.14 : 0.08 });
+      if (k === 'cannon') play('boomSub', own, z, 120, 0.35, { rate: 1.6, vary: 0.1 });   // (a heavier thump under the rifle crack)
     },
-    // a bullet hitting a car: a metallic ping, sometimes a ricochet whine
+    // a bullet hitting a car: a metallic impact
     hit(x, z, mine) {
       if (budget-- <= 0) return;
-      play('hit', x, z, 60, mine ? 0.32 : 0.22, { vary: 0.25 });
-      if (Math.random() < 0.18) play('ric', x, z, 60, 0.12, { delay: 0.02, vary: 0.3 });
+      play('hit', x, z, 60, mine ? 0.45 : 0.3, { vary: 0.2 });
     },
-    rocket(x, z) { play('rocket', x, z, 110, 0.3, { verb: 0.15 }); },
-    laser(x, z, mine) { if (budget-- <= 0) return; play('laser', mine ? undefined : x, z, 80, mine ? 0.16 : 0.12, { vary: 0.08 }); },
-    gl(x, z, mine) { play('gl', mine ? undefined : x, z, 90, 0.5, { verb: 0.1 }); },
+    rocket(x, z) { play('rocket', x, z, 110, 0.55, { verb: 0.15 }); },
+    laser(x, z, mine) { if (budget-- <= 0) return; play('laser', mine ? undefined : x, z, 80, mine ? 0.35 : 0.28, { vary: 0.08 }); },
+    gl(x, z, mine) { const own = mine ? undefined : x; play('shotgun', own, z, 90, 0.55, { rate: 0.6, verb: 0.15 }); },
     sec(x, z, k) { const v = vol(x, z, 90);
-      if (k === 'harpoon') { play('ric', x, z, 90, 0.3, { rate: 0.6 }); noise(0.25, 2000, 600, 0.2 * v, 'bandpass', 2); }
+      if (k === 'harpoon') { play('clank', x, z, 90, 0.5, { rate: 1.3 }); noise(0.25, 2000, 600, 0.15 * v, 'bandpass', 2); }
       else if (k === 'emp') play('zap', x, z, 90, 0.4, { rate: 1.3 });
       else if (k === 'vortex') tone(90, 0.6, 0.15 * v, 'sine', 40);
-      else play('gl', x, z, 90, 0.4, { rate: 0.8 }); },
-    wave(x, z) { play('boomS', x, z, 120, 0.6, { rate: 1.6, verb: 0.4 }); tone(60, 0.4, 0.2 * vol(x, z, 100), 'sine', 30); },
-    emp(x, z) { play('zap', x, z, 110, 0.6, { verb: 0.3 }); },
-    flash(x, z) { const v = vol(x, z, 90); play('boomS', x, z, 100, 0.35, { rate: 2.2 }); tone(3200, 0.6, 0.04 * v, 'sine', 3000); },
+      else play('shotgun', x, z, 90, 0.45, { rate: 0.7 }); },
+    wave(x, z) { play('boomS', x, z, 120, 0.7, { rate: 0.7, verb: 0.45 }); play('boomSub', x, z, 120, 0.5, { rate: 1.2 }); },
+    emp(x, z) { play('zap', x, z, 110, 0.3, { verb: 0.3 }); },
+    flash(x, z) { play('boomS', x, z, 100, 0.5, { rate: 1.5, verb: 0.2 }); tone(3200, 0.6, 0.03 * vol(x, z, 90), 'sine', 3000); },
     vortex(x, z) { const v = vol(x, z, 120); tone(55, 2.5, 0.2 * v, 'sawtooth', 30); tone(110, 2.5, 0.06 * v, 'sine', 25); },
+    // an explosion: the blast, a sub-bass punch under it, then debris raining down; far away, a muffled boom
     boom(x, z, big) {
-      if (big >= 0.8) play('boom', x, z, 220, Math.min(1.1, 0.8 * big), { verb: 0.5, vary: 0.15 });
-      else play('boomS', x, z, 160, 0.4 + 0.5 * big, { verb: 0.35, vary: 0.15 });
+      const d = Math.hypot(listener.x - x, listener.z - z);
+      if (d > 90) { play('boomFar', x, z, 260, 0.9 * Math.min(1, big + 0.2), { verb: 0.4 }); return; }
+      if (big >= 0.8) {
+        play('boom', x, z, 220, Math.min(1, 0.85 * big), { verb: 0.45, vary: 0.12 });
+        play('boomSub', x, z, 200, 0.7 * big, { vary: 0.1 });
+        play('debris', x, z, 70, 0.3, { delay: 0.25 + Math.random() * 0.15, vary: 0.2 });
+      } else {
+        play('boomS', x, z, 170, 0.5 + 0.4 * big, { verb: 0.3, vary: 0.15 });
+        play('boomSub', x, z, 120, 0.4 * big, { rate: 1.3 });
+      }
     },
-    thud(x, z, k) { play('crunch', x, z, 60, clamp(k, 0.05, 0.5) * 1.1, { vary: 0.2 }); },
+    thud(x, z, k) { play('crunch', x, z, 60, clamp(k, 0.05, 0.6) * 1.2, { vary: 0.15 }); },
     pickup() { tone(660, 0.08, 0.12, 'square'); setTimeout(() => tone(990, 0.12, 0.12, 'square'), 70); },
     overheat() { tone(240, 0.35, 0.12, 'sawtooth', 120); },
     tick() { tone(1800, 0.03, 0.05, 'square'); },
@@ -3153,117 +3122,45 @@ const sfx = (() => {
   };
 })();
 /* ================= Music =================
-   Made by the game while it plays, like the engines: a small step sequencer (16 steps a bar) drives
-   simple synths (kick, snare, hats, bass, arpeggio, pad, lead). Each kind of circuit has its own piece
-   (key, mode, tempo, chords, rhythms), and the patterns come from a fixed seed, so a circuit always has
-   the same tune. The music follows the race in layers: pad and arpeggio before the start, drums and
-   bass once racing, snare and open filters in a fight or under turbo, the lead on the last lap. */
+   Six instrumental pieces made for the game with ACE-Step 1.5 (an open music model, MIT licence):
+   one per kind of circuit, plus the menu theme. They stream from audio elements (light on memory,
+   even on phones), cross-fade when the piece changes, and follow the race: muffled and quieter
+   before the start and during the pause, full once racing, a touch louder in a fight or on the
+   last lap. */
 const music = (() => {
-  const SC = { aeo: [0, 2, 3, 5, 7, 8, 10], dor: [0, 2, 3, 5, 7, 9, 10], phr: [0, 1, 3, 5, 7, 8, 10], hmi: [0, 2, 3, 5, 7, 8, 11] };
-  // root: MIDI note of the bass; prog: scale degree of each bar's chord; kick: '4' four on the floor, 'b' broken
-  const TRACKS = {
-    menu:    { bpm: 92,  root: 33, sc: 'aeo', prog: [0, 5, 3, 4], kick: 'b', seed: 11, calm: 1 },
-    nuit:    { bpm: 128, root: 33, sc: 'aeo', prog: [0, 0, 5, 6], kick: '4', seed: 23 },
-    port:    { bpm: 118, root: 38, sc: 'dor', prog: [0, 3, 0, 4], kick: 'b', seed: 37 },
-    desert:  { bpm: 108, root: 40, sc: 'phr', prog: [0, 1, 0, 6], kick: 'b', seed: 41 },
-    acier:   { bpm: 138, root: 36, sc: 'hmi', prog: [0, 5, 3, 4], kick: '4', seed: 53 },
-    vitesse: { bpm: 148, root: 30, sc: 'aeo', prog: [0, 5, 2, 6], kick: '4', seed: 67 }
-  };
   const OF = { ardoise: 'nuit', karting: 'nuit', cour: 'nuit', depot: 'nuit', ring: 'nuit', docks: 'port', port: 'port', canyon: 'desert', plateau: 'desert', carriere: 'desert', casse: 'desert',
     fourneaux: 'acier', raffinerie: 'acier', fonderie: 'acier', aerodrome: 'vitesse', grandprix: 'vitesse', stadium: 'vitesse' };
-  let A = null, out, bus, lp, dl, dlG, noise, cur = null, want = 'menu', nextT = 0, step = 0, I = 0, lvl = 0, fadeT = 0, P = null;
-  let vol = +(store.get('ironcircuit.musicVol') || 0.5);
-  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  const IDS = ['menu', 'nuit', 'port', 'desert', 'acier', 'vitesse'];
+  let A = null, out, lp, cur = null, vol = +(store.get('ironcircuit.musicVol') || 0.5);
+  const src = id => (window.IRON_MUSIC && window.IRON_MUSIC[id]) || 'audio/music/' + id + '.mp3';
   function setup(ctx) {
     A = ctx;
     out = A.createGain(); out.gain.value = 0; out.connect(A.destination);
-    const comp = A.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4; comp.connect(out);
-    lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 18000; lp.connect(comp);
-    bus = A.createGain(); bus.gain.value = 1; bus.connect(lp);
-    // an echo for the arpeggio and the lead (a dotted eighth, set per piece)
-    dl = A.createDelay(1.5); dlG = A.createGain(); dlG.gain.value = 0.32; dl.connect(dlG); dlG.connect(dl); dlG.connect(bus);
-    noise = A.createBuffer(1, A.sampleRate, A.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    lp = A.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 18000; lp.Q.value = 0.5; lp.connect(out);
   }
-  // the patterns of a piece, from its seed
-  function patterns(T) {
-    let s = T.seed; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const kick = T.kick === '4' ? [0, 4, 8, 12] : [0, 6, 10]; if (!T.calm && r() < 0.5) kick.push(14);
-    const bass = []; for (let i = 0; i < 16; i++) bass.push(i === 0 ? 0 : i % 2 === 0 ? (r() < 0.75 ? [0, 0, 12, 7][Math.floor(r() * 4)] : null) : (r() < (T.kick === '4' ? 0.55 : 0.3) ? [0, 12, 7, 10][Math.floor(r() * 4)] : null));
-    const arpShape = [[0, 1, 2, 1], [0, 1, 2, 3], [2, 1, 0, 1], [0, 2, 1, 3]][Math.floor(r() * 4)];
-    // the lead: a two-bar motif walking on the scale, with rests and held notes
-    const lead = []; let deg = 4 + Math.floor(r() * 3);
-    for (let i = 0; i < 32; i++) {
-      if (i % 2 && r() < 0.6) { lead.push(null); continue; }
-      if (r() < 0.3) { lead.push(null); continue; }
-      deg += [-2, -1, -1, 1, 1, 2, 0][Math.floor(r() * 7)]; deg = clamp(deg, 0, 9);
-      lead.push({ deg, len: r() < 0.3 ? 4 : 2 });
-    }
-    return { kick, bass, arpShape, lead };
+  function deck(id) {
+    const el = new Audio(); el.src = src(id); el.loop = true; el.preload = 'auto'; el.crossOrigin = 'anonymous';
+    const node = A.createMediaElementSource(el), g = A.createGain(); g.gain.value = 0; node.connect(g); g.connect(lp);
+    el.play().catch(() => {});
+    return { id, el, g, node };
   }
-  const deg2semi = (T, d) => { const sc = SC[T.sc]; return sc[((d % 7) + 7) % 7] + 12 * Math.floor(d / 7); };
-  function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0005, t + a + dec); }
-  function osc(type, f, t, dur, peak, a, dest, detune = 0) { const o = A.createOscillator(), g = A.createGain(); o.type = type; o.frequency.value = f; o.detune.value = detune; env(g, t, a, peak, dur); o.connect(g); g.connect(dest); o.start(t); o.stop(t + a + dur + 0.05); return o; }
-  function kick(t, k) { const o = A.createOscillator(), g = A.createGain(); o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.12); env(g, t, 0.002, 0.9 * k, 0.32); o.connect(g); g.connect(bus); o.start(t); o.stop(t + 0.4); }
-  function nz(t, f, type, q, dur, peak) { const s = A.createBufferSource(), fl = A.createBiquadFilter(), g = A.createGain(); s.buffer = noise; fl.type = type; fl.frequency.value = f; fl.Q.value = q; env(g, t, 0.001, peak, dur); s.connect(fl); fl.connect(g); g.connect(bus); s.start(t, Math.random() * 0.8); s.stop(t + dur + 0.05); }
-  function bass(t, m, dur, open) {
-    const o = A.createOscillator(), f = A.createBiquadFilter(), g = A.createGain();
-    o.type = 'sawtooth'; o.frequency.value = mtof(m); f.type = 'lowpass'; f.Q.value = 6;
-    f.frequency.setValueAtTime(180 + 900 * open, t); f.frequency.exponentialRampToValueAtTime(140, t + dur);
-    env(g, t, 0.005, 0.34, dur); o.connect(f); f.connect(g); g.connect(bus); o.start(t); o.stop(t + dur + 0.1);
-  }
-  function pad(t, notes, dur, k) {
-    const f = A.createBiquadFilter(), g = A.createGain(); f.type = 'lowpass'; f.frequency.value = 700 + 500 * lvl; f.connect(g); g.connect(bus);
-    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.07 * k, t + dur * 0.3); g.gain.linearRampToValueAtTime(0.0001, t + dur * 1.05);
-    for (const m of notes) for (const dt of [-8, 8]) { const o = A.createOscillator(); o.type = 'sawtooth'; o.frequency.value = mtof(m); o.detune.value = dt; o.connect(f); o.start(t); o.stop(t + dur * 1.1); }
-  }
-  function arp(t, m, k) { const f = A.createBiquadFilter(), g = A.createGain(); f.type = 'lowpass'; f.frequency.value = 1200 + 3500 * lvl; f.connect(g); g.connect(bus); g.connect(dl); osc('square', mtof(m), t, 0.11, 0.05 * k, 0.003, f); }
-  function lead(t, m, dur) {
-    const f = A.createBiquadFilter(), g = A.createGain(); f.type = 'lowpass'; f.frequency.value = 2600; f.Q.value = 2; f.connect(g); g.connect(bus); g.connect(dl); g.gain.value = 1;
-    for (const dt of [-7, 7]) { const o = osc('sawtooth', mtof(m), t, dur, 0.045, 0.01, f, dt); const lfo = A.createOscillator(), lg = A.createGain(); lfo.frequency.value = 5.5; lg.gain.value = 9; lfo.connect(lg); lg.connect(o.detune); lfo.start(t + 0.15); lfo.stop(t + dur + 0.1); }
-  }
-  // one sixteenth note of the current piece
-  function play(t) {
-    const T = cur, sp = 60 / T.bpm / 4, s = step % 16, bar = Math.floor(step / 16) % 4, chordDeg = T.prog[bar];
-    const rootM = T.root + deg2semi(T, chordDeg), chord = [0, 2, 4, 6].map(k => T.root + 24 + deg2semi(T, chordDeg + k));
-    const L = lvl;
-    if (s === 0) pad(t, chord.slice(0, 3), sp * 16, T.calm ? 1.3 : L >= 1 ? 0.7 : 1);
-    if (L >= 1 || T.calm) {
-      if (P.kick.includes(s) && (!T.calm || s === 0 || s === 10)) kick(t, T.calm ? 0.45 : 1);
-      if (P.bass[s] !== null && (!T.calm || s === 0)) bass(t, rootM + P.bass[s], T.calm ? sp * 12 : sp * 1.6, L >= 2 ? 1 : 0.4);
-    }
-    if (L >= 1 && !T.calm) nz(t, 8000, 'highpass', 0.7, s % 4 === 2 ? 0.07 : 0.03, (L >= 2 || s % 2 === 0) ? (s % 4 === 2 ? 0.09 : 0.04) : 0);
-    if (L >= 2 && !T.calm) {
-      if (s === 4 || s === 12) { nz(t, 1800, 'bandpass', 0.9, 0.16, 0.32); osc('triangle', 190, t, 0.08, 0.15, 0.001, bus); }
-      if (bar === 3 && s >= 13) nz(t, 2200, 'bandpass', 1, 0.08, 0.18);
-    }
-    if (s % 2 === 0 || L >= 2) arp(t, chord[P.arpShape[(s >> (L >= 2 ? 0 : 1)) % 4]] + 12, T.calm ? 0.7 : L >= 1 ? 0.8 : 1);
-    if (L >= 3 && !T.calm) { const n = P.lead[(step % 32)]; if (n) lead(t, T.root + 36 + deg2semi(T, n.deg + (bar >= 2 ? chordDeg % 2 : 0)), sp * n.len); }
-  }
+  function drop(d) { const t = A.currentTime; d.g.gain.cancelScheduledValues(t); d.g.gain.setTargetAtTime(0, t, 0.6); setTimeout(() => { d.el.pause(); d.el.removeAttribute('src'); d.el.load(); d.g.disconnect(); }, 3500); }
   return {
     get vol() { return vol; },
+    state: () => cur && { id: cur.id, t: cur.el.currentTime, paused: cur.el.paused, err: cur.el.error && cur.el.error.code },
     setVol(v) { vol = clamp(v, 0, 1); store.set('ironcircuit.musicVol', String(vol)); },
     // called every frame: id = which piece (a map id, or 'menu'), level 0..3, muffle (paused)
     tick(id, level, muffle) {
       const au = sfx.audio && sfx.audio(); if (!au) return;
       if (!A) setup(au.ctx);
       if (A.state !== 'running') return;
-      want = TRACKS[id] ? id : OF[id] || 'nuit';
-      const now = A.currentTime;
-      out.gain.setTargetAtTime(au.muted ? 0 : vol * 0.55, now, 0.1);
-      lp.frequency.setTargetAtTime(muffle ? 500 : 18000, now, 0.2);
-      if (!cur || (want !== cur.id && !fadeT)) {
-        if (cur) { fadeT = now + 0.9; bus.gain.setTargetAtTime(0, now, 0.25); }
-        else fadeT = now;
-      }
-      if (fadeT && now >= fadeT) {
-        fadeT = 0; cur = Object.assign({ id: want }, TRACKS[want]); P = patterns(cur); step = 0; nextT = now + 0.05;
-        dl.delayTime.value = 60 / cur.bpm * 0.75; bus.gain.cancelScheduledValues(now); bus.gain.setTargetAtTime(1, now, 0.05);
-      }
-      if (!cur || fadeT) return;
-      lvl = level;
-      if (nextT < now - 0.3) nextT = now + 0.05;   // (the tab was hidden: start again from here)
-      const sp = 60 / cur.bpm / 4;
-      while (nextT < now + 0.12) { play(nextT); nextT += sp; step++; }
+      const want = IDS.includes(id) ? id : OF[id] || 'nuit', t = A.currentTime;
+      if (!cur || cur.id !== want) { if (cur) drop(cur); cur = deck(want); }
+      if (cur.el.paused && t - (cur.tryT || 0) > 1) { cur.tryT = t; cur.el.play().catch(() => {}); }   // (a browser may hold it until the first click)
+      const soft = muffle || level === 0;
+      out.gain.setTargetAtTime(au.muted ? 0 : vol * 0.8, t, 0.1);
+      lp.frequency.setTargetAtTime(muffle ? 450 : level === 0 && want !== 'menu' ? 1200 : 18000, t, 0.25);
+      cur.g.gain.setTargetAtTime(want === 'menu' ? 0.8 : soft ? 0.55 : level >= 2 ? 1 : 0.85, t, 0.5);
     }
   };
 })();
@@ -6035,7 +5932,7 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<input type="range" id="fxv' + n + '" min="0" max="1" step="0.05"></div>' +
     '<div class="set" data-tab="snd"><label for="muv' + n + '">Volume de la musique</label><output id="muvOut' + n + '"></output>' +
     '<input type="range" id="muv' + n + '" min="0" max="1" step="0.05">' +
-    '<span class="note" style="grid-column:1/-1">La musique est jouée par le jeu : un thème par type de circuit, qui monte en intensité en combat, en turbo et au dernier tour. Touche M : couper tout le son.</span></div>';
+    '<span class="note" style="grid-column:1/-1">Un morceau par type de circuit, plus le thème du menu. Touche M : couper tout le son.</span></div>';
   { const fx = $('fxv' + n), mu = $('muv' + n), fo = $('fxvOut' + n), mo = $('muvOut' + n);
     const show = () => { fx.value = sfx.fxVol; mu.value = music.vol; fo.textContent = Math.round(sfx.fxVol * 100) + ' %'; mo.textContent = Math.round(music.vol * 100) + ' %'; };
     fx.addEventListener('input', () => { sfx.init(); sfx.setFx(+fx.value); show(); }); mu.addEventListener('input', () => { sfx.init(); music.setVol(+mu.value); show(); }); show(); }
