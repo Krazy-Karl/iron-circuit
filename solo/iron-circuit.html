@@ -6588,7 +6588,8 @@ function onLobby(m) {
     b.setAttribute('aria-pressed', String(b.dataset.m === m.mode));
     b.disabled = !vote && !isHost;
     b.classList.toggle('myvote', vote && b.dataset.m === myVote);
-    b.querySelector('.vc').textContent = vote ? votes[b.dataset.m] + ' vote' + (votes[b.dataset.m] > 1 ? 's' : '') : '';
+    const nv = votes[b.dataset.m] || 0;   // modes nobody voted for may be missing from the count
+    b.querySelector('.vc').textContent = vote ? nv + ' vote' + (nv > 1 ? 's' : '') : '';
   });
   document.querySelectorAll('#decideSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.decide)); b.disabled = !isHost; });
   // the chosen mode shows its full rules in its own row, the others their one-line summary
