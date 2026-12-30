@@ -5980,6 +5980,7 @@ const music = (() => {
   function drop(d) { const t = A.currentTime; d.g.gain.cancelScheduledValues(t); d.g.gain.setTargetAtTime(0, t, 0.6); setTimeout(() => { d.el.pause(); d.el.removeAttribute('src'); d.el.load(); d.g.disconnect(); }, 3500); }
   return {
     get vol() { return vol; },
+    hold() { if (cur) cur.el.pause(); },   // (the next tick plays it again)
     state: () => cur && { id: cur.id, t: cur.el.currentTime, paused: cur.el.paused, err: cur.el.error && cur.el.error.code },
     setVol(v) { vol = clamp(v, 0, 1); store.set('ironcircuit.musicVol', String(vol)); },
     // called every frame: id = which piece (a map id, or 'menu'), level 0..3, muffle (paused)
@@ -8168,6 +8169,16 @@ $('hostPauseBtn').addEventListener('click', () => wsSend({ t: 'hpause', on: !ser
 $('stopBtn').addEventListener('click', () => {
   if (!stopArmed) { stopArmed = true; $('stopBtn').textContent = 'Confirmer : arrêter pour tous'; return; }
   stopArmed = false; $('stopBtn').textContent = 'Arrêter la partie'; wsSend({ t: 'stop' });
+});
+// leaving the browser or switching apps (phones keep a page's sound going in the background):
+// silence everything, and in a race open the pause menu so the player comes back to it, not mid-corner
+document.addEventListener('visibilitychange', () => {
+  const au = sfx.audio && sfx.audio();
+  if (document.hidden) {
+    if (driving() && $('pause').hidden) openPause();
+    music.hold();
+    if (au && au.ctx.state === 'running') au.ctx.suspend().catch(() => {});
+  } else if (au && au.ctx.state === 'suspended') au.ctx.resume().catch(() => {});
 });
 function openPause() {
   $('pause').hidden = false;
