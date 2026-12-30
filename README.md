@@ -199,7 +199,11 @@ Chacun entre son nom de pilote puis clique sur **Rejoindre**.
 jouer et héberger en même temps peut le ralentir. Deux possibilités :
 - ne pas ouvrir le jeu sur ce PC du tout (le serveur tourne seul, il consomme très peu) ;
 - ou l'ouvrir et cocher **« Je regarde seulement »** dans le salon : il peut alors lancer
-  les courses et suivre la partie en spectateur, en changeant de voiture avec ← →.
+  les courses et suivre la partie en spectateur. Le spectateur suit **une voiture précise**
+  (← → ou les boutons en bas pour changer), **V** passe de la caméra poursuite à la **caméra
+  cinéma** (plans fixes au bord de la piste, qui pivotent et zooment au passage de la voiture),
+  et **Échap** ouvre son menu (Réglages, Commandes, Quitter). À la manette : LB / RB, Y, Start.
+  Au garage, il n'a rien à préparer : un bouton **Je veux piloter** le remet en piste.
 
 Le **premier joueur arrivé est l'hôte**. La partie se prépare en **trois écrans**, que
 tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suivant** et **Retour** :
@@ -314,7 +318,8 @@ Après la course : **Course suivante**, **Garage**, **Changer de mode ou de cart
 - La course se termine quand tous les joueurs ont passé la ligne. Quand le premier
   joueur arrive, les autres ont **45 secondes** pour finir, sinon ils sont « non classés ».
 - Si un joueur quitte la partie, l'IA prend le volant de sa voiture.
-- **Ralenti de fin** : quand le match se termine, le moment décisif repasse au ralenti
+- **Ralenti de fin** : quand le match se termine, le moment décisif repasse au ralenti, avec
+  les tirs, les roquettes, les obus et les mines
   (0,4×) pendant quelques secondes, caméra en orbite : la dernière destruction en arène,
   colline et survie, le dernier but en Balle. En course, c'est **le meilleur moment de toute la
   course** : une arrivée serrée (moins de 1,2 s d'écart) passe avant tout, puis un doublé, une
