@@ -153,8 +153,18 @@ body.padnav button:focus,body.padnav input:focus{outline:3px solid var(--sodium)
 body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:attr(data-pad);font-size:13px}
 .panel.wide{max-width:780px}
 /* layers: a screen opened over the current one, with its own Back */
-.sheet{z-index:40;background:rgba(6,7,9,.72)}
-.sheet .panel{max-height:calc(100vh - 24px);overflow-y:auto}
+/* sub-pages: a screen of their own, same place and layout as the screen they come from */
+.page{z-index:10}
+.page .panel>*{min-height:min-content}   /* a full-height page must not squash a scrolling row (tabs) */
+.pageTop{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pageTop .back{font:600 15px var(--f-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--bone);background:var(--plate-2);border:1px solid var(--line);padding:6px 12px;cursor:pointer}
+.pageTop .back:hover,.pageTop .back:focus-visible{border-color:var(--sodium);color:var(--sodium)}
+.page.home .panel{max-width:min(760px,100%);align-content:start;padding-top:36px}
+.page.home{background:linear-gradient(90deg,rgba(8,9,12,.95) 0,rgba(8,9,12,.85) 45%,rgba(8,9,12,0) 80%)}
+.page.home .panel>*:not(.pageTop):not(.lnav){margin-left:24px}
+.page.home .pageTop{padding-left:24px}
+.page.home .lnav{background:none;border:0;margin:0;padding:0 0 0 24px;position:static}
+@media (max-width:620px),(max-height:520px){.page.home .panel .lnav{display:none}}
 .tabOff{display:none!important}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
 .tabs button{font:600 16px var(--f-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--dim);background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px 7px;cursor:pointer}
@@ -639,9 +649,9 @@ body.touch #crossTxt{top:64px}
 
 
 <!-- layers opened over a screen: help, settings, match options, invite -->
-<div id="ctrlSheet" class="overlay sheet" hidden>
+<div id="ctrlSheet" class="overlay sheet page" data-title="Commandes" hidden>
   <div class="panel">
-    <p class="eyebrow">Aide</p>
+    <div class="pageTop"><button type="button" class="back" data-close aria-label="Retour">← Retour</button><p class="eyebrow crumb"></p></div>
     <h2>COMMANDES</h2>
     <div class="tabs" role="tablist" aria-label="Commandes">
       <button type="button" data-t="kbm">Clavier + souris</button>
@@ -695,9 +705,9 @@ body.touch #crossTxt{top:64px}
     <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
   </div>
 </div>
-<div id="setSheet" class="overlay sheet" hidden>
+<div id="setSheet" class="overlay sheet page" data-title="Réglages" hidden>
   <div class="panel">
-    <p class="eyebrow">Options</p>
+    <div class="pageTop"><button type="button" class="back" data-close aria-label="Retour">← Retour</button><p class="eyebrow crumb"></p></div>
     <h2>RÉGLAGES</h2>
     <div class="tabs" role="tablist" aria-label="Réglages">
       <button type="button" data-t="ctrl">Contrôles</button>
@@ -708,9 +718,9 @@ body.touch #crossTxt{top:64px}
     <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
   </div>
 </div>
-<div id="optSheet" class="overlay sheet" hidden>
+<div id="optSheet" class="overlay sheet page" data-title="Options" hidden>
   <div class="panel">
-    <p class="eyebrow">Partie</p>
+    <div class="pageTop"><button type="button" class="back" data-close aria-label="Retour">← Retour</button><p class="eyebrow crumb"></p></div>
     <h2>OPTIONS</h2>
       <div class="diff" id="timeBox">
         <span class="lbl">DURÉE DU MATCH</span>
@@ -756,9 +766,9 @@ body.touch #crossTxt{top:64px}
     <div class="row lnav"><button type="button" class="btn" data-close>Retour</button></div>
   </div>
 </div>
-<div id="inviteSheet" class="overlay sheet" hidden>
+<div id="inviteSheet" class="overlay sheet page" data-title="Inviter" hidden>
   <div class="panel">
-    <p class="eyebrow">Salon</p>
+    <div class="pageTop"><button type="button" class="back" data-close aria-label="Retour">← Retour</button><p class="eyebrow crumb"></p></div>
     <h2>INVITER</h2>
     <div class="joinAddr">
         <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span><span class="note">Sur un téléphone, scanne le code avec l’appareil photo.</span></div>
@@ -3718,24 +3728,48 @@ function onMsg(m) {
     $('reloadBtn').textContent = 'Réessayer'; showOnly('netErr');
   }
 }
+const SCREENS = ['join', 'lobby', 'results', 'netErr', 'pause', 'garage'];
 function showOnly(id) {
-  // a sheet belongs to the screen under it: changing screens closes it (but not a pause opening over the race)
-  if (sheets.length && id !== 'pause' && !(id && !$(id).hidden)) closeSheets();
-  for (const o of ['join', 'lobby', 'results', 'netErr', 'pause', 'garage']) $(o).hidden = o !== id;
+  // a page belongs to the screen it was opened from: that screen refreshing keeps it open
+  // (the LAN lobby updates all the time), going to another screen closes it
+  if (sheets.length) {
+    if (id === sheetBase) { for (const o of SCREENS) $(o).hidden = true; return; }
+    closeSheets();
+  }
+  for (const o of SCREENS) $(o).hidden = o !== id;
 }
 
-/* ---------- layers (sheets) and tabs ----------
-   A sheet opens over the current screen (help, settings, match options, invite) and closes with its
-   Back button, Échap, the pad's B or a click beside it. Tabs show one group of a screen at a time. */
+/* ---------- sub-pages and tabs ----------
+   A sub-page (help, settings, match options, invite) replaces the screen it is opened from, in the
+   same layout, with the path in its header ("Accueil / Réglages"). Retour, Échap or the pad's B go
+   back to that screen. Tabs show one group of a page at a time. */
 const sheets = [];
+let sheetBase = null;
+const SCREEN_NAME = { join: 'Accueil', lobby: 'Préparation', pause: 'Pause', garage: 'Garage', results: 'Résultats' };
 function openSheet(id) {
   const el = $(id); if (!el || !el.hidden) return;
-  el.hidden = false; sheets.push(id);
+  if (sheets.length) $(sheets[sheets.length - 1]).hidden = true;
+  else { sheetBase = SCREENS.find(o => !$(o).hidden) || null; if (sheetBase) $(sheetBase).hidden = true; }
+  const base = sheetBase ? $(sheetBase) : null, home = !!base && base.classList.contains('home');
+  el.classList.toggle('home', home);   // same layout as where it came from
+  const bp = base && base.querySelector('.panel');
+  el.querySelector('.panel').style.maxWidth = !home && bp && bp.offsetWidth ? Math.max(bp.offsetWidth, 560) + 'px' : '';
+  const crumb = el.querySelector('.crumb');
+  if (crumb) crumb.textContent = (SCREEN_NAME[sheetBase] || 'Course') + ' / ' + el.dataset.title;
+  el.hidden = false; sheets.push(id); el.scrollTop = 0;
   const tb = el.querySelector('.tabs'); if (tb && !tb.dataset.cur) setTab(tb, defaultTab(id));
   const f = el.querySelector('.tabs button[aria-pressed="true"]') || el.querySelector('[data-close]'); if (f) f.focus();
 }
-function closeSheet() { const id = sheets.pop(); if (id) $(id).hidden = true; }
-function closeSheets() { while (sheets.length) closeSheet(); }
+// Retour: back to the previous page, or to the screen the first page was opened from
+function closeSheet() {
+  const id = sheets.pop(); if (!id) return;
+  $(id).hidden = true;
+  if (sheets.length) { $(sheets[sheets.length - 1]).hidden = false; return; }
+  if (sheetBase) { const b = $(sheetBase); b.hidden = false; const f = b.querySelector('[data-open="' + id + '"]'); if (f) f.focus(); }
+  sheetBase = null;
+}
+// leaving for another screen: drop every page without going back
+function closeSheets() { while (sheets.length) $(sheets.pop()).hidden = true; sheetBase = null; }
 const defaultTab = id => id === 'ctrlSheet' ? (lastKind === 'touch' ? 'touch' : lastKind === 'pad' ? 'pad' : 'kbm') : id === 'setSheet' ? 'ctrl' : '';
 function setTab(tb, t) {
   if (!t) return;
@@ -3752,7 +3786,6 @@ function stepTab(tb, d) {
 document.addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { openSheet(o.dataset.open); return; }
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
-  if (e.target.classList && e.target.classList.contains('sheet')) closeSheet();   // a click beside the panel
   const tb = e.target.closest('.tabs button'); if (tb && tb.dataset.t) setTab(tb.parentElement, tb.dataset.t);
 });
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) { e.preventDefault(); e.stopImmediatePropagation(); closeSheet(); } }, true);

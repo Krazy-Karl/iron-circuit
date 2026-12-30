@@ -211,7 +211,7 @@ tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suiv
    La liste des joueurs est sous les étapes ; **Inviter des joueurs** ouvre l'adresse et le QR code.
 2. **Carte** : le circuit ou l'arène, avec l'aperçu du tracé. Les **options** tiennent sur une
    ligne (« 3 tours · IA jusqu'à 6 pilotes, niveau Détenus · visée auto autorisée ») ;
-   **Modifier** ouvre la couche des options : durée du match (Arène, Balle, Colline : 2, 3, 5
+   **Modifier** ouvre la page des options : durée du match (Arène, Balle, Colline : 2, 3, 5
    ou 10 min), variantes de course, visée auto, pilotes IA et leur niveau. Les invités
    peuvent la consulter (**Voir**), seul l'hôte la change.
 3. **Garage** : en **onglets** (Voiture, Arme, Secondaire, Objet, Atelier en Course
@@ -256,9 +256,9 @@ partie est en cours, l'IA prend sa voiture.
 En solo, l'accueil propose **Course rapide** (directement sur la piste avec le dernier mode,
 la dernière carte et la dernière voiture ; elle apparaît après une première partie), **Jouer**
 (les mêmes écrans : Mode, Carte et Garage, puis **Démarrer**), **Commandes** et **Réglages**.
-Ces deux derniers s'ouvrent en couche par-dessus l'écran, rangés en onglets (Clavier + souris,
+Ces deux derniers sont des pages à part, à la place de l'écran d'où on vient et dans la même mise en page, avec le chemin en haut (« Accueil / Réglages ») ; elles sont rangées en onglets (Clavier + souris,
 Manette, Tactile, Plaques au sol ; Contrôles, Caméra, Graphismes) ; **Retour**, `Échap` ou B à la
-manette les referment. En course, **Échap** ouvre la pause : Reprendre, **Recommencer** (solo),
+manette ramènent à l'écran précédent. En course, **Échap** ouvre la pause : Reprendre, **Recommencer** (solo),
 Réglages, Commandes, Plein écran, Abandonner.
 Après la course : **Course suivante**, **Garage**, **Changer de mode ou de carte** ou **Menu**.
 
