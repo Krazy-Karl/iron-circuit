@@ -1780,6 +1780,13 @@ const MAP_NAMES = { stadium: 'Stade' };
 for (const k in TRACKS) MAP_NAMES[k] = TRACKS[k].name;
 for (const k in ARENAS) MAP_NAMES[k] = ARENAS[k].name;
 const cleanMap = (mode, id) => (MAP_LIST[mode] || MAP_LIST.race).includes(id) ? id : (MAP_LIST[mode] || MAP_LIST.race)[0];
+// the lobby's choice may also be 'random': a map drawn at each start (never the one just played, when there is a choice)
+const cleanMapChoice = (mode, id) => id === 'random' && (MAP_LIST[mode] || []).length > 1 ? 'random' : cleanMap(mode, id);
+const pickMap = (mode, id, last, rnd = Math.random) => {
+  if (id !== 'random') return cleanMap(mode, id);
+  const L = MAP_LIST[mode] || MAP_LIST.race, pool = L.length > 1 ? L.filter(m => m !== last) : L;
+  return pool[Math.floor(rnd() * pool.length) % pool.length];
+};
 // one builder for every map of every mode
 function buildMap(THREE, mode, id) {
   id = cleanMap(mode, id); mode = mapMode(mode, id);
@@ -3669,7 +3676,7 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, cleanMapChoice, pickMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
 </script>
 <script>
@@ -7109,7 +7116,7 @@ function onLobby(m) {
   $('optSumTxt').textContent = sum.join(' · ');
   $('optBtn').textContent = isHost ? 'Modifier' : 'Voir';
   $('optLock').textContent = isHost ? '' : 'Seul l’hôte peut changer ces options.';
-  const best = SOLO && m.mode === 'race' && m.ai === 'fill' ? parseFloat(store.get(bestKey())) || 0 : 0;
+  const best = SOLO && m.mode === 'race' && m.ai === 'fill' && m.map !== 'random' ? parseFloat(store.get(bestKey(m.map))) || 0 : 0;
   $('bestNote').textContent = best ? 'Ton record sur ce circuit (' + DIFF_NAME[m.diff].toLowerCase() + ') : ' + fmtTime(best) : '';
   $('stMode').hidden = m.step !== 'mode'; $('stMap').hidden = m.step !== 'map';
   $('nextBtn').hidden = !isHost; $('nextBtn').textContent = m.step === 'mode' ? 'Suivant : carte' : quickNext && SOLO ? (m.mode === 'race' || m.mode === 'mech' ? 'Démarrer la course' : 'Démarrer le match') : 'Suivant : garage';
@@ -9390,7 +9397,7 @@ function ceilingAt(x, z, y) {
 }
 // (test hook: screenshots can place the camera)
 let camOverride = null;
-window.ironDebug = { fxCount: () => ({ tracers: tracers.filter(t => t.on).length, rockets: rocketObjs.size, shells: projObjs.size, mines: mineObjs.size }), buildCar: d => buildCar(d), loft: (a, o) => loftGeo(a, o), sfx: () => sfx, renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
+window.ironDebug = { mapId: () => MAPID, fxCount: () => ({ tracers: tracers.filter(t => t.on).length, rockets: rocketObjs.size, shells: projObjs.size, mines: mineObjs.size }), buildCar: d => buildCar(d), loft: (a, o) => loftGeo(a, o), sfx: () => sfx, renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
 function updateCamera(dt, time) {
   if (camOverride) { camOverride(camera); return; }
   let focus = null;
@@ -9545,20 +9552,21 @@ function drawMapPreview(cvs, M) {
 
 /* map picker (solo and lobby share it) */
 function fillMapSeg(seg, md, cur, locked, pick) {
-  const ids = S.MAP_LIST[md] || [];
+  const ids = (S.MAP_LIST[md] || []).length > 1 ? ['random'].concat(S.MAP_LIST[md]) : S.MAP_LIST[md] || [];
   if (seg.dataset.md !== md) {
     seg.dataset.md = md; seg.textContent = '';
     for (const id of ids) {
-      const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.textContent = S.MAP_NAMES[id] || id;
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; b.textContent = id === 'random' ? 'Aléatoire' : S.MAP_NAMES[id] || id; if (id === 'random') b.classList.add('mapRnd');
       b.addEventListener('click', () => seg._pick && seg._pick(id)); seg.appendChild(b);
     }
   }
   seg._pick = pick;
   seg.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.id === cur)); b.disabled = locked; });
   const info = (md === 'race' || md === 'mech' ? S.TRACKS : S.mapMode(md, cur) === 'arena' ? S.ARENAS : {})[cur], d = seg.parentNode.querySelector('.mapDesc');
-  if (d) d.textContent = info ? info.desc : '';
+  if (d) d.textContent = cur === 'random' ? 'Une carte tirée au hasard à chaque partie (jamais deux fois de suite la même).' : info ? info.desc : '';
   const pv = seg.parentNode.querySelector('.mapPrev');
-  if (pv && (pv.dataset.k !== md + ':' + cur)) { pv.dataset.k = md + ':' + cur; drawMapPreview(pv, getMap(md, cur)); }
+  if (pv) pv.style.display = cur === 'random' ? 'none' : '';
+  if (pv && cur !== 'random' && (pv.dataset.k !== md + ':' + cur)) { pv.dataset.k = md + ':' + cur; drawMapPreview(pv, getMap(md, cur)); }
 }
 
 /* ================= Solo: the race runs inside the page ================= */
@@ -9570,8 +9578,9 @@ const DIFF_NAME = { recrue: 'Recrues', detenu: 'Détenus', legende: 'Légendes' 
 if (store.get('ironcircuit.mode') === 'ring') { store.set('ironcircuit.mode', 'arena'); store.set('ironcircuit.map.arena', 'ring'); }
 let soloMode = S.MODES.includes(store.get('ironcircuit.mode')) ? store.get('ironcircuit.mode') : 'race', soloAi = store.get('ironcircuit.ai') !== 'none';
 const soloMaps = {};
-for (const md of S.MODES) soloMaps[md] = S.cleanMap(md, store.get('ironcircuit.map.' + md));
-const bestKey = () => 'ironcircuit.best.' + soloDiff + (soloMaps.race === 'ardoise' ? '' : '.' + soloMaps.race);
+for (const md of S.MODES) soloMaps[md] = S.cleanMapChoice(md, store.get('ironcircuit.map.' + md));
+let soloPlayed = null;   // the map actually played (a random choice is drawn at each start)
+const bestKey = (id = soloPlayed || soloMaps.race) => 'ironcircuit.best.' + soloDiff + (id === 'ardoise' ? '' : '.' + id);
 let soloTime = S.TIMES.includes(+store.get('ironcircuit.time')) ? +store.get('ironcircuit.time') : 180;
 let soloElim = store.get('ironcircuit.elim') === 'on', soloEvents = store.get('ironcircuit.events') === 'on';
 // solo: the same three screens as on the LAN, driven by local state instead of the server
@@ -9583,7 +9592,7 @@ function soloState() {
 }
 function soloAct(t, o) {
   if (t === 'mode' && S.MODES.includes(o.m)) { soloMode = o.m; store.set('ironcircuit.mode', soloMode); }
-  else if (t === 'map') { soloMaps[soloMode] = S.cleanMap(soloMode, o.m); store.set('ironcircuit.map.' + soloMode, soloMaps[soloMode]); }
+  else if (t === 'map') { soloMaps[soloMode] = S.cleanMapChoice(soloMode, o.m); store.set('ironcircuit.map.' + soloMode, soloMaps[soloMode]); }
   else if (t === 'time' && S.TIMES.includes(o.s)) { soloTime = o.s; store.set('ironcircuit.time', String(soloTime)); }
   else if (t === 'ropt') { if (o.k === 'elim') soloElim = !!o.on; else if (o.k === 'events') soloEvents = !!o.on; store.set('ironcircuit.' + o.k, o.on ? 'on' : 'off'); }
   else if (t === 'ai') { soloAi = !!o.on; store.set('ironcircuit.ai', soloAi ? 'fill' : 'none'); }
@@ -9594,10 +9603,11 @@ function soloAct(t, o) {
 }
 function soloStart() {
   sfx.init(); store.set('ironcircuit.played', '1');
-  local.race = S.createRace(getMap(soloMode, soloMaps[soloMode]), { humans: [{ id: 1, name: 'TOI', loadout, team: soloTeam }], diff: soloDiff, ai: soloAi ? C.MAX_CARS : 0, time: soloTime, rules: soloMode, elim: soloMode === 'race' && soloElim, events: soloMode === 'race' && soloEvents });
+  soloPlayed = S.pickMap(soloMode, soloMaps[soloMode], soloPlayed);
+  local.race = S.createRace(getMap(soloMode, soloPlayed), { humans: [{ id: 1, name: 'TOI', loadout, team: soloTeam }], diff: soloDiff, ai: soloAi ? C.MAX_CARS : 0, time: soloTime, rules: soloMode, elim: soloMode === 'race' && soloElim, events: soloMode === 'race' && soloEvents });
   local.acc = 0; local.prev = local.cur = null; local.paused = false; local.ending = false; local.rk = rocketCount; local.re = rearCount;
   myId = 1;
-  onStart({ cars: local.race.info(), spectator: false, mode: soloMode, map: soloMaps[soloMode] });
+  onStart({ cars: local.race.info(), spectator: false, mode: soloMode, map: soloPlayed });
   lockPointer();
 }
 /* demo race behind the settings page (opened from the home screen): six AIs race, the camera
@@ -9718,7 +9728,7 @@ function quickRefresh() {
   if (!SOLO) return;
   const on = store.get('ironcircuit.played') === '1';
   $('quickPlay').hidden = !on; $('soloPlay').classList.toggle('ghost', on);
-  if (on) $('quickNote').textContent = MODE_NAME[soloMode] + ' · ' + (S.MAP_NAMES[soloMaps[soloMode]] || '') + ' · ' + S.CARS[loadout.car].name;
+  if (on) $('quickNote').textContent = MODE_NAME[soloMode] + ' · ' + (soloMaps[soloMode] === 'random' ? 'Carte aléatoire' : S.MAP_NAMES[soloMaps[soloMode]] || '') + ' · ' + S.CARS[loadout.car].name;
 }
 
 /* ================= Real GPU time (when the browser exposes it) & Auto resolution ================= */

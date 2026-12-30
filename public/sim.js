@@ -927,6 +927,13 @@ const MAP_NAMES = { stadium: 'Stade' };
 for (const k in TRACKS) MAP_NAMES[k] = TRACKS[k].name;
 for (const k in ARENAS) MAP_NAMES[k] = ARENAS[k].name;
 const cleanMap = (mode, id) => (MAP_LIST[mode] || MAP_LIST.race).includes(id) ? id : (MAP_LIST[mode] || MAP_LIST.race)[0];
+// the lobby's choice may also be 'random': a map drawn at each start (never the one just played, when there is a choice)
+const cleanMapChoice = (mode, id) => id === 'random' && (MAP_LIST[mode] || []).length > 1 ? 'random' : cleanMap(mode, id);
+const pickMap = (mode, id, last, rnd = Math.random) => {
+  if (id !== 'random') return cleanMap(mode, id);
+  const L = MAP_LIST[mode] || MAP_LIST.race, pool = L.length > 1 ? L.filter(m => m !== last) : L;
+  return pool[Math.floor(rnd() * pool.length) % pool.length];
+};
 // one builder for every map of every mode
 function buildMap(THREE, mode, id) {
   id = cleanMap(mode, id); mode = mapMode(mode, id);
@@ -2816,5 +2823,5 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, cleanMapChoice, pickMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

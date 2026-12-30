@@ -296,7 +296,8 @@ Ces trois écrans reprennent la mise en page de l'accueil : une colonne à gauch
    de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
    l'hôte l'emporte). Le résultat du vote est figé dès que l'hôte passe à l'écran suivant.
    La liste des joueurs est sous les étapes ; **Inviter des joueurs** ouvre l'adresse et le QR code.
-2. **Carte** : le circuit ou l'arène, avec l'aperçu du tracé. Les **options** tiennent sur une
+2. **Carte** : le circuit ou l'arène, avec l'aperçu du tracé, ou **Aléatoire** : une carte
+   tirée au hasard à chaque départ (jamais deux fois de suite la même). Les **options** tiennent sur une
    ligne (« 3 tours · IA jusqu'à 6 pilotes, niveau Détenus · visée auto autorisée ») ;
    **Modifier** ouvre la page des options : durée du match (Arène, Balle, Colline : 2, 3, 5
    ou 10 min), variantes de course, visée auto, pilotes IA et leur niveau. Les invités
@@ -348,6 +349,8 @@ Manette, Tactile, Plaques au sol ; Contrôles, Caméra, Graphismes) ; **Retour**
 manette ramènent à l'écran précédent. En course, **Échap** ouvre la pause : Reprendre, **Recommencer** (solo),
 Réglages, Commandes, Plein écran, Abandonner.
 Après la course : **Course suivante**, **Garage**, **Changer de mode ou de carte** ou **Menu**.
+En solo, **Course suivante** ouvre le choix de la carte, puis lance la course directement,
+sans repasser par le garage (en réseau, elle sert à se déclarer prêt).
 
 
 ### Jouer solo pendant que les autres jouent en multi

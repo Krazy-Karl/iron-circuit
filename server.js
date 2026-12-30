@@ -115,7 +115,7 @@ function drop(cl) {
 let raceMap = 'ardoise';
 let decide = 'host', hostMode = 'race', aiFill = true, matchTime = 180, paused = false, elim = false, events = false, autoAim = true;   // autoAim: may players use the automatic aim
 const hostMaps = {};
-function currentMap(m) { return Sim.cleanMap(m, hostMaps[m]); }
+function currentMap(m) { return Sim.cleanMapChoice(m, hostMaps[m]); }   // (may be 'random')
 // lobby steps: 1 mode, 2 map and settings, 3 garage (everyone picks a car; the race starts when every driver is ready)
 let phase = 'lobby', step = 'mode', diff = 'detenu', race = null, results = null, finishDeadline = null, tick = 0, ending = false;
 const STEPS = ['mode', 'map', 'garage'], START_DELAY = 3000;
@@ -227,7 +227,7 @@ function onMessage(cl, txt) {
     if (isHost) hostMode = m.m;
     broadcastLobby();
   } else if (m.t === 'map' && isHost && phase !== 'race') {
-    const md = currentMode(); hostMaps[md] = Sim.cleanMap(md, String(m.m || '')); broadcastLobby();
+    const md = currentMode(); hostMaps[md] = Sim.cleanMapChoice(md, String(m.m || '')); broadcastLobby();
   } else if (m.t === 'time' && isHost && phase !== 'race' && Sim.TIMES.includes(+m.s)) {
     matchTime = +m.s; broadcastLobby();
   } else if (m.t === 'decide' && isHost && phase !== 'race' && (m.d === 'host' || m.d === 'vote')) {
@@ -267,7 +267,7 @@ function startRace() {
   startAt = null;
   if (!racers.length) { send(host(), { t: 'notice', txt: 'Il faut au moins un pilote pour lancer la course.' }); return; }
   const mode = currentMode();
-  raceMap = currentMap(mode);
+  raceMap = Sim.pickMap(mode, currentMap(mode), raceMap);
   race = Sim.createRace(mapFor(mode, raceMap), { humans: racers.map(p => ({ id: p.id, name: p.name, loadout: p.loadout, team: p.team })), diff, ai: aiFill ? Sim.C.MAX_CARS : 0, time: matchTime, rules: mode, elim: mode === 'race' && elim, events: mode === 'race' && events });
   for (const p of players()) { p.input = {}; p.queue = []; p.ack = 0; p.nextSq = undefined; p.starving = false; p.starveAt = []; p.wantRocket = p.wantRear = false; }
   race.rules = mode;   // the mode played (a late spectator needs it: race.mode is only the map family's)
