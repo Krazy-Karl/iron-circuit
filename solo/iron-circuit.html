@@ -7936,10 +7936,11 @@ addEventListener('mousemove', e => {
   lookOff = clamp(lookOff - (e.movementX || 0) * sens, -arc, arc);
   lookPitch = clamp(lookPitch + (e.movementY || 0) * sens, -0.3, 0.45);
 });
-function lockPointer() { try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+// never on touch screens: a locked pointer freezes clientX/Y, which kills the on-screen joystick
+function lockPointer() { if (lastKind === 'touch' || ctrlKind() === 'touch') return; try { const r = canvas.requestPointerLock && canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
 function unlockPointer() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) {} }
 canvas.addEventListener('mousedown', e => {
-  if (!driving()) return;
+  if (!driving() || lastKind === 'touch') return;   // phones send a fake mousedown after a tap
   sfx.init();
   if (!document.pointerLockElement) lockPointer();
   if (e.button === 0) { mouseDown = true; perf.clicks++; }
@@ -8018,7 +8019,7 @@ function readInput() {
   };
 }
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && driving() && $('pause').hidden) openPause();
+  if (!document.pointerLockElement && lastKind !== 'touch' && driving() && $('pause').hidden) openPause();
 });
 /* ---------- Touch controls ---------- */
 // Left thumb: a floating joystick (sideways steers, up is throttle, down brakes). Right thumb: drag on the
@@ -8108,7 +8109,7 @@ for (const [id, kind] of [['tStickZone', 'stick'], ['tLookZone', 'look'], ['tFir
 // "Auto": a key, a real mouse or a gamepad hides the touch controls again
 addEventListener('keydown', () => { if (lastKind !== 'kbm') { lastKind = 'kbm'; resetTouch(); } }, true);
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && lastKind !== 'kbm' && !touchPtr.size && (Math.abs(e.movementX) + Math.abs(e.movementY)) > 2) lastKind = 'kbm'; }, true);
-addEventListener('pointerdown', e => { if (e.pointerType === 'touch') lastKind = 'touch'; }, true);
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { lastKind = 'touch'; unlockPointer(); } }, true);
 function touchFrame(dt) {
   const kind = ctrlKind(), touch = kind === 'touch';
   document.body.classList.toggle('touch', touch);
