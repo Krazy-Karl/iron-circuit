@@ -871,7 +871,7 @@ function mulberry(seed) {
 }
 
 const C = {
-  LAPS: 3, N: 1200, HALF_W: 11, CAR_R: 1.5, BASE_MAX: 36, KMH: 4.2, ACC_FADE: 0,
+  LAPS: 3, N: 1200, HALF_W: 11, CAR_R: 1.5, BASE_MAX: 36, KMH: 4.2, ACC_FADE: 1.5,   // ACC_FADE: acceleration fades with speed, so a strong start matters out of slow corners
   A_LAT: 20,   // sideways grip (m/s²) at grip 1: above v² / r the car runs wide (understeer); grip and drift change it
   TURRET_ARC: 75 * PI / 180, PITCH_MIN: -10 * PI / 180, PITCH_MAX: 10 * PI / 180, GUN_Y: 2.04, ARM_DELAY: 5, RESPAWN_DELAY: 2.5, MAX_CARS: 6, FINISH_GRACE: 45,
   ARENA_TIME: 180, ARENA_KILLS: 10, ARENA_PTS: 100, ARENA_ARM: 0,
@@ -912,8 +912,8 @@ const TRACKS = {
   ardoise: { name: 'Fort-Ardoise', desc: 'Le circuit d’origine, équilibré.', ctrl: null },
   docks:   { name: 'Les Docks',    desc: 'Longues lignes droites et épingles serrées : la vitesse de pointe compte.',
     ctrl: [[-80,0],[80,0],[200,0],[260,30],[270,90],[230,130],[150,130],[100,160],[100,215],[150,245],[230,250],[270,300],[240,360],[140,370],[30,360],[-60,330],[-110,280],[-180,270],[-240,230],[-250,150],[-210,100],[-222,45],[-180,5]] },
-  canyon:  { name: 'Le Canyon',    desc: 'Sinueux et technique : l’adhérence et la maniabilité paient.',
-    ctrl: [[-90,0],[30,0],[110,-15],[165,20],[170,85],[120,115],[70,110],[30,150],[50,200],[115,205],[175,230],[200,290],[160,345],[85,335],[45,280],[-15,275],[-60,320],[-130,315],[-170,255],[-140,190],[-180,140],[-200,75],[-160,20]] },
+  canyon:  { name: 'Le Canyon',    desc: 'Une route de montagne en lacets : huit épingles serrées, l’adhérence et la relance paient. Deux échappatoires tout droit, par l’extérieur des épingles.', laps: 2,
+    ctrl: [[-72,0],[24,0],[88,0],[136,5],[160,24],[204,24],[226,28],[239,51],[226,75],[204,78],[160,78],[138,82],[125,106],[138,129],[160,133],[204,133],[226,136],[239,160],[226,184],[204,187],[160,187],[138,191],[125,214],[138,238],[164,242],[212,245],[246,266],[240,302],[160,320],[64,322],[-24,312],[-84,302],[-162,302],[-175,278],[-162,255],[-140,251],[-96,251],[-74,248],[-61,224],[-74,200],[-96,197],[-140,197],[-162,193],[-175,170],[-162,146],[-136,142],[-80,136],[-76,60],[-120,50],[-150,24],[-142,0],[-112,-3]] },
   fourneaux: { name: 'Les Hauts-Fourneaux', desc: 'Du relief : une bosse, des montées et des descentes, un pont au-dessus de la piste, un tunnel et un raccourci qui saute la colline.',
     ctrl: [[51,-280],[-51,-280],[-136,-280],[-191,-255],[-212,-200],[-196,-144],[-153,-102],[-94,-68],[-42,-34],[0,0],[51,42],[110,94],[149,153],[140,212],[100,250],[45,268],[0,300],[-40,345],[-100,350],[-150,310],[-160,240],[-136,170],[-94,102],[-47,47],[0,0],[51,-47],[110,-102],[149,-166],[140,-230],[102,-268]],
     // height along the track: [sample, metres], eased between keys (a tight one makes a hump you take off from)
@@ -924,7 +924,7 @@ const TRACKS = {
     hills: [[0, 0], [100, 0], [110, 0.4], [122, 2.6, 'l'], [134, 0.4, 'l'], [142, 0], [170, 0], [300, 7], [440, 7], [456, 6, 'l'], [520, 0.5], [540, 0], [1200, 0]],
     tunnel: [1065, 1130], drums: [[600, 5], [615, -5]], pads: [60, 380, 640, 760, 930, 1170] },
   carriere: { name: 'La Carrière', desc: 'On part d’un plateau, on plonge au fond de la carrière (bosse et tunnel dans la roche), puis on remonte par une longue côte.',
-    ctrl: [[-80,0],[60,0],[160,-10],[240,-60],[265,-140],[230,-210],[150,-230],[90,-190],[40,-130],[-30,-120],[-90,-170],[-150,-230],[-230,-230],[-280,-170],[-270,-90],[-210,-30],[-150,0]],
+    ctrl: [[-80,0],[60,0],[183,-25],[240,-60],[265,-140],[224,-193],[150,-230],[109,-172],[67,-150],[-30,-120],[-80,-143],[-150,-230],[-249,-217],[-273,-185],[-270,-90],[-230,-44],[-150,0]],
     hills: [[0, 6], [200, 6], [330, 0], [500, 0], [508, 0.4], [520, 2.6, 'l'], [532, 0.4, 'l'], [540, 0], [705, 0], [800, 9], [960, 9], [1080, 6], [1200, 6]],
     tunnel: [590, 690], drums: [[390, 5], [410, -5], [430, 5]], pads: [120, 300, 450, 760, 900, 1110] },
   aerodrome: { name: 'L’Aérodrome', desc: 'Rapide et coulé, sur un ancien aérodrome : des enchaînements en montée, un long plateau et une descente. Deux itinéraires dans le dernier secteur : le S par l’est, ou la colline à l’ouest, qu’on monte en lacets et dont on décolle au sommet.',
@@ -949,7 +949,7 @@ const TRACKS = {
     voids: [[[412,-430],[414,-370],[413,-310],[400,-262],[440,-228],[492,-290],[497,-390],[462,-452]]],
     pads: [80, 300, 560, 760, 900, 1060] }
 };
-const CTRL = [[-60,0],[60,0],[150,0],[200,20],[220,70],[200,120],[150,135],[110,170],[120,220],[170,250],[190,300],[150,345],[80,350],[20,320],[-10,260],[-60,230],[-120,250],[-170,220],[-190,160],[-160,100],[-180,50],[-150,5]];
+const CTRL = [[-60,0],[60,0],[137,-20],[200,20],[220,70],[200,120],[150,135],[110,170],[124,241],[185,260],[209,311],[145,360],[97,327],[20,320],[-10,260],[-60,230],[-75,218],[-170,220],[-190,160],[-160,100],[-180,50],[-150,5]];
 const COLORS = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8];
 // ---------- loadouts: car, turret, rockets, paint ----------
 const PALETTE = [0xff6a1a, 0x2f6fd6, 0xd8b02a, 0x2a9e6a, 0xc23a4a, 0x8a5ad8, 0xd9d6cf, 0x34373d,
@@ -976,11 +976,11 @@ const CAR_TRAITS = {
 };
 const CARS = {
   prowler:     { name: 'Rôdeur',     desc: 'Équilibré partout, sans point faible ni point fort marqué.',                          spd: 1,    armor: 100, steer: 1,    acc: 1,    grip: 1,    mass: 1, wmod: { tag: 'Bien refroidi', info: 'Surchauffe 15 % plus lente.', heat: 0.87 } },
-  scout:       { name: 'Furet',      desc: 'Léger et vif : la meilleure relance, mais peu blindé et un peu court en vitesse de pointe.', spd: 0.995,  armor: 90,  steer: 1.1, acc: 1.18, grip: 0.98, mass: 0.85, wmod: { tag: 'Gâchette rapide', info: 'Cadence +12 % et tourelle +20 %, mais −8 % de dégâts par tir.', rate: 1.12, turn: 1.2, dmg: 0.92 } },
-  interceptor: { name: 'Faucon',     desc: 'La plus haute vitesse de pointe, mais lent à relancer et moins accrocheur en virage.', spd: 1.01, armor: 98, steer: 0.9, acc: 0.86, grip: 0.95, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
-  drifter:     { name: 'Anguille',   desc: 'Colle à la route : la plus rapide en virage, moins vite en ligne droite.', spd: 0.99, armor: 92, steer: 1.15, acc: 1.02, grip: 1.12, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
-  ram:         { name: 'Bélier',     desc: 'Démarre fort et encaisse, fait pour éperonner. Vitesse de pointe modeste.', spd: 0.99, armor: 108, steer: 0.95, acc: 1.15, grip: 1.02, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
-  heavy:       { name: 'Mastodonte', desc: 'Très blindé et dur à déstabiliser, mais lent à relancer et le plus lent en pointe.',                          spd: 0.985, armor: 115, steer: 0.9,  acc: 0.88,  grip: 1.05, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
+  scout:       { name: 'Furet', desc: 'Léger et vif : la meilleure relance, mais peu blindé et le plus court en vitesse de pointe.', spd: 0.975, armor: 90, steer: 1.2, acc: 1.6, grip: 1.03, mass: 0.85, wmod: { tag: 'Gâchette rapide', info: 'Cadence +12 % et tourelle +20 %, mais −8 % de dégâts par tir.', rate: 1.12, turn: 1.2, dmg: 0.92 } },
+  interceptor: { name: 'Faucon', desc: 'La plus haute vitesse de pointe, mais lent à relancer et le moins accrocheur en virage.', spd: 1.035, armor: 98, steer: 0.9, acc: 0.8, grip: 0.9, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
+  drifter:     { name: 'Anguille', desc: 'Colle à la route : imbattable dans les épingles, mais lent à relancer et moins vite en ligne droite.', spd: 0.98, armor: 92, steer: 1.05, acc: 0.92, grip: 1.3, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
+  ram:         { name: 'Bélier', desc: 'Démarre très fort, encaisse et éperonne, mais braque lourdement et manque de pointe.', spd: 0.98, armor: 108, steer: 0.85, acc: 1.5, grip: 1.02, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
+  heavy:       { name: 'Mastodonte', desc: 'Très blindé et dur à déstabiliser, mais lent à relancer et lent en pointe.', spd: 0.975, armor: 115, steer: 0.9, acc: 0.88, grip: 1.05, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
 };
 // PRIMARY (turret, left click, heats up): damage first.
 // rate: shots/s · dmg per bullet · heat per shot · pellets per shot · spread (rad) · bullet speed · life (s) · turret turn rate (rad/s)
@@ -1122,7 +1122,7 @@ TRACKS.ardoise.ctrl = CTRL;
 // pillars to slalom between (a clean line pays, a sloppy one costs more than it saves) and no pads.
 TRACKS.ardoise.cuts = [[320, 490, 1.2], [820, 990, 1.2]];
 TRACKS.docks.cuts = [[190, 350, 1.2], [915, 1060, 0.8]];
-TRACKS.canyon.cuts = [[170, 330, 1.2], [805, 970, 1.2]];
+TRACKS.canyon.cuts = [[196, 365, 1], [811, 981, 1]];   // straight on past a hairpin, to the one two legs on
 // over the hill: a steel ramp up, a crest you fly off, and a ramp down (prof: [lane fraction, height, 's' eased | 'l' straight])
 TRACKS.raffinerie.cuts = [[810, 1010, 1]];
 TRACKS.aerodrome.cuts = [[800, 1124, 1, { wide: true, via: [[-230,85],[-300,80],[-310,45],[-240,25],[-205,0],[-220,-35],[-300,-50],[-320,-120]], prof: [[0.1,0],[0.5,6.5],[0.54,6.6,'l'],[0.553,8.8,'l'],[0.6,3.5,'l'],[0.88,0]] }]];
@@ -1130,6 +1130,9 @@ TRACKS.port.cuts = [[480,680,1]];
 TRACKS.plateau.cuts = [[950, 1150, 1, { wide: true, via: [[-310,200],[-345,110],[-330,30]], prof: [[0.12,0],[0.4,5.5],[0.47,5.6,'l'],[0.492,7.8,'l'],[0.57,2.5,'l'],[0.85,0]] }]];
 TRACKS.karting.cuts = [[460, 860, 1, { wide: true, via: [[-205,-125],[-235,-105],[-225,-75],[-140,-55],[-110,0],[-190,45],[-160,115]] }]];
 // a service gate (see makeStrips' neighbour in buildTrack) instead of a barricade on one shortcut
+// circuits for the fights: more flame traps (the Mastodonte shrugs off what they bring), more plates (the Rôdeur takes more from them)
+TRACKS.docks.trapsAt = TRACKS.raffinerie.trapsAt = [[0.2, 1], [0.4, -1], [0.62, 1], [0.84, -1]];
+TRACKS.aerodrome.pads = [110, 260, 400, 540, 680, 820, 960, 1100];
 TRACKS.ardoise.svc = [1]; TRACKS.docks.svc = [0]; TRACKS.canyon.svc = [1];
 TRACKS.fourneaux.cuts = [[640, 790, 0.8, { prof: [[0.18, 0], [0.3, 1, 's'], [0.44, 4.3, 'l'], [0.48, 6, 'l'], [0.66, 1.2, 'l'], [0.8, 0, 's']], posts: [0.24, 0.76] }]];
 const TUNNEL_H = 8, DRUM_R = 1.7, SLOPE_G = 11, GRAV_T = 25;
@@ -1269,7 +1272,7 @@ const STRIP_LEN = 6, STRIP_HALF = 3.2, STRIP_T = 1.1, STRIP_PUSH = 10;
 function makeStrips(T, def) {
   const N = T.N, K = trackCurvature(T), out = [];
   const far = (i, q) => { const d = Math.abs(i - q); return Math.min(d, N - d); };
-  const free = i => far(i, 0) > 60 && PAD_GROUPS.every(g => far(i, g) > 18) && T.cuts.every(sc => far(i, sc.a) > 35 && far(i, sc.b) > 25)
+  const free = i => far(i, 0) > 60 && (def.pads || PAD_GROUPS).every(g => far(i, g) > 18) && T.cuts.every(sc => far(i, sc.a) > 35 && far(i, sc.b) > 25)
     && (T.traps || []).every(t => far(i, t.i) > 25) && out.every(o => far(i, o.i) > 40) && (def.drums || []).every(d => far(i, d[0]) > 20);
   const add = (i, lat, kind, prev) => {
     i = (i + N) % N; if (out.length >= 6 || !free(i)) return -1;
@@ -1415,11 +1418,12 @@ function buildTrack(THREE, id) {
   // ones following; the grate covers 40 % of the road against one kerb (the other side the next time), so
   // there is always a way round; two per circuit, away from the start and from the shortcut forks
   T.traps = [];
-  if (!T.open) for (const [f, side] of [[0.34, 1], [0.72, -1]]) {
+  const TRAPS_AT = def.trapsAt || [[0.34, 1], [0.72, -1]], TRAP_GAP = Math.min(150, N / (TRAPS_AT.length * 2));
+  if (!T.open) for (const [f, side] of TRAPS_AT) {
     let i = Math.floor(N * f);
     for (let k = 0; k < N / 4; k++, i = (i + 1) % N) {
       const far = q => { let d = Math.abs(i - q); return Math.min(d, N - d); };
-      if (far(0) > 90 && T.cuts.every(sc => far(sc.a) > 45 && far(sc.b) > 45) && (def.drums || []).every(d => far(d[0]) > 25) && T.traps.every(t => far(t.i) > 150)) break;
+      if (far(0) > 90 && T.cuts.every(sc => far(sc.a) > 45 && far(sc.b) > 45) && (def.drums || []).every(d => far(d[0]) > 25) && T.traps.every(t => far(t.i) > TRAP_GAP)) break;
     }
     const w = C.HALF_W * 0.8, lat = side * (C.HALF_W - w / 2 - 0.2);
     T.traps.push({ i, x: PX[i] + NX[i] * lat, z: PZ[i] + NZ[i] * lat, y: H ? H[i] : 0, tx: TX[i], tz: TZ[i], half: w / 2, side, st: 0, t: 0, cd: 0, by: -1 });
