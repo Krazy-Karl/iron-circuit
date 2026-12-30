@@ -208,13 +208,17 @@ body.solo .lanOnly{display:none!important}
 .steps li.on b{background:var(--sodium);color:#15110a}
 .steps li.done b{color:var(--sodium)}
 .step{display:grid;gap:16px}
-.modeCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.modeCards button{display:grid;gap:6px;align-content:start;text-align:left;background:var(--plate-2);border:1px solid var(--line);border-left:4px solid var(--line);color:var(--bone);padding:14px 16px;cursor:pointer;position:relative;min-height:112px}
-.modeCards button b{font:400 30px/1 var(--f-display);color:var(--bone)}
+/* modes: one list grouped by kind; each row = name + one line, the chosen one unfolds its full rules */
+.modeCards{display:grid;gap:14px}
+.modeGroup{display:grid;gap:5px}
+.modeGroup .lbl{margin-bottom:2px}
+.modeCards button{position:relative;display:grid;grid-template-columns:200px minmax(0,1fr);align-items:baseline;gap:4px 16px;text-align:left;background:var(--plate-2);border:1px solid var(--line);border-left:4px solid var(--line);color:var(--bone);padding:10px 44px 10px 16px;cursor:pointer;font:inherit}
+.modeCards button b{font:400 23px/1.05 var(--f-display);color:var(--bone)}
 .modeCards button span{font-size:15px;line-height:1.35;color:var(--dim)}
-.modeCards button .vc{position:absolute;top:12px;right:14px;font:700 14px var(--f-ui);font-style:normal;letter-spacing:.1em;color:var(--sodium)}
-.modeCards button[aria-pressed="true"]{border-color:var(--sodium);background:rgba(255,178,46,.1)}
+.modeCards button .vc{position:absolute;top:50%;transform:translateY(-50%);right:14px;font:700 14px var(--f-ui);font-style:normal;letter-spacing:.1em;color:var(--sodium)}
+.modeCards button[aria-pressed="true"]{border-color:var(--sodium);border-left-color:var(--sodium);background:rgba(255,178,46,.1)}
 .modeCards button[aria-pressed="true"] b{color:var(--sodium)}
+.modeCards button[aria-pressed="true"] span{color:var(--bone)}
 .modeCards button.myvote{box-shadow:inset 0 -3px 0 var(--sodium)}
 .modeCards button:disabled{cursor:default}
 .modeCards button:not(:disabled):hover{border-color:var(--bone)}
@@ -256,7 +260,7 @@ body.solo .lanOnly{display:none!important}
 .btn.isReady{background:var(--mend);color:#0c1a12}
 .gside{position:fixed;right:calc(16px + env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(360px,34vw);display:grid;gap:8px;background:rgba(19,22,27,.88);border:1px solid var(--line);padding:14px}
 .garage.ready .gsec,.garage.ready .gload{opacity:.45;pointer-events:none}
-@media (max-width:560px){.modeCards{grid-template-columns:minmax(0,1fr)}.modeCards button{min-height:0}}
+@media (max-width:560px){.modeCards button{grid-template-columns:minmax(0,1fr)}}
 table:not(.arena) .c-ar,table.ball .c-ar{display:none}
 .mapInfo{flex-basis:100%;display:flex;gap:14px;align-items:center}
 .mapPrev{width:240px;height:150px;flex:none;background:#0d0f12;border:1px solid var(--line)}
@@ -401,7 +405,7 @@ body.touch #crossTxt{top:64px}
   #minimap{width:120px;height:120px}
   #standings{font-size:13px}#standings li{padding:1px 6px}
   .garage .panel{padding:16px 18px}
-  .modeCards button{min-height:0;padding:10px 12px;gap:3px}.modeCards button b{font-size:24px}.modeCards button span{font-size:13px}
+  .modeCards{gap:8px}.modeCards button{padding:7px 40px 7px 12px;grid-template-columns:160px minmax(0,1fr)}.modeCards button b{font-size:19px}.modeCards button span{font-size:13px}
   .panel.wide{gap:12px;padding-top:24px}
   .lnav{margin:0 calc(-1 * clamp(14px,4vw,28px)) -20px;padding:10px clamp(14px,4vw,28px) 12px;bottom:calc(-24px - env(safe-area-inset-bottom,0px))}
 }
@@ -517,15 +521,21 @@ body.touch #crossTxt{top:64px}
     <ol class="steps" aria-label="Étapes"><li data-s="mode"><b>1</b>Mode</li><li data-s="map"><b>2</b>Carte</li><li data-s="garage"><b>3</b>Garage</li></ol>
     <section id="stMode" class="step">
       <h2>MODE DE JEU</h2>
-      <p class="modeMore" id="modeMore"></p>
+      <p class="modeMore" id="modeMore" hidden></p>
       <div class="modeCards" id="modeSeg" role="group" aria-label="Mode de jeu">
-        <button type="button" data-m="race" data-more="Trois tours, le premier sous le drapeau à damier gagne. Chaque circuit a ses raccourcis et ses plaques d’armes."><b>Course</b><span>Trois tours, le premier à passer la ligne gagne.</span><i class="vc"></i></button>
-        <button type="button" data-m="arena" data-more="Match à mort dans la Cour ou le Dépôt. 10 points par destruction, 5 par assistance, 1 par 50 dégâts. Premier à 100."><b>Arène</b><span>Match à mort : le premier à 100 points gagne.</span><i class="vc"></i></button>
-        <button type="button" data-m="ball" data-more="Deux équipes, un ballon géant, des buts. Tes tirs poussent le ballon, Espace pour sauter."><b>Balle</b><span>Deux équipes, un ballon géant, des buts.</span><i class="vc"></i></button>
-        <button type="button" data-m="hill" data-more="Une zone qui change de place toutes les 40 s. 1 point par seconde seul dedans, 5 par destruction. Premier à 100."><b>Roi de la colline</b><span>Reste seul dans la zone pour marquer.</span><i class="vc"></i></button>
-        <button type="button" data-m="mech" data-more="Une course où les dégâts touchent une zone : moteur (vitesse), transmission (accélération), flancs (la voiture tire d’un côté). On roule toujours, même abîmé, et chaque passage de la ligne répare 40 %."><b>Course mécanique</b><span>Une course où les dégâts abîment moteur, boîte ou flancs.</span><i class="vc"></i></button>
-        <button type="button" data-m="train" data-more="Des voitures cibles qui roulent sans tirer, toi invulnérable et sans limite de munitions. Touches 1, 2, 3 pour changer d’arme principale, secondaire et objet."><b>Entraînement</b><span>Des cibles qui roulent : essaie les armes sans risque.</span><i class="vc"></i></button>
-        <button type="button" data-m="surv" data-more="Tous les joueurs ensemble contre des vagues d’IA de plus en plus fortes. Vies partagées : tenez le plus longtemps possible."><b>Survie</b><span>Tous ensemble contre des vagues d’IA.</span><i class="vc"></i></button>
+        <div class="modeGroup"><span class="lbl">COURSE</span>
+          <button type="button" data-m="race" data-more="Trois tours, le premier sous le drapeau à damier gagne. Chaque circuit a ses raccourcis et ses plaques d’armes."><b>Course</b><span>Trois tours, le premier à passer la ligne gagne.</span><i class="vc"></i></button>
+          <button type="button" data-m="mech" data-more="Une course où les dégâts touchent une zone : moteur (vitesse), transmission (accélération), flancs (la voiture tire d’un côté). On roule toujours, même abîmé, et chaque passage de la ligne répare 40 %."><b>Course mécanique</b><span>Une course où les dégâts abîment moteur, boîte ou flancs.</span><i class="vc"></i></button>
+        </div>
+        <div class="modeGroup"><span class="lbl">COMBAT</span>
+          <button type="button" data-m="arena" data-more="Match à mort dans la Cour ou le Dépôt. 10 points par destruction, 5 par assistance, 1 par 50 dégâts. Premier à 100."><b>Arène</b><span>Match à mort : le premier à 100 points gagne.</span><i class="vc"></i></button>
+          <button type="button" data-m="hill" data-more="Une zone qui change de place toutes les 40 s. 1 point par seconde seul dedans, 5 par destruction. Premier à 100."><b>Roi de la colline</b><span>Reste seul dans la zone pour marquer.</span><i class="vc"></i></button>
+          <button type="button" data-m="ball" data-more="Deux équipes, un ballon géant, des buts. Tes tirs poussent le ballon, Espace pour sauter."><b>Balle</b><span>Deux équipes, un ballon géant, des buts.</span><i class="vc"></i></button>
+        </div>
+        <div class="modeGroup"><span class="lbl">COOP ET ENTRAÎNEMENT</span>
+          <button type="button" data-m="surv" data-more="Tous les joueurs ensemble contre des vagues d’IA de plus en plus fortes. Vies partagées : tenez le plus longtemps possible."><b>Survie</b><span>Tous ensemble contre des vagues d’IA.</span><i class="vc"></i></button>
+          <button type="button" data-m="train" data-more="Des voitures cibles qui roulent sans tirer, toi invulnérable et sans limite de munitions. Touches 1, 2, 3 pour changer d’arme principale, secondaire et objet."><b>Entraînement</b><span>Des cibles qui roulent : essaie les armes sans risque.</span><i class="vc"></i></button>
+        </div>
       </div>
       <div class="diff lanOnly">
         <span class="lbl">QUI CHOISIT</span>
@@ -4066,7 +4076,8 @@ function onLobby(m) {
     b.querySelector('.vc').textContent = vote ? votes[b.dataset.m] + ' vote' + (votes[b.dataset.m] > 1 ? 's' : '') : '';
   });
   document.querySelectorAll('#decideSeg button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.d === m.decide)); b.disabled = !isHost; });
-  { const cb = document.querySelector('#modeSeg button[data-m="' + m.mode + '"]'); $('modeMore').textContent = cb ? cb.dataset.more : ''; }
+  // the chosen mode shows its full rules in its own row, the others their one-line summary
+  document.querySelectorAll('#modeSeg button').forEach(b => { const sp = b.querySelector('span'); if (!b.dataset.short) b.dataset.short = sp.textContent; sp.textContent = b.dataset.m === m.mode ? b.dataset.more : b.dataset.short; });
   $('modeNote').textContent = vote
     ? 'Clique sur un mode pour voter (ton vote est souligné). En cas d’égalité, le vote de l’hôte l’emporte.'
     : isHost ? 'Tu choisis le mode. Passe en « Vote » pour laisser tout le monde décider.' : 'L’hôte choisit le mode : ' + MODE_NAME[m.mode] + '.';

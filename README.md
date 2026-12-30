@@ -206,8 +206,9 @@ tout le monde voit en même temps ; l'hôte passe de l'un à l'autre avec **Suiv
 
 Ces trois écrans reprennent la mise en page de l'accueil : une colonne à gauche, la scène à droite, les boutons Suivant / Retour en bas de la colonne.
 
-1. **Mode** : une carte par mode avec une ligne de résumé ; les règles complètes du mode
-   choisi s'affichent au-dessus. Puis **qui choisit** : l'hôte seul, ou **un vote**
+1. **Mode** : une liste rangée par genre (Course : Course, Course mécanique ; Combat : Arène,
+   Roi de la colline, Balle ; Coop et entraînement : Survie, Entraînement), une ligne de résumé
+   par mode ; celui qui est choisi déplie ses règles complètes. Puis **qui choisit** : l'hôte seul, ou **un vote**
    de tout le salon (chacun clique sur le mode qu'il veut ; en cas d'égalité, le vote de
    l'hôte l'emporte). Le résultat du vote est figé dès que l'hôte passe à l'écran suivant.
    La liste des joueurs est sous les étapes ; **Inviter des joueurs** ouvre l'adresse et le QR code.
