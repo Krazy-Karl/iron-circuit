@@ -126,6 +126,29 @@ et **Événements** (pluie, piste en feu, caisse spéciale).
 - **Réseau local (LAN)** jusqu'à 6 pilotes + IA : un PC lance le serveur Node.js,
   les autres jouent dans leur navigateur. Le guide complet est ci-dessous.
 
+### Les pilotes IA
+
+Ils ne voient que ce qu'un pilote verrait :
+- **Vision** : un cône devant eux en course (plus large en arène, où l'on peut regarder autour de soi),
+  rien derrière un mur, plus une voiture collée sur le côté. Derrière, ils ne te connaissent que par le
+  rétroviseur, et leur tourelle ne dépasse jamais 100° de chaque côté, comme ta caméra.
+- **Temps de réaction** avant d'ouvrir le feu sur une voiture qu'ils viennent de repérer, et une visée
+  qui se stabilise au fil des secondes.
+- **Coup d'œil en arrière** : pour riposter à une voiture derrière eux (surtout si elle leur tire
+  dessus), ils doivent se retourner un instant. Pendant ce temps ils conduisent à l'aveugle :
+  volant figé, pas de turbo. Un mur peut les attendre.
+- **Personnalités**, mélangées à chaque course : *chasseur* (traque, se retourne souvent), *pilote*
+  (soigne sa trajectoire, se bat peu), *saboteur* (sème huile et mines), *brute* (fonce dans la voiture visée).
+
+| Niveau | Vitesse | Vision | Réaction | Pilotage |
+|---|---|---|---|---|
+| Recrues | 90 % | ±46° | 0,75 s | freine tôt, fait des erreurs (freine tard, part large) |
+| Détenus | 96 % | ±54° | 0,45 s | bonne trajectoire |
+| Légendes | 100 % | ±63° | 0,25 s | corde des virages, freinage tardif, turbo dans les lignes droites |
+
+Aucune IA ne dépasse la vitesse de pointe d'un humain avec la même voiture. Une IA très en retard
+pousse un peu (+5 %), une IA très en avance lève le pied (à peine chez les Légendes, pas du tout chez les *pilotes*).
+
 Technique : [three.js](https://threejs.org) r128 pour la 3D, un serveur Node.js sans
 dépendance (HTTP + WebSocket écrits à la main), une simulation partagée entre serveur
 et navigateur (`public/sim.js`) avec prédiction côté client.

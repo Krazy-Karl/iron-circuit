@@ -866,11 +866,26 @@ const C = {
   BALL_TIME: 180, BALL_R: 2,
   CRASH_K: 0.0625, CRASH_MAX: 40   // crash damage per unit of impact energy, and its cap per car per crash
 };
+// AI skill. speed: share of the car's top speed (never above it); acc: aim; aggr: how often it attacks;
+// dmg: damage it does to humans; fov: half-angle it watches ahead while driving (rad); react: seconds
+// between seeing a car and opening fire; corner: how much it slows in bends (lower = later braking);
+// line: how well it takes the inside of bends; slip: driving mistakes; turret: turret speed;
+// glance: how willing it is to look back (and drive blind) at a car behind; ahead: holding back when far in front
 const DIFFS = {
-  recrue:  { speed: 0.86, acc: 0.35, aggr: 0.55, dmg: 0.7 },
-  detenu:  { speed: 0.95, acc: 0.6,  aggr: 0.8,  dmg: 0.9 },
-  legende: { speed: 1.02, acc: 0.85, aggr: 1.0,  dmg: 1.1 }
+  recrue:  { speed: 0.9,  acc: 0.35, aggr: 0.55, dmg: 0.75, fov: 0.8,  react: 0.75, corner: 0.42, line: 0.25, slip: 1,    turret: 0.7,  glance: 0.12, ahead: 0.9 },
+  detenu:  { speed: 0.96, acc: 0.6,  aggr: 0.8,  dmg: 0.9,  fov: 0.95, react: 0.45, corner: 0.35, line: 0.65, slip: 0.35, turret: 0.85, glance: 0.3,  ahead: 0.93 },
+  legende: { speed: 1.0,  acc: 0.85, aggr: 1.0,  dmg: 1.0,  fov: 1.1,  react: 0.25, corner: 0.29, line: 1,    slip: 0,    turret: 1,    glance: 0.5,  ahead: 0.97 }
 };
+// AI personalities: each AI car gets one, so a race has hunters, racers, saboteurs and brutes
+const AI_STYLES = {
+  chasseur: { hunt: 1.5, aggr: 1.3, fov: 1.1, react: 0.85, glance: 1.6, line: 0.85, rear: 1,   ram: 0 },
+  pilote:   { hunt: 0.4, aggr: 0.6, fov: 0.9, react: 1.1,  glance: 0.4, line: 1.25, rear: 0.7, ram: 0, ahead: 1 },
+  saboteur: { hunt: 1,   aggr: 0.9, fov: 1,   react: 1,    glance: 0.8, line: 1,    rear: 2.6, ram: 0 },
+  brute:    { hunt: 1.2, aggr: 1,   fov: 0.95, react: 1.15, glance: 0.6, line: 0.7,  rear: 1,   ram: 1 }
+};
+const AI_STYLE_LIST = Object.keys(AI_STYLES);
+// a human with the chase camera sees at most 100° to each side of the car: the AI's turret keeps to that too
+const AI_AIM_ARC = 1.75;
 // race tracks: closed Catmull-Rom loops (control points in metres)
 const TRACKS = {
   ardoise: { name: 'Fort-Ardoise', desc: 'Le circuit d’origine, équilibré.', ctrl: null },
@@ -2001,7 +2016,7 @@ function createRace(T, opts) {
   const usedColors = new Set(hl.map(l => l.color));
   const freeColors = PALETTE.filter(c => !usedColors.has(c)).concat(PALETTE);
   const pick = o => { const k = Object.keys(o); return k[Math.floor(Math.random() * k.length)]; };
-  let aiN = 0;
+  let aiN = 0; const styleOff = Math.floor(Math.random() * 4);
   // opts.ai: how many AI cars may fill the grid (0 = humans only)
   const total = SURV ? C.MAX_CARS : Math.max(1, Math.min(C.MAX_CARS, humans.length + (opts.ai === undefined ? C.MAX_CARS : opts.ai)));
   const teams = ballTeams(humans.map(h => h.team), total - humans.length), tkN = [0, 0];
@@ -2016,7 +2031,7 @@ function createRace(T, opts) {
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
       gun: carGun(L), rkt: ROCKETS[L.rocket], ammoB: (CARS[L.car].wmod || {}).ammo || 0, sdmg: (CARS[L.car].wmod || {}).sdmg || 1, item: L.item, maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass, ramK: CARS[L.car].ramK, ramHit: CARS[L.car].ramHit,
       team: BALL ? (h ? teams.humans[k] : teams.ai[aiN]) : -1, tk: 0, nitroK: BALL ? 3 : 1, rkT: 0,
-      ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0 }
+      ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0, style: h ? null : AI_STYLE_LIST[(aiN + styleOff) % AI_STYLE_LIST.length], mem: {}, vis: {}, gaze: 0, glance: 0, glanceCd: 2, glanceAt: null, hitBy: null, lapse: 0, slipT: 8 + Math.random() * 8 }
     };
     if (!h) aiN++;
     if (BALL) { car.color = TEAM_COLORS[car.team]; car.tk = tkN[car.team]++; }
@@ -2229,6 +2244,7 @@ function createRace(T, opts) {
     if (!c.alive || c.finished || R.phase !== 'race' || c.invuln > 0) return;
     if (SURV && src && src !== c && src.side === c.side) return;   // survival: humans together against the AI
     if (src && src !== c && !src.human && c.human) amt *= D.dmg;
+    if (src && src !== c && c.ai && !c.human) c.ai.hitBy = { id: src.id, t: R.time };   // the AI knows where that came from
     if (MECH) amt = zoneHit(c, amt, px == null && src && src !== c ? src.x : px, pz == null && src && src !== c ? src.z : pz);
     const had = Math.max(0, c.armor) + (c.shield || 0);
     if (c.shield > 0) { const a = Math.min(c.shield, amt); c.shield -= a; amt -= a; }
@@ -2441,10 +2457,13 @@ function createRace(T, opts) {
 
   // ---------- AI ----------
   function aiControl(c, dt, armed) {
-    const a = c.ai, spd = c.vF;
+    const a = c.ai, spd = c.vF, P = STY(c);
     const ctl = { throttle: true, brake: false, steer: 0, drift: false, turbo: false };
     if (a.blind > 0) a.blind -= dt;
     a.laneT -= dt; a.padLock -= dt;
+    // mistakes (recruits, now and then in a bend): brakes late and runs wide
+    if (a.lapse > 0) a.lapse -= dt;
+    else if (D.slip > 0 && R.phase === 'race' && (a.slipT -= dt * D.slip) <= 0) { a.slipT = rnd(7, 15); a.lapse = rnd(0.5, 0.9); a.lapseDir = Math.random() < 0.5 ? -1 : 1; }
     if (a.padLock <= 0) {
       let want = null;
       if (c.armor < 0.6 * c.maxArmor) want = 'repair'; else if (c.rockets < Math.min(3, ammoStart(c.rkt))) want = 'rocket'; else if (c.rearN <= 0) want = 'item';
@@ -2497,11 +2516,26 @@ function createRace(T, opts) {
       bend = Math.abs(wrapA(Math.atan2(sc.TX[jf], sc.TZ[jf]) - Math.atan2(sc.TX[j], sc.TZ[j]))) + 0.15;
     } else {
       const ti = (c.idx + look) % N;
-      // lining up for a shortcut: stay near the middle so the entry is clean
-      const lane = sc ? a.lane * 0.3 : a.lane;
-      tx = T.PX[ti] + T.NX[ti] * lane; tz = T.PZ[ti] + T.NZ[ti] * lane;
       const far = (c.idx + look * 2 + Math.round(20 * segK)) % N;
-      bend = Math.abs(wrapA(T.tangAng(far) - T.tangAng(c.idx)));
+      const turn = wrapA(T.tangAng(far) - T.tangAng(c.idx));
+      bend = Math.abs(turn);
+      // lining up for a shortcut: stay near the middle so the entry is clean
+      let lane = sc ? a.lane * 0.3 : a.lane;
+      if (!sc) {
+        // racing line: hug the inside of the coming bend (the better the driver, the closer)
+        const ta = T.tangAng(ti), inSide = Math.sign(turn) * Math.sign(T.NX[ti] * Math.cos(ta) - T.NZ[ti] * Math.sin(ta));
+        const w = clamp(bend / 0.7, 0, 1) * clamp(D.line * P.line, 0, 1);
+        lane += (inSide * (C.HALF_W - 2.6) - lane) * w;
+        // the brute steers into the car it is after
+        const vt = a.target && a.vis[a.target.id] ? a.target : null;
+        if (P.ram && vt && armed && R.raceTime >= ARM) {
+          const dx = vt.x - c.x, dz = vt.z - c.z, d = Math.hypot(dx, dz), fwd = (dx * Math.sin(c.h) + dz * Math.cos(c.h)) / Math.max(d, 1);
+          if (d < 22 && fwd > 0.6) lane += (clamp(T.lateral(vt.x, vt.z, ti), -C.HALF_W + 2, C.HALF_W - 2) - lane) * 0.75;
+        }
+        // a driving mistake: drifts wide
+        if (a.lapse > 0) lane += a.lapseDir * 3;
+      }
+      tx = T.PX[ti] + T.NX[ti] * lane; tz = T.PZ[ti] + T.NZ[ti] * lane;
     }
     let diff = wrapA(Math.atan2(tx - c.x, tz - c.z) - c.h);
     if (a.blind > 0) diff += Math.sin(R.time * 3.3 + a.seed) * 0.5;
@@ -2511,16 +2545,20 @@ function createRace(T, opts) {
     if (R.phase === 'race' && hs.length) {
       const ref = Math.max.apply(null, hs.map(h => h.progress));
       const lead = c.progress - ref;
-      mul *= lead > 240 ? 0.9 : lead < -240 ? 1.07 : 1;
+      // far ahead it lifts a little (the racer and the legend less), far behind it pushes
+      mul *= lead > 240 ? (P.ahead || D.ahead) : lead < -240 ? 1.05 : 1;
     }
     if (c.finished) mul *= 0.65;
     c.speedMul += (mul - c.speedMul) * Math.min(1, dt);
-    const targetSpd = C.BASE_MAX * (c.spd || 1) * c.speedMul * (1 - Math.min(0.4, bend * 0.35));
+    const targetSpd = C.BASE_MAX * (c.spd || 1) * c.speedMul * (1 - Math.min(0.4, bend * D.corner)) + (a.lapse > 0 ? 8 : 0);
     ctl.steer = clamp(diff * 3, -1, 1);
     ctl.throttle = spd < targetSpd;
     ctl.brake = spd > targetSpd + 7;
     ctl.drift = bend > 0.85 && spd > 22 && Math.abs(diff) > 0.25;
-    ctl.turbo = bend < 0.15 && c.nitro > 0.45 && Math.sin(R.time * 0.7 + a.seed) > 0.2;
+    // turbo: the good drivers save it for the straights, the recruits fire it off at random
+    ctl.turbo = bend < 0.15 && c.nitro > 0.45 && (D.line >= 0.6 ? bend < 0.08 || c.nitro > 0.9 : Math.sin(R.time * 0.7 + a.seed) > 0.2);
+    if (a.lapse > 0) ctl.steer *= 0.6;
+    aiGlanceDrive(c, ctl);
     if (a.reverse > 0) {
       a.reverse -= dt; ctl.throttle = false; ctl.brake = true; ctl.turbo = false; ctl.drift = false; ctl.steer = -Math.sign(diff || 1);
     } else if (Math.abs(spd) < 3 && R.phase === 'race') {
@@ -2530,22 +2568,75 @@ function createRace(T, opts) {
     aiCombat(c, dt);
     return ctl;
   }
+  // ---------- AI perception ----------
+  // An AI sees what a driver would: the cars in a cone ahead of where it looks (its gaze is its heading,
+  // unless it glances back), not behind walls, plus any car right beside it. Cars behind are only known
+  // through the mirror. It fires only after a reaction time, and never turns its gun beyond what it
+  // can see. Looking back at a car behind takes its eyes off the road: it drives blind for a moment.
+  const STY = c => AI_STYLES[c.ai.style] || AI_STYLES.chasseur;
+  function aiSees(c, o, d, cone) {
+    const rel = Math.abs(wrapA(Math.atan2(o.x - c.x, o.z - c.z) - c.ai.gaze));
+    if (d < 7 && rel < AI_AIM_ARC) return true;   // right beside it: seen from the corner of the eye
+    if (rel > cone) return false;
+    if (T.clearLine && d > 10 && !T.clearLine(c.x, c.z, o.x, o.z, Math.max(c.y || 0, o.y || 0))) return false;   // arena cover
+    return true;
+  }
   function aiPickTarget(c, dt) {
-    const a = c.ai;
+    const a = c.ai, P = STY(c), now = R.time;
+    if (a.pickT === now) return;   // (arena calls it twice per step)
+    a.pickT = now;
+    if (a.glance > 0) { a.glance -= dt; if (a.glance <= 0 || !a.glanceAt || !a.glanceAt.alive) { a.glance = 0; a.glanceAt = null; } }
+    a.glanceCd -= dt;
+    a.gaze = a.glance > 0 ? Math.atan2(a.glanceAt.x - c.x, a.glanceAt.z - c.z) : c.h;
     a.retarget -= dt;
-    if (a.retarget <= 0) {
-      a.retarget = 0.3; a.target = null;
-      if (a.blind <= 0) {
-        let best = Infinity;
-        for (const o of R.cars) {
-          if (o === c || !o.alive || o.finished || o.invuln > 0 || (SURV && o.side === c.side)) continue;
-          const d = Math.hypot(o.x - c.x, o.z - c.z);
-          if ((d > 58 && !SURV) || Math.abs((o.y || 0) - (c.y || 0)) > (SURV ? 8 : 5)) continue;   // survival: the waves hunt the players wherever they are
-          const score = d - (o.human ? 18 * D.aggr : 0) - (BOUNTY && o.id === R.bty ? 20 : 0);
-          if (score < best) { best = score; a.target = o; }
-        }
+    if (a.retarget > 0) return;
+    a.retarget = 0.15;
+    // in the open arena a driver can watch further round (like a human turning the camera)
+    const cone = (ARENA_MODE ? AI_AIM_ARC : D.fov) * P.fov;
+    let best = Infinity, pick = null, back = null, backD = Infinity;
+    const vis = {};
+    for (const o of R.cars) {
+      if (o === c || !o.alive || o.finished || o.invuln > 0 || (SURV && o.side === c.side)) { delete a.mem[o.id]; continue; }
+      const d = Math.hypot(o.x - c.x, o.z - c.z);
+      if ((d > 58 && !SURV) || Math.abs((o.y || 0) - (c.y || 0)) > (SURV ? 8 : 5)) continue;   // survival: the waves hunt the players wherever they are
+      const seen = a.blind <= 0 && aiSees(c, o, d, cone);
+      let m = a.mem[o.id];
+      if (seen) {
+        vis[o.id] = true;
+        if (!m || now - m.t > 0.6) m = a.mem[o.id] = { since: now, t: now };   // newly spotted: the reaction time starts
+        else m.t = now;
+        // shot at by it: the AI was already looking for it, it reacts faster
+        if (a.hitBy && a.hitBy.id === o.id && now - a.hitBy.t < 3) m.since = Math.min(m.since, now - D.react * 0.5);
+      } else if (d < 40 && a.blind <= 0) {
+        // behind it (in the mirror, or a shot from there): known, not in sight
+        const hit = a.hitBy && a.hitBy.id === o.id && now - a.hitBy.t < 3;
+        const dd = d - (hit ? 30 : 0) - (o.human ? 8 * P.hunt : 0);
+        if (dd < backD) { backD = dd; back = o; }
       }
+      if (!seen && !SURV && !(m && now - m.t < 2.5)) continue;   // out of sight: remembered for a moment
+      const score = d - (o.human ? 18 * D.aggr * P.hunt : 0) - (BOUNTY && o.id === R.bty ? 20 : 0) + (seen ? 0 : 15)
+        - (a.hitBy && a.hitBy.id === o.id && now - a.hitBy.t < 4 ? 15 : 0) - (o === a.target ? 6 : 0);
+      if (score < best) { best = score; pick = o; }
     }
+    a.vis = vis; a.target = pick;
+    // a car behind (in the mirror, or one that just shot it): maybe glance back at it
+    if (back && a.glance <= 0 && a.glanceCd <= 0 && c.gun.mount !== 'fixed' && !c.finished) {
+      const hit = a.hitBy && a.hitBy.id === back.id && now - a.hitBy.t < 3;
+      if (Math.random() < 0.15 * D.glance * P.glance * (hit ? 4 : 1)) {
+        a.glance = rnd(0.7, 1.2); a.glanceAt = back; a.glanceCd = rnd(4, 8); a.glSteer = null;
+      } else a.glanceCd = 0.5;
+    }
+  }
+  // looking back: the wheel is held where it was, no turbo, no drift
+  function aiGlanceDrive(c, ctl) {
+    const a = c.ai;
+    if (a.glance > 0) { if (a.glSteer == null) a.glSteer = ctl.steer; ctl.steer = a.glSteer; ctl.turbo = false; ctl.drift = false; }
+    else a.glSteer = null;
+  }
+  // can it shoot this car now? (in sight, and the reaction time has passed)
+  function aiCanFire(c, t) {
+    const a = c.ai, m = a.mem[t.id];
+    return !!(a.vis[t.id] && m && R.time - m.since >= D.react * STY(c).react);
   }
   function aiCombat(c, dt) {
     const a = c.ai;
@@ -2555,8 +2646,12 @@ function createRace(T, opts) {
     if (t && t.alive) {
       const d = Math.hypot(t.x - c.x, t.z - c.z), lead = g.kind === 'beam' ? 0 : g.kind === 'grenade' ? 2 * g.speed * Math.sin(grenTheta(grenPitch(g, d))) / GREN_G : d / (g.speed || 165);
       const px = t.x + (t.vx - c.vx) * lead, pz = t.z + (t.vz - c.vz) * lead;
-      const err = (1 - D.acc) * 0.35 * Math.sin(R.time * 2.1 + a.seed);
-      c.aimYaw = Math.atan2(px - c.x, pz - c.z) + err;
+      // aim error: larger just after spotting the car, then it settles
+      const m = a.mem[t.id], acq = m ? R.time - m.since : 0, fire = aiCanFire(c, t);
+      const err = (1 - D.acc) * 0.35 * Math.sin(R.time * 2.1 + a.seed) * (1 + 1.5 * Math.max(0, 1 - acq / 1.2)) + (1 - D.acc) * 0.06 * Math.sin(R.time * 7.3 + a.seed * 3);
+      // it cannot point the gun where it is not looking
+      const want = Math.atan2(px - c.x, pz - c.z) + err;
+      c.aimYaw = wrapA(a.gaze + clamp(wrapA(want - a.gaze), -AI_AIM_ARC, AI_AIM_ARC));
       if (g.kind === 'grenade') { const dd = Math.hypot(px - c.x, pz - c.z); c.aimPitch = grenPitch(g, dd); }
       else c.aimPitch = Math.atan2((t.y || 0) + 1.1 - ((c.y || 0) + C.GUN_Y), Math.max(d, 1));
       const angT = Math.abs(wrapA(Math.atan2(px - c.x, pz - c.z) - c.turretYaw));
@@ -2564,9 +2659,9 @@ function createRace(T, opts) {
       a.trigger -= dt;
       if (a.trigger <= 0) a.trigger = c.heat > 0.7 ? rnd(0.8, 1.6) : rnd(-1.2, -0.4);
       const reach = gunReach(g) * 1.05;
-      if (onTarget && a.trigger < 0 && c.heat < 0.82 && d < reach && (g.kind !== 'grenade' || d > 8)) fireGun(c, 0.6);
-      if (c.rockets > 0 && c.rocketCd <= 0) {
-        const ang = Math.abs(wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.h)), angTu = Math.abs(wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.turretYaw)), k = c.rkt, p = dt * D.aggr;
+      if (fire && onTarget && a.trigger < 0 && c.heat < 0.82 && d < reach && (g.kind !== 'grenade' || d > 8)) fireGun(c, 0.6);
+      if (fire && c.rockets > 0 && c.rocketCd <= 0) {
+        const ang = Math.abs(wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.h)), angTu = Math.abs(wrapA(Math.atan2(t.x - c.x, t.z - c.z) - c.turretYaw)), k = c.rkt, p = dt * D.aggr * STY(c).aggr;
         if (k === ROCKETS.homing) { if (d < 80 && ang < 0.6 && Math.random() < p * 1.2) fireRocket(c, t.id); }
         else if (k === ROCKETS.salvo) { if (d < 50 && ang < 0.12 && Math.random() < p * 2) fireRocket(c); }
         else if (k.kind === 'wave') { if (d < k.radius * 0.6 && Math.random() < p * 3) fireRocket(c); }
@@ -2576,7 +2671,7 @@ function createRace(T, opts) {
         else if (k.kind === 'vortex') { if (d > 20 && d < 50 && angTu < 0.1 && Math.random() < p * 0.8) fireRocket(c); }
         else if (!k.kind && d < 65 && ang < 0.05 + D.acc * 0.04 && Math.random() < p * 2.2) fireRocket(c);
       }
-    } else { c.aimYaw = c.h; c.aimPitch = 0; }
+    } else { c.aimYaw = a.gaze; c.aimPitch = 0; }
     // shock wave also bats away incoming rockets
     if (c.rkt.kind === 'wave' && c.rockets > 0 && c.rocketCd <= 0)
       for (const r of R.rockets) if (r.owner !== c && Math.hypot(r.x - c.x, r.z - c.z) < 12 && Math.random() < dt * 6 * D.aggr) { fireRocket(c); break; }
@@ -2586,7 +2681,7 @@ function createRace(T, opts) {
         const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz);
         if (d < 4 || d > 24) continue;
         const behind = -(dx * Math.sin(c.h) + dz * Math.cos(c.h)) / d;
-        if (behind > 0.85 && Math.random() < dt * 1.5 * D.aggr) { useRear(c); break; }
+        if (behind > 0.85 && Math.random() < dt * 1.5 * D.aggr * STY(c).rear) { useRear(c); break; }
       }
     }
   }
@@ -2678,6 +2773,7 @@ function createRace(T, opts) {
     ctl.brake = spd > targetSpd + 6;
     ctl.drift = !a.route && Math.abs(diff) > 1 && spd > 18;
     ctl.turbo = Math.abs(diff) < 0.15 && dist > 40 && c.nitro > 0.5;
+    aiGlanceDrive(c, ctl);
     if (a.reverse > 0) {
       a.reverse -= dt; ctl.throttle = false; ctl.brake = true; ctl.turbo = false; ctl.drift = false; ctl.steer = -Math.sign(diff || 1);
     } else if (Math.abs(spd) < 3 && R.phase === 'race') {
@@ -2958,7 +3054,7 @@ function createRace(T, opts) {
           if (inp.re) useRear(c);
         }
       } else { ctl = (BALL ? aiBall : ARENA_MODE ? aiArena : aiControl)(c, dt, armed && c.alive && !TRAIN); if (TRAIN) { ctl.turbo = false; ctl.throttle = ctl.throttle && c.vF < 15; } }
-      const rate = c.gun.turn * (c.human ? 1 : 1.25);
+      const rate = c.gun.turn * (c.human ? 1 : D.turret);
       const arc = gunArc(c.gun), aim = c.gun.mount === 'fixed' ? c.h + fixedAssist(c) : c.aimYaw;
       const relT = clamp(wrapA(aim - c.h), -arc, arc), relC = clamp(wrapA(c.turretYaw - c.h), -arc, arc);
       c.turretYaw = wrapA(c.h + relC + clamp(arc >= PI ? wrapA(relT - relC) : relT - relC, -rate * dt, rate * dt));
