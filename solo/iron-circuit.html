@@ -162,9 +162,22 @@ body.padui .key[data-pad]{font-size:0}body.padui .key[data-pad]::after{content:a
 .tabs button[aria-pressed="true"]{color:var(--bone);border-bottom-color:var(--sodium)}
 @media (max-width:900px),(max-height:520px){.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:none;font-size:14px;padding:6px 9px 5px}}
 .tabs button:not([aria-pressed="true"]):hover,.tabs button:focus-visible{color:var(--bone)}
-.hub{display:grid;gap:10px;justify-items:start}
-.hub .btn small,.hubBig small{display:block;font:500 14px var(--f-ui);letter-spacing:.02em;opacity:.8;margin-top:2px}
-.hubRow{display:flex;gap:10px;flex-wrap:wrap}
+/* home: one column on the left, every entry the same width, the scene shows on the right */
+.home{place-items:stretch start;padding-top:0;padding-bottom:0;background:linear-gradient(90deg,rgba(8,9,12,.94) 0,rgba(8,9,12,.8) 30%,rgba(8,9,12,0) 62%)}
+.home .panel{max-width:430px;min-height:100%;align-content:safe center;gap:28px;background:none;border:0;border-right:1px solid var(--line);padding:48px 36px 28px 0}
+.home .panel::before{inset:0 auto 0 -16px;width:8px;height:auto;background:repeating-linear-gradient(-45deg,var(--sodium) 0 14px,#121212 14px 28px)}
+.homeHead{display:grid;gap:12px;padding-left:24px}
+.home h1{font-size:clamp(56px,9vw,96px)}
+.home .lede{font-size:19px;color:var(--dim)}
+.homeMenu{display:grid;gap:8px;width:100%;margin:0}
+.homeMenu[hidden]{display:none}
+.homeMenu .btn{display:grid;gap:2px;width:100%;text-align:left;padding:13px 24px;font-size:24px}
+.homeMenu .btn small{font:500 14px var(--f-ui);letter-spacing:.02em;opacity:.75}
+.homeMenu .btn.ghost{font-size:21px;padding:11px 24px}
+.homeMenu .field{padding:0 0 4px 24px}
+.homeMenu .field input{width:100%}
+.homeFoot{padding-left:24px;margin:0}
+@media (max-width:620px),(max-height:520px){.home .panel{gap:12px;padding:14px 16px 12px 0;max-width:min(430px,100%)}.home .eyebrow,.home .lede,.homeFoot{display:none}.home h1{font-size:44px}.home h1 br{display:none}.homeMenu .btn{padding:9px 18px;font-size:20px}.homeMenu .btn.ghost{font-size:18px;padding:8px 18px}.homeMenu .btn small{font-size:12px}.home .lede{font-size:16px}}
 .menuList{display:grid;gap:8px;justify-items:stretch;max-width:340px}
 .menuList .btn{text-align:left}
 .modeMore{margin:0;font-size:16px;line-height:1.45;color:var(--bone);background:var(--plate-2);border-left:4px solid var(--sodium);padding:10px 14px}
@@ -448,24 +461,26 @@ body.touch #crossTxt{top:64px}
 <div id="replay" hidden><div class="rbar"></div><div class="rbar b"></div><p class="rtag">RALENTI <span id="replayWhat"></span></p><button type="button" class="btn ghost" id="replaySkip">Passer ▸</button></div>
 
 <button type="button" id="fsCorner" hidden aria-label="Plein écran" title="Plein écran (F)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path id="fsIcon" d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button>
-<div id="join" class="overlay">
+<div id="join" class="overlay home">
   <div class="panel">
-    <p class="eyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
-    <h1>IRON CIRCUIT</h1>
-    <p class="lede">Six voitures blindées, aucune règle.</p>
-    <div class="hub" id="soloStartRow" hidden>
-      <button type="button" class="btn hubBig" id="quickPlay" hidden>Course rapide<small id="quickNote"></small></button>
-      <button type="button" class="btn" id="soloPlay">Jouer<small>Choisir le mode, la carte et la voiture</small></button>
-    </div>
-    <form id="joinForm" class="row" autocomplete="off">
-      <label class="field" for="nameInput"><span class="lbl">TON NOM DE PILOTE</span><input id="nameInput" maxlength="14" placeholder="MATRICULE 47" required></label>
-      <button type="submit" class="btn" id="joinBtn">Rejoindre</button>
-    </form>
-    <div class="hubRow">
-      <button type="button" class="btn ghost" data-open="ctrlSheet">Commandes</button>
-      <button type="button" class="btn ghost" data-open="setSheet">Réglages</button>
-    </div>
-    <p class="note" id="joinNote">Connexion au serveur…</p>
+    <header class="homeHead">
+      <p class="eyebrow">Pénitencier de Fort-Ardoise · Réseau local</p>
+      <h1>IRON <br>CIRCUIT</h1>
+      <p class="lede">Six voitures blindées, aucune règle.</p>
+    </header>
+    <nav class="homeMenu" aria-label="Menu principal">
+      <div class="homeMenu" id="soloStartRow" hidden>
+        <button type="button" class="btn" id="quickPlay" hidden><span>Course rapide</span><small id="quickNote"></small></button>
+        <button type="button" class="btn" id="soloPlay"><span>Jouer</span><small>Choisir le mode, la carte et la voiture</small></button>
+      </div>
+      <form id="joinForm" class="homeMenu" autocomplete="off">
+        <label class="field" for="nameInput"><span class="lbl">TON NOM DE PILOTE</span><input id="nameInput" maxlength="14" placeholder="MATRICULE 47" required></label>
+        <button type="submit" class="btn" id="joinBtn"><span>Rejoindre</span><small>Entrer dans le salon de la partie</small></button>
+      </form>
+      <button type="button" class="btn ghost" data-open="ctrlSheet"><span>Commandes</span><small>Clavier, manette, tactile, plaques au sol</small></button>
+      <button type="button" class="btn ghost" data-open="setSheet"><span>Réglages</span><small>Contrôles, caméra, graphismes</small></button>
+    </nav>
+    <p class="note homeFoot" id="joinNote">Connexion au serveur…</p>
   </div>
 </div>
 
