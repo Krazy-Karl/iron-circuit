@@ -9,7 +9,7 @@ mines, fumée, flash) et plaques au sol. Six modes :
   Dix circuits :
   - **Fort-Ardoise** : le circuit d'origine, équilibré (≈ 1,4 km) ;
   - **Les Docks** : longues lignes droites et épingles serrées, la vitesse de pointe compte (≈ 1,8 km) ;
-  - **Le Canyon** : sinueux et technique, l'adhérence et la maniabilité paient (≈ 1,6 km) ;
+  - **Le Canyon** : une route de montagne en lacets, huit épingles serrées et deux échappatoires tout droit par l'extérieur des épingles ; deux tours (≈ 2 km) ;
   - **Les Hauts-Fourneaux** : un circuit en 8 dans une aciérie, avec du relief (≈ 2 km), voir plus bas ;
   - **La Raffinerie** : rapide, avec du relief (≈ 1,5 km) : une bosse juste après le départ (on
     décolle), une montée dans la grande courbe jusqu'à une chicane perchée à 7 m sur les cuves, une
@@ -512,14 +512,16 @@ Les IA reçoivent des configurations au hasard (arme principale, secondaire et o
 | Véhicule | Vitesse max | Accélération | Blindage | Maniabilité | Adhérence | Masse | En bref |
 |---|---|---|---|---|---|---|---|
 | **Rôdeur** | 100 % | 100 % | 100 | 100 % | 100 % | 100 % | L'équilibre ; les plaques lui donnent plus |
-| **Furet** | 99,5 % | 118 % | 90 | 110 % | 98 % | 85 % | La meilleure relance ; un frôlement remplit vite son turbo |
-| **Faucon** | 101 % | 86 % | 98 | 90 % | 95 % | 95 % | Meilleure pointe ; l'aspiration le sert plus que les autres |
-| **Anguille** | 99 % | 102 % | 92 | 115 % | 112 % | 90 % | Reine des virages ; ses dérapages remplissent le turbo |
-| **Bélier** | 99 % | 115 % | 108 | 95 % | 102 % | 125 % | Démarre fort ; chaque coup d'éperon remplit son turbo |
-| **Mastodonte** | 98,5 % | 88 % | 115 | 90 % | 105 % | 140 % | Le tank ; huile, EMP et flash le gênent moitié moins |
+| **Furet** | 97,5 % | 160 % | 90 | 120 % | 103 % | 85 % | La meilleure relance ; un frôlement remplit vite son turbo |
+| **Faucon** | 103,5 % | 80 % | 98 | 90 % | 90 % | 95 % | Meilleure pointe ; l'aspiration le sert plus que les autres |
+| **Anguille** | 98 % | 92 % | 92 | 105 % | 130 % | 90 % | Reine des épingles ; ses dérapages remplissent le turbo |
+| **Bélier** | 98 % | 150 % | 108 | 85 % | 102 % | 125 % | Démarre très fort ; chaque coup d'éperon remplit son turbo |
+| **Mastodonte** | 97,5 % | 88 % | 115 | 90 % | 105 % | 140 % | Le tank ; huile, EMP et flash le gênent moitié moins |
 
 Les écarts entre voitures sont faibles : chacune a son style et son atout de pilotage,
-affiché au garage. Les essais avec des IA de même niveau montrent qu'aucune ne domine
+affiché au garage. L'accélération baisse à mesure qu'on prend de la vitesse : une forte relance
+compte surtout en sortie de virage lent, la vitesse de pointe sur les longues lignes droites.
+Les essais avec des IA de même niveau montrent qu'aucune ne domine
 l'ensemble des circuits, et qu'un meilleur pilote bat presque toujours une meilleure voiture.
 
 **Son des moteurs** : chaque voiture a son propre moteur.
