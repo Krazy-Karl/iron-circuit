@@ -1536,7 +1536,7 @@ function createRace(T, opts) {
     else if (c.rear === 'flash') R.proj.push({ id: R.nextId++, type: 'flash', idx: c.idx, x: bx, y: by + 1, z: bz, vx: c.vx * 0.3 - fx * 6, vy: 3, vz: c.vz * 0.3 - fz * 6, life: 0.45, owner: c, age: 0 });
     else c.smokeT = 5;
     c.rearN--;
-    ev({ e: 'drop', c: c.id });
+    ev({ e: 'drop', c: c.id, x: Math.round(bx), z: Math.round(bz), k: c.rear });
   }
   function pickup(c, p) {
     // race: no hoarding. Ammo refills up to the starting count, the item up to one load.

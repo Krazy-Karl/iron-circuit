@@ -550,6 +550,20 @@ même niveau (courses de 6 voitures tirées parmi les 9, armes au hasard, 36 cou
 circuit) : places moyennes de 3,3 à 3,7 sur l'ensemble des circuits, les voitures qui penchent
 vers le pilotage un peu devant en course, celles qui penchent vers le combat devant en arène.
 
+**Musique** : jouée par le jeu lui-même (aucun fichier audio), un thème par type de circuit :
+nuit (Ardoise, Karting, arènes de nuit), port (Docks, Port), désert (Canyon, Plateau, Carrière,
+Casse), acier (Fourneaux, Raffinerie, Fonderie), vitesse (Aérodrome, Grand Prix, Stade), plus un
+thème calme pour les menus. Elle monte par couches : nappe et arpège avant le départ, batterie et
+basse en course, caisse claire et filtres ouverts en combat ou en turbo, mélodie au dernier tour
+(ou dans les 30 dernières secondes d'un match). Étouffée pendant la pause.
+
+**Effets sonores** : fabriqués au chargement, comme les moteurs : chaque arme a son coup (claquement,
+corps, queue), l'explosion a son souffle grave, son grondement et ses crépitements, les balles qui
+touchent une voiture font un tintement métallique (parfois un ricochet), la mine tombe avec un
+bruit de métal puis deux bips d'armement. Les sons lointains sont plus faibles, plus sourds et
+placés à gauche ou à droite ; les explosions résonnent dans le décor.
+Réglages → **Son** : volume des effets et de la musique. Touche **M** : couper tout le son.
+
 **Son des moteurs** : chaque voiture a son propre moteur.
 
 | Voiture | Moteur | Caractère |
