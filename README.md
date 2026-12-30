@@ -387,13 +387,14 @@ le ramène au salon ; si une course y est en cours, il la regarde puis joue la s
   blindage global et les destructions restent comme en course normale.
 
   **Atelier (garage, Course mécanique uniquement)** : chaque voiture a un budget de points
-  (Furet 6, Faucon et Anguille 7, Rôdeur 8, Bélier 9, Mastodonte 10) à répartir :
+  (Frelon et Furet 6, Faucon, Anguille et Comète 7, Rôdeur 8, Bélier et Obusier 9, Mastodonte 10) à répartir :
   - **plaques de blindage** par zone (avant, arrière, gauche, droite ; 0 à 3, 1 point chacune) :
     chaque plaque retient 15 % des coups sur sa zone (dégâts de zone et, en partie, blindage) ;
-  - **pièce spéciale** propre à la voiture (3 points) : Aileron du Furet (adhérence +12 %), Prise
-    d'air du Faucon (turbo 30 % plus long), Jupes de l'Anguille (flancs −25 %), Arceau du Rôdeur
+  - **pièce spéciale** propre à la voiture (3 points) : Aileron du Furet (adhérence +12 %),
+    Déflecteur du Faucon (avant −25 %), Jupes de l'Anguille (flancs −25 %), Arceau du Rôdeur
     (blindage +25), pics sur la lame du Bélier (avant −30 %, chocs +20 %), Plaques lourdes du
-    Mastodonte (toutes les zones −10 %) ;
+    Mastodonte (toutes les zones −10 %), Cage légère du Frelon (blindage +15), Becquet de la
+    Comète (adhérence +8 %), Tablier arrière de l'Obusier (arrière −30 %) ;
   - **emplacement en plus** (2 points) : Soute (+3 munitions secondaires) ou Coffre (+1 charge
     d'objet E à chaque recharge).
 
@@ -509,20 +510,42 @@ Le **Garage** est le troisième écran avant chaque partie (et un bouton des ré
 en fond pendant que tu la configures, et le choix est mémorisé dans le navigateur.
 Les IA reçoivent des configurations au hasard (arme principale, secondaire et objet compris).
 
-| Véhicule | Vitesse max | Accélération | Blindage | Maniabilité | Adhérence | Masse | En bref |
-|---|---|---|---|---|---|---|---|
-| **Rôdeur** | 100 % | 100 % | 100 | 100 % | 100 % | 100 % | L'équilibre ; les plaques lui donnent plus |
-| **Furet** | 97,5 % | 160 % | 90 | 120 % | 103 % | 85 % | La meilleure relance ; un frôlement remplit vite son turbo |
-| **Faucon** | 103,5 % | 80 % | 98 | 90 % | 90 % | 95 % | Meilleure pointe ; l'aspiration le sert plus que les autres |
-| **Anguille** | 98 % | 92 % | 92 | 105 % | 130 % | 90 % | Reine des épingles ; ses dérapages remplissent le turbo |
-| **Bélier** | 98 % | 150 % | 108 | 85 % | 102 % | 125 % | Démarre très fort ; chaque coup d'éperon remplit son turbo |
-| **Mastodonte** | 97,5 % | 88 % | 115 | 90 % | 105 % | 140 % | Le tank ; huile, EMP et flash le gênent moitié moins |
+Neuf voitures, neuf **atouts** en trois familles :
 
-Les écarts entre voitures sont faibles : chacune a son style et son atout de pilotage,
-affiché au garage. L'accélération baisse à mesure qu'on prend de la vitesse : une forte relance
-compte surtout en sortie de virage lent, la vitesse de pointe sur les longues lignes droites.
-Les essais avec des IA de même niveau montrent qu'aucune ne domine
-l'ensemble des circuits, et qu'un meilleur pilote bat presque toujours une meilleure voiture.
+- **Pilotage** : Pointe (vitesse max), Relance (accélération), Adhérence ;
+- **Armes** : Blindage, Puissance de feu (dégâts de l'arme principale), Cadence de tir ;
+- **Turbo** (la même jauge pour tous) : Recharge (elle se remplit plus vite), Endurance (elle se
+  vide moins vite), Poussée (le turbo accélère et pousse plus fort).
+
+Chaque atout appartient à **deux voitures** : l'une l'a en **atout principal ★** (la meilleure du
+jeu dans ce domaine), l'autre en atout secondaire, un cran en dessous. Chaque voiture a aussi
+**deux faiblesses**, différentes de ses atouts ; tout le reste est dans la moyenne. Chaque
+voiture penche vers le pilotage ou vers le combat.
+
+| Véhicule | ★ Atout principal | Atout secondaire | Faiblesses | Penche vers |
+|---|---|---|---|---|
+| **Rôdeur** | Cadence de tir (+40 %) | Endurance du turbo | Poussée du turbo, Blindage | Combat |
+| **Furet** | Relance (+50 %) | Cadence de tir | Pointe, Blindage | Pilotage |
+| **Faucon** | Pointe (+2,5 %) | Puissance de feu | Relance, Adhérence | Pilotage |
+| **Anguille** | Adhérence (+36 %) | Recharge du turbo | Puissance de feu, Endurance du turbo | Pilotage |
+| **Bélier** | Poussée du turbo (+50 %) | Adhérence | Pointe, Cadence de tir | Combat |
+| **Mastodonte** | Blindage (140 PV) | Poussée du turbo | Pointe, Recharge du turbo | Combat |
+| **Frelon** | Recharge du turbo (+45 %) | Relance | Blindage, Puissance de feu | Pilotage |
+| **Comète** | Endurance du turbo (+45 %) | Pointe | Relance, Cadence de tir | Pilotage |
+| **Obusier** | Puissance de feu (+12 %) | Blindage | Adhérence, Recharge du turbo | Combat |
+
+Valeurs : atout secondaire Pointe +1 %, Relance +18 %, Adhérence +14 %, Blindage 112 PV,
+Puissance +5 %, Cadence +12 %, turbo +25 % ; faiblesses Pointe −1,7 %, Relance et Adhérence
+−12 %, Blindage 88 PV, Puissance et Cadence −10 %, turbo −20 %. Le garage montre chaque
+valeur sur la même échelle, avec la moyenne en repère et une ★ sur le meilleur. Le Bélier
+garde sa lame (il encaisse moins ses propres coups d'éperon et frappe plus fort), et la masse
+de chaque voiture reste celle de sa carrosserie.
+
+L'accélération baisse à mesure qu'on prend de la vitesse : une forte relance compte surtout en
+sortie de virage lent, la vitesse de pointe sur les longues lignes droites. Essais entre IA de
+même niveau (courses de 6 voitures tirées parmi les 9, armes au hasard, 36 courses par
+circuit) : places moyennes de 3,3 à 3,7 sur l'ensemble des circuits, les voitures qui penchent
+vers le pilotage un peu devant en course, celles qui penchent vers le combat devant en arène.
 
 **Son des moteurs** : chaque voiture a son propre moteur.
 
@@ -533,7 +556,12 @@ l'ensemble des circuits, et qu'un meilleur pilote bat presque toujours une meill
 | **Furet** | Quatre cylindres turbo | Râpeux, siffle, dump valve aux passages |
 | **Anguille** | Rotatif bi-rotor | Bourdonnement « brap », monte à 9 200 tr/min, pétarade beaucoup |
 | **Bélier** | Six cylindres turbo diesel | Grondement qui claque, zone rouge à 4 800 tr/min |
-| **Mastodonte** | Gros V8 | Très grave, glougloute | Le son est fabriqué au chargement, sans fichier audio. Les explosions de
+| **Mastodonte** | Gros V8 | Très grave, glougloute |
+| **Frelon** | Quatre cylindres turbo | Aigu et nerveux |
+| **Comète** | V12 | Long et filant |
+| **Obusier** | Six cylindres turbo diesel | Grondement lourd |
+
+Le son est fabriqué au chargement, sans fichier audio. Les explosions de
 chaque cylindre, un peu inégales, passent par les résonances fixes de l'échappement, puis
 quelques boucles à différents régimes sont mélangées selon les tours/minute. La boîte a 6
 rapports serrés. Les voitures atteignent leur pointe en à peine plus d'une seconde, alors le son
@@ -561,6 +589,9 @@ toujours du même point).
 | **Anguille** | Supercar tout-terrain : gros pneus à crampons, ailes boulonnées, lèvre et bas de caisse hérissés de pointes |
 | **Bélier** | Chenillé de guerre : chenilles qui défilent, longue caisse basse, grand aileron arrière, vitres en X, lame de bouteur courbe sur bras et vérins |
 | **Mastodonte** | Blindé à facettes : épaules biseautées, nez en V, phares en fente, ailes anguleuses, ailerons, antenne |
+| **Frelon** | Petit bolide de sprint : nez pointu, pontons latéraux à prises d'air, grand aileron sur mâts, deux échappements |
+| **Comète** | Profilé de record : long nez effilé, roues arrière carénées, haute dérive, deux tuyères arrière |
+| **Obusier** | Camion d'artillerie : cabine avancée, plateau avec mortier sur tourelle, obus rangés, caisse de munitions |
 
 Les armes aussi ont leur détail : tourelle blindée à huit pans avec lance-fumigènes ;
 mitrailleuse à manchons de refroidissement, cache-flammes, caisse et bande de munitions et
@@ -617,16 +648,7 @@ voient l'écran blanchir jusqu'à 2,5 s). Les plaques ambre « OBJET · E » le 
 que la voiture est légère. Au pire (Gatling + trou noir) : Furet −2,5 % de vitesse et −10 %
 d'accélération, Mastodonte −0,9 % et −3,7 %. Le garage affiche la pénalité exacte.
 
-**Trait d'armement de chaque voiture** : un point fort et un point faible.
-
-| Véhicule | Trait | Effet |
-|---|---|---|
-| **Rôdeur** | Bien refroidi | Surchauffe 15 % plus lente |
-| **Furet** | Gâchette rapide | Cadence +12 %, tourelle +20 %, dégâts par tir −8 % |
-| **Faucon** | Tireur d'élite | Portée +20 %, dégâts +5 %, cadence −5 % |
-| **Anguille** | Tourelle vive | Tourelle +30 %, chauffe −10 %, une munition secondaire de moins |
-| **Bélier** | Artificier | Une munition secondaire de plus, explosions +10 %, chauffe +10 % |
-| **Mastodonte** | Gros calibre | Dégâts +12 %, cadence −10 %, tourelle −10 % |
+Les atouts d'armes (Puissance de feu, Cadence de tir) s'appliquent à toutes les armes principales.
 
 Équilibrage vérifié sur des arènes simulées entre IA (moitié avec l'arme testée, moitié
 avec la référence) : la plupart des armes finissent entre 0,9 et 1,2 destruction par

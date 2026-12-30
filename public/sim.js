@@ -111,25 +111,63 @@ const okColor = v => Number.isInteger(v) && v >= 0 && v <= 0xffffff;
 // wmod: what the car does to its weapons. One strength, one weakness each, so no car shoots best overall:
 // dmg/rate/heat/turn/range multiply the primary's damage, fire rate, heat per shot, turret speed and bullet
 // speed (= range); ammo adds to the secondary's ammo (start and cap); sdmg multiplies the secondary's blast.
-// tr: the car's driving trait (see CAR_TRAITS): draft (slipstream reach, pull and turbo), drift (turbo
-// from a drift), near (turbo from a near miss), ram (turbo from a hit it lands), resist (oil, EMP and
-// flash wear off sooner), pad (a pad gives more)
-const CAR_TRAITS = {
-  prowler:     { pad: 1,               tag: 'Récupérateur', info: 'Les plaques donnent plus : une roquette de plus, réparation +15.' },
-  scout:       { near: 2.5, drift: 1.3, tag: 'Faufileur',    info: 'Un frôlement remplit 2,5 fois plus le turbo, un dérapage 1,3 fois plus.' },
-  interceptor: { draft: 2,             tag: 'Aspiration',   info: 'Prend l’aspiration de plus loin, elle tire plus fort et remplit le turbo 2 fois plus vite.' },
-  drifter:     { drift: 1.8,           tag: 'Glisseur',     info: 'Un dérapage remplit le turbo 1,8 fois plus vite.' },
-  ram:         { ram: 1,               tag: 'Éperonneur',   info: 'Chaque coup qu’il porte en éperonnant remplit son turbo.' },
-  heavy:       { resist: 0.5,          tag: 'Inébranlable', info: 'Huile, EMP et flash le gênent deux fois moins longtemps.' }
+// ATOUTS: nine strengths in three families (driving, weapons, turbo). Every strength belongs to two cars:
+// one has it as its main strength (★, the best in the game), the other as a secondary one; and every car
+// has two weaknesses, all different from its strengths. Anything else stays at the average, so a car's
+// character is exactly its strengths and weaknesses.
+// main / sec / weak: the value of the stat for a main strength, a secondary one and a weakness
+const ATOUTS = {
+  spd:     { name: 'Pointe',             fam: 'pilotage', base: 1,   main: 1.025, sec: 1.01, weak: 0.983 },
+  acc:     { name: 'Relance',            fam: 'pilotage', base: 1,   main: 1.5, sec: 1.18, weak: 0.88 },
+  grip:    { name: 'Adhérence',          fam: 'pilotage', base: 1,   main: 1.36, sec: 1.14, weak: 0.88 },
+  armor:   { name: 'Blindage',           fam: 'armes',    base: 100, main: 140, sec: 112, weak: 88 },
+  dmg:     { name: 'Puissance de feu',   fam: 'armes',    base: 1,   main: 1.12, sec: 1.05, weak: 0.9 },
+  rate:    { name: 'Cadence de tir',     fam: 'armes',    base: 1,   main: 1.4, sec: 1.12, weak: 0.9 },
+  tCharge: { name: 'Recharge du turbo',  fam: 'turbo',    base: 1,   main: 1.45, sec: 1.25, weak: 0.8 },
+  tDur:    { name: 'Endurance du turbo', fam: 'turbo',    base: 1,   main: 1.45, sec: 1.25, weak: 0.8 },
+  tPush:   { name: 'Poussée du turbo',   fam: 'turbo',    base: 1,   main: 1.5, sec: 1.25, weak: 0.8 }
 };
-const CARS = {
-  prowler:     { name: 'Rôdeur',     desc: 'Équilibré partout, sans point faible ni point fort marqué.',                          spd: 1,    armor: 100, steer: 1,    acc: 1,    grip: 1,    mass: 1, wmod: { tag: 'Bien refroidi', info: 'Surchauffe 15 % plus lente.', heat: 0.87 } },
-  scout:       { name: 'Furet', desc: 'Léger et vif : la meilleure relance, mais peu blindé et le plus court en vitesse de pointe.', spd: 0.975, armor: 90, steer: 1.2, acc: 1.6, grip: 1.03, mass: 0.85, wmod: { tag: 'Gâchette rapide', info: 'Cadence +12 % et tourelle +20 %, mais −8 % de dégâts par tir.', rate: 1.12, turn: 1.2, dmg: 0.92 } },
-  interceptor: { name: 'Faucon', desc: 'La plus haute vitesse de pointe, mais lent à relancer et le moins accrocheur en virage.', spd: 1.035, armor: 98, steer: 0.9, acc: 0.8, grip: 0.9, mass: 0.95, wmod: { tag: 'Tireur d’élite', info: 'Portée +20 % et dégâts +5 %, mais cadence −5 %.', range: 1.2, dmg: 1.05, rate: 0.95 } },
-  drifter:     { name: 'Anguille', desc: 'Colle à la route : imbattable dans les épingles, mais lent à relancer et moins vite en ligne droite.', spd: 0.98, armor: 92, steer: 1.05, acc: 0.92, grip: 1.3, mass: 0.9, wmod: { tag: 'Tourelle vive', info: 'Tourelle +30 % et chauffe −10 %, mais une munition secondaire de moins.', turn: 1.3, heat: 0.9, ammo: -1 } },
-  ram:         { name: 'Bélier', desc: 'Démarre très fort, encaisse et éperonne, mais braque lourdement et manque de pointe.', spd: 0.98, armor: 108, steer: 0.85, acc: 1.5, grip: 1.02, mass: 1.25, ramK: 0.2, ramHit: 1.15, wmod: { tag: 'Artificier', info: 'Une munition secondaire de plus et explosions +10 %, mais l’arme principale chauffe +10 %.', ammo: 1, sdmg: 1.1, heat: 1.1 } },
-  heavy:       { name: 'Mastodonte', desc: 'Très blindé et dur à déstabiliser, mais lent à relancer et lent en pointe.', spd: 0.975, armor: 115, steer: 0.9, acc: 0.88, grip: 1.05, mass: 1.4, wmod: { tag: 'Gros calibre', info: 'Dégâts +12 %, mais cadence −10 % et tourelle −10 %.', dmg: 1.12, rate: 0.9, turn: 0.9 } }
+const ATOUT_FAM = { pilotage: 'Pilotage', armes: 'Armes', turbo: 'Turbo' };
+// lean: what the car is built for (driving or fighting); mass is not a strength: it is the car's build
+const CAR_KIT = {
+  prowler:     { main: 'rate',    sec: 'tDur',    weak: ['tPush', 'armor'],   lean: 'armes',    mass: 1 },
+  scout:       { main: 'acc',     sec: 'rate',    weak: ['spd', 'armor'],     lean: 'pilotage', mass: 0.85 },
+  interceptor: { main: 'spd',     sec: 'dmg',     weak: ['acc', 'grip'],      lean: 'pilotage', mass: 0.95 },
+  drifter:     { main: 'grip',    sec: 'tCharge', weak: ['dmg', 'tDur'],     lean: 'pilotage', mass: 0.9 },
+  ram:         { main: 'tPush',   sec: 'grip',    weak: ['spd', 'rate'],      lean: 'armes',    mass: 1.25 },
+  heavy:       { main: 'armor',   sec: 'tPush',   weak: ['spd', 'tCharge'],  lean: 'armes',    mass: 1.4 },
+  hornet:      { main: 'tCharge', sec: 'acc',     weak: ['armor', 'dmg'],     lean: 'pilotage', mass: 0.8 },
+  comet:       { main: 'tDur',    sec: 'spd',     weak: ['acc', 'rate'],      lean: 'pilotage', mass: 0.95 },
+  howitzer:    { main: 'dmg',     sec: 'armor',   weak: ['grip', 'tCharge'],  lean: 'armes',    mass: 1.3 }
 };
+// per-car fine tuning on top of the table (balance), multiplied in: { stat: factor }
+const CAR_TUNE = {};
+const kitVal = (car, k) => {
+  const K = CAR_KIT[car], A = ATOUTS[k];
+  const v = K.main === k ? A.main : K.sec === k ? A.sec : K.weak.includes(k) ? A.weak : A.base;
+  return v * ((CAR_TUNE[car] || {})[k] || 1);
+};
+const CAR_TRAITS = {};   // (the old one-car driving traits; the turbo strengths replaced them)
+const CAR_INFO = {
+  prowler:     { name: 'Rôdeur',     desc: 'Le mitrailleur : la plus forte cadence de tir et un turbo qui dure, mais un turbo qui pousse peu et un blindage léger.' },
+  scout:       { name: 'Furet',      desc: 'Léger et nerveux : la meilleure relance et une bonne cadence, mais peu blindé et court en pointe.' },
+  interceptor: { name: 'Faucon',     desc: 'La plus haute vitesse de pointe et des tirs qui frappent fort, mais lent à relancer et peu accrocheur.' },
+  drifter:     { name: 'Anguille',   desc: 'Colle à la route comme aucune autre et recharge vite son turbo, mais son turbo dure peu et elle tire moins fort.' },
+  ram:         { name: 'Bélier',     desc: 'Le turbo qui pousse le plus fort, des chenilles qui accrochent, fait pour éperonner ; mais lent en pointe et tire lentement.' },
+  heavy:       { name: 'Mastodonte', desc: 'Le plus blindé, avec un turbo puissant, mais lent en pointe et son turbo se recharge lentement.' },
+  hornet:      { name: 'Frelon',     desc: 'Le turbo qui se recharge le plus vite et une bonne relance, mais fragile et ses tirs portent peu.' },
+  comet:       { name: 'Comète',     desc: 'Le turbo qui dure le plus et une bonne pointe, mais lente à relancer et tire lentement.' },
+  howitzer:    { name: 'Obusier',    desc: 'La plus grosse puissance de feu et un bon blindage, mais il accroche peu et son turbo se recharge lentement.' }
+};
+const CAR_EXTRA = { ram: { ramK: 0.2, ramHit: 1.15 } };   // the Bélier's blade: takes less from its own rams, hits harder
+const CARS = {};
+for (const k in CAR_KIT) {
+  const K = CAR_KIT[k];
+  CARS[k] = Object.assign({ name: CAR_INFO[k].name, desc: CAR_INFO[k].desc, spd: kitVal(k, 'spd'), armor: Math.round(kitVal(k, 'armor')), steer: 1, acc: kitVal(k, 'acc'), grip: kitVal(k, 'grip'), mass: K.mass,
+    tCharge: kitVal(k, 'tCharge'), tDur: kitVal(k, 'tDur'), tPush: kitVal(k, 'tPush'), wmod: { dmg: kitVal(k, 'dmg'), rate: kitVal(k, 'rate') }, kit: K }, CAR_EXTRA[k] || {});
+}
+// rebuild after a change to ATOUTS / CAR_TUNE (balance studies)
+function refreshCars() { for (const k in CARS) { const c = CARS[k]; Object.assign(c, { spd: kitVal(k, 'spd'), armor: Math.round(kitVal(k, 'armor')), acc: kitVal(k, 'acc'), grip: kitVal(k, 'grip'), tCharge: kitVal(k, 'tCharge'), tDur: kitVal(k, 'tDur'), tPush: kitVal(k, 'tPush') }); c.wmod.dmg = kitVal(k, 'dmg'); c.wmod.rate = kitVal(k, 'rate'); } }
 // PRIMARY (turret, left click, heats up): damage first.
 // rate: shots/s · dmg per bullet · heat per shot · pellets per shot · spread (rad) · bullet speed · life (s) · turret turn rate (rad/s)
 // w: weight class (0 light, 1 medium, 2 heavy: slows the car, more so a light one) · mount: how it aims
@@ -192,11 +230,14 @@ function carStats(L, mech) {
    Each car has a budget of points: armour on each zone (front, rear, left, right; 0 to 3 plates, 1 point
    each), its own special part (3 points) and one extra bay (2 points). The total is fixed per car, so a
    choice is a style, not more power; and everything weighs, with the same penalty as the weapons. */
-const MECH_BUDGET = { scout: 6, interceptor: 7, drifter: 7, prowler: 8, ram: 9, heavy: 10 };
+const MECH_BUDGET = { hornet: 6, scout: 6, interceptor: 7, drifter: 7, comet: 7, prowler: 8, ram: 9, howitzer: 9, heavy: 10 };
 const ARM_K = 0.15, ARM_W = 0.35, ARM_MAX = 3, PART_COST = 3, BAY_COST = 2;
 const MECH_PARTS = {
   scout:       { name: 'Aileron',          desc: 'Adhérence +12 %.', w: 0.3, grip: 1.12 },
-  interceptor: { name: 'Prise d’air',      desc: 'Le turbo dure 30 % plus longtemps.', w: 0.3, turbo: 0.7 },
+  interceptor: { name: 'Déflecteur',       desc: 'Avant : 25 % de dégâts en moins, en plus des plaques.', w: 0.4, prot: [0.25, 0, 0, 0] },
+  hornet:      { name: 'Cage légère',      desc: 'Blindage +15.', w: 0.3, armor: 15 },
+  comet:       { name: 'Becquet',          desc: 'Adhérence +8 %.', w: 0.3, grip: 1.08 },
+  howitzer:    { name: 'Tablier arrière',  desc: 'Arrière : 30 % de dégâts en moins, en plus des plaques.', w: 0.7, prot: [0, 0.3, 0, 0] },
   drifter:     { name: 'Jupes latérales',  desc: 'Flancs : 25 % de dégâts en moins, en plus des plaques.', w: 0.5, prot: [0, 0, 0.25, 0.25] },
   prowler:     { name: 'Arceau',           desc: 'Blindage +25.', w: 0.5, armor: 25 },
   ram:         { name: 'Pare-buffle',      desc: 'Avant : 30 % de dégâts en moins, et ses chocs font 20 % de dégâts en plus.', w: 0.8, prot: [0.3, 0, 0, 0], hit: 1.2 },
@@ -1071,15 +1112,15 @@ function carPhysics(T, c, ctl, dt, onWall) {
   let vL = c.vx * sx + c.vz * sz;
   const turbo = !air && ctl.turbo && c.nitro > 0.02 && vF > 2 && ctl.throttle;
   const strip = c.stripT > 0 && !air; if (c.stripT > 0) c.stripT -= dt;   // a boost strip that fired: a short push, no turbo spent
-  if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34 * (c.turboK || 1));
-  else c.nitro = Math.min(1, c.nitro + dt * (c.slideOn ? 0.06 * (c.driftK || 1) : 0.022) * (c.nitroK || 1));   // (a real drift, not a car that just slides)
+  if (turbo) c.nitro = Math.max(0, c.nitro - dt * 0.34 * (c.turboK || 1) / (c.tDur || 1));   // Endurance: the gauge empties slower
+  else c.nitro = Math.min(1, c.nitro + dt * (c.slideOn ? 0.06 : 0.022) * (c.nitroK || 1) * (c.tCharge || 1));   // Recharge (a real drift, not a car that just slides)   // (a real drift, not a car that just slides)
   const offK = !air && c.off ? c.off : 0;   // semi-open circuit: on the grass, gravel or sand
-  const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1 + 0.05 * ((c.tr && c.tr.draft) || 1) : 1) + (turbo ? 14 : 0) + (strip ? STRIP_PUSH : 0)) * c.speedMul * (1 - 0.48 * offK) * (MK ? MK[0] : 1);
+  const maxF = (C.BASE_MAX * (c.spd || 1) * (c.draft ? 1 + 0.05 * ((c.tr && c.tr.draft) || 1) : 1) + (turbo ? 14 * (c.tPush || 1) : 0) + (strip ? STRIP_PUSH : 0)) * c.speedMul * (1 - 0.48 * offK) * (MK ? MK[0] : 1);
   // (top speed counts the sideways part too: a car that slides does not go faster than its engine)
   // the pull fades as the car nears its top speed (more at low speed, less near the top): relaunching out of a
   // slow corner takes long enough for the acceleration stat to tell
   const vRel = Math.min(1, Math.hypot(vF, vL) / Math.max(1, maxF)), pull = C.ACC_FADE ? Math.max(0.2, 1 + C.ACC_FADE * (0.4 - vRel * vRel)) : 1;
-  if (!air && ctl.throttle && Math.hypot(vF, vL) < maxF) vF += (turbo || strip ? 40 : 26) * (c.accK || 1) * pull * (MK ? MK[1] : 1) * dt;
+  if (!air && ctl.throttle && Math.hypot(vF, vL) < maxF) vF += (turbo ? 26 + 14 * (c.tPush || 1) : strip ? 40 : 26) * (c.accK || 1) * pull * (MK ? MK[1] : 1) * dt;
   if (!air && ctl.brake) { if (vF > 0.5) vF -= 45 * dt; else vF = Math.max(-10, vF - 16 * dt); }
   if (!air && !ctl.throttle && !ctl.brake) vF -= vF * 0.55 * dt;
   vF -= vF * (0.06 + 0.5 * offK) * dt;
@@ -1292,7 +1333,7 @@ function createRace(T, opts) {
       id: k, slot: slots[k], human: !!h, pid: h ? h.id : null,
       name: h ? h.name : AI_NAMES[aiN], color: L.color, loadout: L,
       gun: carGun(L), rkt: ROCKETS[L.rocket], ammoB: (CARS[L.car].wmod || {}).ammo || 0, sdmg: (CARS[L.car].wmod || {}).sdmg || 1, item: L.item, maxArmor: cd.armor, spd: cd.spd, steerK: cd.steer, accK: cd.acc, gripK: cd.grip, mass: cd.mass, ramK: CARS[L.car].ramK, ramHit: CARS[L.car].ramHit,
-      team: BALL ? (h ? teams.humans[k] : teams.ai[aiN]) : -1, tk: 0, nitroK: BALL ? 3 : 1, rkT: 0, tr: CAR_TRAITS[L.car] || {}, driftK: (CAR_TRAITS[L.car] || {}).drift || 1,
+      team: BALL ? (h ? teams.humans[k] : teams.ai[aiN]) : -1, tk: 0, nitroK: BALL ? 3 : 1, rkT: 0, tr: CAR_TRAITS[L.car] || {}, tCharge: CARS[L.car].tCharge, tDur: CARS[L.car].tDur, tPush: CARS[L.car].tPush,
       ai: { lane: 0, laneTarget: 0, laneT: 0, seed: Math.random() * 100, blind: 0, target: null, retarget: 0, stuck: 0, reverse: 0, padLock: 0, trigger: 0, style: h ? null : AI_STYLE_LIST[(aiN + styleOff) % AI_STYLE_LIST.length], mem: {}, vis: {}, gaze: 0, glance: 0, glanceCd: 2, glanceAt: null, hitBy: null, lapse: 0, slipT: 8 + Math.random() * 8 }
     };
     if (!h) aiN++;
@@ -1703,10 +1744,10 @@ function createRace(T, opts) {
         const rx = b.x - a.x, rz = b.z - a.z, ahead = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
         if (ahead > 4 && ahead < dReach && side < 1.8 + 0.4 * (dk - 1)) a.draft = 1;
         if (Math.abs(ahead) < 2.5 && side > 2.4 && side < 3.4 && sp - Math.hypot(b.vx, b.vz) > 6 && !(a.nearT > 0)) {
-          a.nitro = Math.min(1, a.nitro + 0.12 * (tr.near || 1)); a.nearT = 2; ev({ e: 'boost', c: a.id, k: 'near' });
+          a.nitro = Math.min(1, a.nitro + 0.12 * (tr.near || 1) * (a.tCharge || 1)); a.nearT = 2; ev({ e: 'boost', c: a.id, k: 'near' });
         }
       }
-      if (a.draft) { a.nitro = Math.min(1, a.nitro + dt * 0.09 * dk); a.draftT = (a.draftT || 0) + dt; } else a.draftT = 0;
+      if (a.draft) { a.nitro = Math.min(1, a.nitro + dt * 0.09 * dk * (a.tCharge || 1)); a.draftT = (a.draftT || 0) + dt; } else a.draftT = 0;
       a.driftT = a.slideOn ? (a.driftT || 0) + dt : 0;
       if (!(a.sayT > 0)) {
         if (a.draftT > 1.2) { ev({ e: 'boost', c: a.id, k: 'draft' }); a.sayT = 8; }
@@ -2775,5 +2816,5 @@ function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST +
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

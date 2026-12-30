@@ -309,6 +309,7 @@ td em{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
 .gtag{color:var(--sodium);font-weight:700}
 .gload{border-left:3px solid var(--sodium);padding-left:10px}
 .gload.heavy{border-color:#e0402f}
+.gkit{margin-top:6px;line-height:1.6}
 .mzones{display:grid;gap:6px}
 .mzone{display:grid;grid-template-columns:78px 34px auto 34px minmax(0,1fr);gap:8px;align-items:center}
 .mzone button{min-width:34px;padding:4px 0}
@@ -2854,7 +2855,7 @@ const sfx = (() => {
     blown:  { cyl: 8, res: [[90, 3, 1], [280, 3, 0.85], [760, 3, 0.5], [1900, 2, 0.28]], rasp: 1.1, drive: 3.4, low: 1.4, uneven: 0.4, red: 7200, wh: 0.45, pops: 0.9, vol: 1.25 },   // Sanglier: supercharged V8, lumpy idle, blower whine
     v8:     { cyl: 8, res: [[75, 3, 1], [230, 3, 0.85], [650, 3, 0.45], [1600, 2, 0.22]], rasp: 0.95, drive: 3.3, low: 1.5, uneven: 0.3, red: 6400, vol: 1.3 }   // Mastodonte: big-block V8, deep burble
   };
-  const CAR_ENG = { prowler: 'six', interceptor: 'v12', scout: 'four', drifter: 'rotor', ram: 'diesel', heavy: 'v8', boar: 'blown' };
+  const CAR_ENG = { prowler: 'six', interceptor: 'v12', scout: 'four', drifter: 'rotor', ram: 'diesel', heavy: 'v8', boar: 'blown', hornet: 'four', comet: 'v12', howitzer: 'diesel' };
   const LAYERS = [1100, 2300, 3900, 5900, 8400];
   const bufs = {};
   function biquad(x, type, f, q) {   // RBJ cookbook filter over a whole array
@@ -3210,6 +3211,12 @@ const CAR_SHAPES = {
              cab: [[0.95, 1.18], [0.45, 1.6], [-0.95, 1.6], [-1.45, 1.2]], cw: 1.7 },
   heavy:   { lo: [[2.35, 0.5], [2.5, 0.9], [1.95, 1.34], [-2.3, 1.34], [-2.4, 0.5]], w: 2.45,
              cab: [[1.85, 1.3], [1.4, 1.5], [-2.05, 1.5], [-2.2, 1.3]], cw: 2.2 },
+  hornet:  { lo: [[2.25, 0.36], [2.3, 0.56], [1.1, 0.8], [-1.6, 0.9], [-1.95, 0.84], [-1.95, 0.36]], w: 1.9,
+             cab: [[0.55, 0.82], [0.05, 1.22], [-0.7, 1.24], [-1.25, 0.9]], cw: 1.3 },
+  comet:   { lo: [[2.9, 0.4], [2.95, 0.55], [1.6, 0.86], [-1.2, 1.02], [-2.5, 0.92], [-2.6, 0.4]], w: 2.05,
+             cab: [[0.7, 0.92], [0.15, 1.3], [-0.6, 1.32], [-1.5, 1.0]], cw: 1.4 },
+  howitzer: { lo: [[2.4, 0.55], [2.45, 1.05], [1.55, 1.2], [-2.35, 1.2], [-2.45, 0.55]], w: 2.3,
+             cab: [[1.6, 1.18], [1.3, 1.78], [0.15, 1.8], [0.05, 1.2]], cw: 2.0 },
   boar:    { lo: [[2.6, 0.3], [2.6, 0.68], [1.0, 0.9], [-2.6, 0.9], [-2.6, 0.3]], w: 2.05,
              cab: [[1.2, 0.94], [0.62, 1.34], [-0.82, 1.3], [-1.35, 0.94]], cw: 1.76 }
 };
@@ -3318,17 +3325,17 @@ function buildCar(def) {
   const spike = (x, y, z, r, len, rx, rz = 0) => { const sp = new THREE.Mesh(new THREE.ConeGeometry(r, len, 6), steel); sp.rotation.set(rx, 0, rz); sp.position.set(x, y, z); body.add(sp); return sp; };
   // proportions: the body is stretched up (taller sides, chopped roofs) and the car a little narrower; the
   // turret is not, so the guns stay exactly where the simulation fires from
-  const PROP = { prowler: [0.95, 1.12, 1], scout: [0.93, 1.1, 0.95], interceptor: [0.95, 1.08, 1.06], drifter: [0.95, 1.12, 0.97], ram: [1, 1, 1.03], heavy: [1.03, 1.08, 1.05], boar: [1, 1, 1] }[k] || [1, 1, 1];
+  const PROP = { prowler: [0.95, 1.12, 1], scout: [0.93, 1.1, 0.95], interceptor: [0.95, 1.08, 1.06], drifter: [0.95, 1.12, 0.97], ram: [1, 1, 1.03], heavy: [1.03, 1.08, 1.05], boar: [1, 1, 1], hornet: [0.92, 1.08, 0.94], comet: [0.95, 1.05, 1.08], howitzer: [1.02, 1.05, 1.04] }[k] || [1, 1, 1];
   const fy = PROP[1]; body.scale.y = fy;
   let lite = null;   // a cheaper body for far cars (only the lofted ones have one)
-  const wr = { prowler: 1.1, scout: 1.02, interceptor: 1.05, drifter: 1.18, heavy: 1.2, boar: 0.74 }[k] || 1;
+  const wr = { prowler: 1.1, scout: 1.02, interceptor: 1.05, drifter: 1.18, heavy: 1.2, boar: 0.74, hornet: 0.98, comet: 1.0, howitzer: 1.22 }[k] || 1;
   const archY = (1.1 * wr + 0.07) / fy;                      // just above the tyre, in body units
   const olive = M(0x4a5230, { roughness: 0.8, metalness: 0.2 }), bronze = M(0x9a7a45, { roughness: 0.4, metalness: 0.8 });
   const hazard = M(0xd8b12a, { roughness: 0.5, metalness: 0.2 }), warhead = M(0xb8302a, { roughness: 0.5, metalness: 0.3 });
   const open = k === 'scout';                                   // the buggy has a tube cage, not a closed cabin
   const lofted = k === 'boar';                                  // a curved body of its own, built further down
   const ownHead = k === 'prowler' || k === 'interceptor' || k === 'drifter' || k === 'heavy' || lofted, ownTail = k === 'interceptor' || lofted;
-  const ownBumper = k === 'ram' || k === 'scout' || k === 'drifter' || lofted;
+  const ownBumper = k === 'ram' || k === 'scout' || k === 'drifter' || k === 'hornet' || k === 'comet' || lofted;
   if (!lofted) panel(sh.lo, sh.w, paint);
   const [c0, c1, c2, c3] = sh.cab, roofY = Math.max(c1[1], c2[1]);
   if (!open && !lofted) {
@@ -3405,6 +3412,49 @@ function buildCar(def) {
     for (const s of [-1, 1]) { const st = box(0.06, 0.62, 0.22, dark, s * 0.62, 1.55, -2.05); st.rotation.x = -0.25; box(0.05, 0.38, 0.72, paint, s * 1.05, 1.86, -2.12); }
     const wing = box(2.1, 0.07, 0.62, paint, 0, 1.86, -2.12); wing.rotation.x = 0.1;
     box(1.7, 0.05, 0.3, dark, 0, 0.4, front + 0.1);                                                         // splitter
+  }
+  if (k === 'hornet') {
+    // sprint racer: a short pointed nose, a tall rear wing on struts, side pods with intakes, twin exhausts
+    box(sh.w * 0.8, 0.06, 0.05, tail, 0, 0.82, back - 0.06);
+    for (const s of [-1, 1]) {
+      const hl = box(0.36, 0.06, 0.12, head, s * 0.5, 0.6, front - 0.05); hl.rotation.set(0.25, s * 0.2, 0);
+      box(0.32, 0.36, 1.5, paint, s * (half - 0.05), 0.62, -0.3);                                         // side pod
+      box(0.06, 0.24, 0.3, dark, s * (half - 0.05), 0.68, 0.48);                                           // its intake
+      const st = box(0.05, 0.75, 0.16, dark, s * 0.45, 1.25, -1.7); st.rotation.x = -0.2;                  // wing struts
+      cyl(0.07, 0.4, steel, s * 0.3, 0.55, back - 0.12);                                                   // exhausts
+    }
+    const wing = box(1.95, 0.06, 0.7, paint, 0, 1.64, -1.82); wing.rotation.x = 0.14;
+    for (const s of [-1, 1]) box(0.05, 0.4, 0.8, dark, s * 0.98, 1.6, -1.82);                              // end plates
+    box(1.5, 0.05, 0.36, dark, 0, 0.38, front + 0.12);                                                     // splitter
+    box(0.06, 0.3, 1.2, stripe, 0, 0.95, 0.4);                                                             // centre stripe
+  }
+  if (k === 'comet') {
+    // streamliner: a long tapered nose, faired rear wheels, a tall stabiliser fin and a twin-jet tail
+    box(sh.w * 0.7, 0.06, 0.05, tail, 0, 0.8, back - 0.05);
+    for (const s of [-1, 1]) {
+      const hl = box(0.4, 0.05, 0.16, head, s * 0.42, 0.56, front - 0.1); hl.rotation.set(0.3, s * 0.15, 0);
+      box(0.12, 0.42, 1.25, paint, s * (half + 0.12), 0.72, -1.45);                                        // rear wheel fairing
+      cyl(0.15, 0.5, steel, s * 0.36, 0.72, back - 0.2);                                                   // jet pipes
+      cyl(0.1, 0.06, M(0x2a0a00, { emissive: 0xff6a1a, emissiveIntensity: 1.2 }), s * 0.36, 0.72, back - 0.46);
+    }
+    const fin = panel([[-0.9, 1.0], [-1.8, 1.95], [-2.45, 1.95], [-2.5, 0.95]], 0.08, paint); fin.position.x = 0;
+    box(0.06, 0.05, 2.6, stripe, 0, 0.9, 1.3);                                                              // nose stripe
+    box(1.3, 0.05, 0.5, dark, 0, 0.42, front + 0.05);
+  }
+  if (k === 'howitzer') {
+    // artillery truck: a forward cab, a flatbed with a short mortar on a turntable, stowed shells, crates
+    box(sh.w * 0.8, 0.07, 0.05, tail, 0, 1.0, back - 0.06);
+    for (const s of [-1, 1]) {
+      box(0.5, 0.18, 0.08, head, s * 0.7, 1.0, front + 0.02);
+      box(0.08, 0.5, 3.3, dark, s * (half + 0.03), 1.4, -0.75);                                           // bed rails
+      for (let i = 0; i < 3; i++) cyl(0.11, 0.55, hazard, s * 0.72, 1.45, -0.6 - i * 0.32, 'y', 8);        // stowed shells
+      for (let i = 0; i < 3; i++) cyl(0.11, 0.08, warhead, s * 0.72, 1.76, -0.6 - i * 0.32, 'y', 8);
+      box(0.12, 0.7, 0.12, steel, s * 0.85, 0.85, back + 0.1);                                             // stabiliser legs
+    }
+    box(sh.w + 0.15, 0.3, 0.25, dark, 0, 0.7, front + 0.1);                                                // bumper
+    cyl(0.5, 0.18, steel, 0, 1.32, -1.55, 'y', 12);                                                        // turntable
+    const tubeM = cyl(0.2, 1.3, dark, 0, 1.75, -1.4); tubeM.rotation.x = PI / 2 - 0.9;                   // mortar tube
+    box(0.6, 0.35, 0.5, olive, 0, 1.4, -0.5);                                                               // ammo crate
   }
   if (k === 'interceptor') {
     // low wedge: thin light strips, slatted rear window, stepped spoiler, sharp side intakes
@@ -3550,7 +3600,7 @@ function buildCar(def) {
   // wheels: street rims, bronze muscle rims, dark sport rims or knobbly off-road tyres; wider on the brutes
   const wheels = [];
   const wg = WHEEL_GEOS[{ prowler: 'muscle', interceptor: 'sport' }[k] || (k in CAR_SHAPES ? 'offroad' : 'street')];
-  const wide = { drifter: 1.3, heavy: 1.25, ram: 1.2, scout: 1.1, boar: 0.86 }[k] || 1;
+  const wide = { drifter: 1.3, heavy: 1.25, ram: 1.2, scout: 1.1, boar: 0.86, hornet: 1.05, comet: 0.95, howitzer: 1.3 }[k] || 1;
   let track = null;
   if (k === 'ram') {
     for (const sx of [-1, 1]) for (const [z, r] of [[-1.6, 0.3], [-0.8, 0.3], [0, 0.3], [0.8, 0.3], [1.6, 0.3], [2.15, 0.34], [-2.15, 0.34]]) {
@@ -3944,8 +3994,8 @@ function statRows(el, rows) {
     d.append(dt, dd, b); el.appendChild(d);
   }
 }
-const span = (vals, v, neutral) => {
-  const hi = Math.max(...vals), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+const span = (vals, v, neutral, base) => {
+  const hi = Math.max(...vals), avg = base != null ? base : vals.reduce((a, b) => a + b, 0) / vals.length;
   if (hi <= 0) return { w: 0, d: 0 };
   return { w: v / hi, avg: avg / hi, d: avg > 0 ? v / avg - 1 : 0, top: v >= hi - 1e-9 && Math.min(...vals) < hi, neutral: !!neutral };
 };
@@ -3967,18 +4017,28 @@ function renderGarage() {
   const dps = g => g.dmg * g.pellets * g.rate + (g.burn || 0) * 0.6, range = g => g.kind === 'beam' ? g.range : g.kind === 'grenade' ? 58 : g.speed * g.life;
   const note = (id, tag, txt) => { const el = $(id); el.textContent = ''; if (tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = tag + ' · '; el.appendChild(b); } el.appendChild(document.createTextNode(txt)); };
   note('gCarDesc', '', car.desc + ' ');
-  const ctr = S.CAR_TRAITS[loadout.car];
-  if (ctr && ctr.tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = 'Pilotage : ' + ctr.tag + '. '; $('gCarDesc').append(b, document.createTextNode(ctr.info + ' ')); }
-  if (wm.tag) { const b = document.createElement('span'); b.className = 'gtag'; b.textContent = 'Armement : ' + wm.tag + '. '; $('gCarDesc').append(b, document.createTextNode(wm.info)); }
+  { // the car's strengths and weaknesses (each strength is shared with one other car, which has it weaker or stronger)
+    const K = car.kit, A = S.ATOUTS, line = document.createElement('div'); line.className = 'gkit';
+    const part = (tag, txt) => { const t = document.createElement('span'); t.className = 'gtag'; t.textContent = tag; line.append(t, document.createTextNode(' ' + txt + '  ')); };
+    part('★ Atout principal', A[K.main].name + ' ·');
+    part('Atout secondaire', A[K.sec].name + ' ·');
+    part('Faiblesses', K.weak.map(w => A[w].name).join(', ') + ' ·');
+    part('Penche vers', K.lean === 'armes' ? 'le combat' : 'le pilotage');
+    $('gCarDesc').appendChild(line);
+  }
   note('gGunDesc', S.W_NAMES[gun.w] + ' · ' + S.MOUNTS[gun.mount], gun.desc);
   note('gRocketDesc', S.W_NAMES[rk.w], rk.desc);
   note('gItemDesc', '', it.desc);
   statRows($('gCarStats'), [
-    ['Vitesse', span(cars.map(c => c.spd), car.spd), Math.round(C.BASE_MAX * st.spd * C.KMH) + ' km/h'],
-    ['Blindage', span(cars.map(c => c.armor), car.armor), car.armor + ' PV'],
-    ['Accélération', span(cars.map(c => c.acc), car.acc), Math.round(st.acc * 100) + ' %'],
-    ['Maniabilité', span(cars.map(c => c.steer), car.steer), Math.round(st.steer * 100) + ' %'],
-    ['Adhérence', span(cars.map(c => c.grip), car.grip), Math.round(car.grip * 100) + ' %'],
+    ['Vitesse', span(cars.map(c => c.spd), car.spd, false, 1), Math.round(C.BASE_MAX * st.spd * C.KMH) + ' km/h'],
+    ['Relance', span(cars.map(c => c.acc), car.acc, false, 1), Math.round(st.acc * 100) + ' %'],
+    ['Adhérence', span(cars.map(c => c.grip), car.grip, false, 1), Math.round(car.grip * 100) + ' %'],
+    ['Blindage', span(cars.map(c => c.armor), car.armor, false, 100), car.armor + ' PV'],
+    ['Puissance de feu', span(cars.map(c => c.wmod.dmg), car.wmod.dmg, false, 1), Math.round(car.wmod.dmg * 100) + ' %'],
+    ['Cadence de tir', span(cars.map(c => c.wmod.rate), car.wmod.rate, false, 1), Math.round(car.wmod.rate * 100) + ' %'],
+    ['Recharge turbo', span(cars.map(c => c.tCharge), car.tCharge, false, 1), Math.round(car.tCharge * 100) + ' %'],
+    ['Endurance turbo', span(cars.map(c => c.tDur), car.tDur, false, 1), Math.round(car.tDur * 100) + ' %'],
+    ['Poussée turbo', span(cars.map(c => c.tPush), car.tPush, false, 1), Math.round(car.tPush * 100) + ' %'],
     ['Masse', span(cars.map(c => c.mass), car.mass, true), Math.round(car.mass * 100) + ' %']
   ]);
   const heatS = g => g.heat * g.rate;
