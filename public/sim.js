@@ -1618,9 +1618,10 @@ function createRace(T, opts) {
         const p = STRIPS[on], lat = (c.x - p.x) * p.nx + (c.z - p.z) * p.nz;
         const ok = p.kind === 'wake' ? p.lastBy >= 0 && p.lastBy !== c.id && R.time - p.lastT < 2
           : p.kind === 'clean' ? c.vF > 0.88 * C.BASE_MAX * (c.spd || 1) && Math.abs(lat) < 1.6 && R.time - (c.wallT || -99) > 2.5
-          : p.kind === 'chain' ? !!c.lastStrip && c.lastStrip.i === p.prev && R.time - c.lastStrip.t < 6
+          : p.kind === 'chain' ? !!c.lastStrip && R.time - c.lastStrip.t < 6
           : p.kind === 'slide' ? !!c.slideOn : false;
         if (ok) { c.stripT = STRIP_T; c.lastStrip = { i: on, t: R.time }; ev({ e: 'strip', i: on, c: c.id }); }
+        else if (c.human) ev({ e: 'stripMiss', i: on, c: c.id });
         p.lastBy = c.id; p.lastT = R.time;
       }
       c.onStrip = on;

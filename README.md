@@ -63,11 +63,14 @@ mines, fumée, flash) et plaques au sol. Six modes :
   au lieu d'une barricade. On ne peut ni le casser ni le traverser. Il se lève quelques secondes
   juste après le passage du leader, et c'est donc surtout ceux qui le suivent qui en profitent.
 
-  **Bandes de boost** : des chevrons jaunes peints en travers d'une partie de la route, de quatre
-  à six par circuit. Elles se ressemblent toutes, mais chacune ne s'allume qu'à une condition
-  propre, qui n'est écrite nulle part dans le jeu : à toi de la découvrir. Quand elle s'allume,
-  la voiture reçoit une courte poussée sans dépenser de turbo. Les meilleures IA les connaissent
-  mieux que les autres.
+  **Bandes de boost** : des chevrons peints en travers d'une partie de la route, de quatre à six
+  par circuit. Leur couleur dit ce qu'il faut faire pour les allumer (aussi expliqué dans
+  Commandes, onglet Plaques au sol) : **verte**, passer à fond, bien au milieu, sans avoir touché
+  de mur juste avant ; **orange**, passer en dérapage ; **blanche**, passer dans le sillage d'une
+  voiture qui vient d'y passer (moins de 2 s) ; **rose**, juste après une autre bande allumée
+  (moins de 6 s). Allumée, elle donne une courte poussée sans dépenser de turbo. Si tu passes
+  sans remplir la condition, un message rappelle de temps en temps ce qu'il fallait faire.
+  Les meilleures IA s'en servent plus que les autres.
 
   **Pièges à flammes** : deux grilles jaune et noir par circuit fermé, qui couvrent 40 % de la
   route contre un bord (le gauche sur l'un, le droit sur l'autre) : on peut toujours passer à

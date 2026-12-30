@@ -138,6 +138,7 @@ kbd{font-family:var(--f-ui);font-weight:700;font-size:13px;letter-spacing:.04em;
 .pads{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:15px;color:var(--dim)}
 .pads span{display:inline-flex;gap:7px;align-items:center}
 .pads i{width:12px;height:12px;display:inline-block}
+.pads .stripHelp{flex-basis:100%;margin:10px 0 0;color:var(--dim)}.pads .stripHelp b{color:var(--ink,#fff)}
 .diff{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .seg{display:flex;border:1px solid var(--line)}
 .seg button{font:600 16px var(--f-ui);letter-spacing:.06em;background:transparent;color:var(--dim);border:0;padding:8px 14px;cursor:pointer}
@@ -755,6 +756,11 @@ body.touch #crossTxt{top:64px}
       <span><i style="background:#2fd3c0"></i>Huile ×2</span>
       <span><i style="background:#b779ff"></i>Fumée</span>
       <span><i style="background:#4aa8ff"></i>Bouclier +50 (arène)</span>
+      <p class="stripHelp"><b>Bandes de boost</b> (chevrons peints en travers de la route) : une courte poussée sans dépenser de turbo, si tu remplis la condition de leur couleur.</p>
+      <span><i style="background:#9ed23a"></i>Verte : à fond, bien au milieu, sans avoir touché de mur juste avant</span>
+      <span><i style="background:#ff7a1a"></i>Orange : en dérapage</span>
+      <span><i style="background:#dfe6ea"></i>Blanche : dans le sillage d’une voiture qui vient d’y passer (2 s)</span>
+      <span><i style="background:#ff4f9e"></i>Rose : juste après une autre bande allumée (6 s)</span>
     </div>
     <div class="optSum"><span class="lbl">VISÉE AUTO</span><span>La tourelle vise seule : caméra « Poursuite + visée auto ». Les contrôles se règlent sur Auto par défaut.</span><button type="button" class="btn ghost" data-open="setSheet" data-go="cam">Choisir la caméra</button></div>
   </div>
@@ -2462,9 +2468,10 @@ function createRace(T, opts) {
         const p = STRIPS[on], lat = (c.x - p.x) * p.nx + (c.z - p.z) * p.nz;
         const ok = p.kind === 'wake' ? p.lastBy >= 0 && p.lastBy !== c.id && R.time - p.lastT < 2
           : p.kind === 'clean' ? c.vF > 0.88 * C.BASE_MAX * (c.spd || 1) && Math.abs(lat) < 1.6 && R.time - (c.wallT || -99) > 2.5
-          : p.kind === 'chain' ? !!c.lastStrip && c.lastStrip.i === p.prev && R.time - c.lastStrip.t < 6
+          : p.kind === 'chain' ? !!c.lastStrip && R.time - c.lastStrip.t < 6
           : p.kind === 'slide' ? !!c.slideOn : false;
         if (ok) { c.stripT = STRIP_T; c.lastStrip = { i: on, t: R.time }; ev({ e: 'strip', i: on, c: c.id }); }
+        else if (c.human) ev({ e: 'stripMiss', i: on, c: c.id });
         p.lastBy = c.id; p.lastT = R.time;
       }
       c.onStrip = on;
@@ -4842,25 +4849,31 @@ beamMat.userData.inkKeep = true;
 const holoMats = {};
 for (const t of PAD_TYPES) { holoMats[t] = new THREE.MeshBasicMaterial({ map: holoTexs[t], transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }); holoMats[t].userData.inkKeep = true; }
 const holoGeo = new THREE.PlaneGeometry(3, 3.75);
-// boost strips: yellow chevrons on dark steel, pointing the way; they all look alike (each has its own hidden condition)
-const stripTex = (() => {
+// boost strips: chevrons on dark steel, pointing the way; one colour per condition (listed in Commandes, Plaques au sol)
+const STRIP_COL = { wake: '#dfe6ea', clean: '#9ed23a', chain: '#ff4f9e', slide: '#ff7a1a' };
+const STRIP_TXT = { wake: 'il faut qu’une autre voiture vienne d’y passer (moins de 2 s) : reste dans son sillage', clean: 'il faut passer à fond, bien au milieu, sans avoir touché de mur juste avant', chain: 'il faut qu’une autre bande vienne de s’allumer pour toi (moins de 6 s)', slide: 'il faut passer dessus en dérapage (touche de dérapage)' };
+const STRIP_NAME = { wake: 'blanche', clean: 'verte', chain: 'rose', slide: 'orange' };
+const stripTexs = {};
+for (const k in STRIP_COL) stripTexs[k] = (() => {
   const cv = document.createElement('canvas'); cv.width = 128; cv.height = 256; const g = cv.getContext('2d');
   g.fillStyle = '#1b1d20'; g.fillRect(0, 0, 128, 256);
-  g.fillStyle = '#ffb21e';
+  g.fillStyle = STRIP_COL[k];
   for (let k = 0; k < 4; k++) { const y = 230 - k * 62; g.beginPath(); g.moveTo(8, y); g.lineTo(64, y - 44); g.lineTo(120, y); g.lineTo(120, y - 18); g.lineTo(64, y - 62); g.lineTo(8, y - 18); g.closePath(); g.fill(); }
-  g.fillStyle = '#ffb21e'; g.fillRect(0, 0, 6, 256); g.fillRect(122, 0, 6, 256);
+  g.fillRect(0, 0, 6, 256); g.fillRect(122, 0, 6, 256);
   const t = new THREE.CanvasTexture(cv); t.anisotropy = 4; return t;
 })();
+const stripHintT = {};
+const STRIP_DIM = 0x8a8a8a;   // painted, not glowing: it lights up only when it fires
 const stripGeo = new THREE.PlaneGeometry(S.STRIP_HALF * 2, S.STRIP_LEN);
 function buildStrips(Tk, root) {
   Tk.stripObjs = (Tk.strips || []).map(p => {
-    const m = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ map: stripTex, color: 0xb0a080, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    const m = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ map: stripTexs[p.kind] || stripTexs.wake, color: STRIP_DIM, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     m.position.set(p.x, p.y + 0.05, p.z); m.rotation.order = 'YXZ'; m.rotation.set(-PI / 2, Math.atan2(p.tx, p.tz) + PI, 0);   // flat, chevrons pointing along the road
     m.userData.flash = 0; root.add(m); return m;
   });
 }
 function stripsTick(dt) {
-  for (const m of MAP.stripObjs || []) { if (m.userData.flash > 0) { m.userData.flash -= dt; m.material.color.setRGB(1 + 2 * m.userData.flash, 1 + 1.5 * m.userData.flash, 0.6 + m.userData.flash); } else if (m.userData.flash > -1) { m.userData.flash = -2; m.material.color.setHex(0xb0a080); } }
+  for (const m of MAP.stripObjs || []) { if (m.userData.flash > 0) { m.userData.flash -= dt; m.material.color.setRGB(1 + 2 * m.userData.flash, 1 + 1.5 * m.userData.flash, 0.6 + m.userData.flash); } else if (m.userData.flash > -1) { m.userData.flash = -2; m.material.color.setHex(STRIP_DIM); } }
 }
 function buildPads(list, root, rot) {
   const im = {}, holo = {}, glow = new THREE.InstancedMesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: radialTex, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }), Math.max(1, list.length));
@@ -7343,7 +7356,12 @@ function handleEvent(e) {
     }
     case 'strip': {
       const st = MAP.stripObjs && MAP.stripObjs[e.i]; if (st) st.userData.flash = 0.6;
-      if (mine(e.c)) { feed('Accélération !', 'good'); sfx.pickup && sfx.pickup(); }
+      if (mine(e.c)) { feed('Bande ' + STRIP_NAME[(MAP.strips[e.i] || {}).kind] + ' : accélération !', 'good'); sfx.pickup && sfx.pickup(); }
+      break;
+    }
+    case 'stripMiss': {   // crossed one without its condition: say what it needed (now and then, not every time)
+      const k = (MAP.strips[e.i] || {}).kind;
+      if (k && mine(e.c) && time - (stripHintT[k] || -99) > 25) { stripHintT[k] = time; feed('Bande ' + STRIP_NAME[k] + ' éteinte : ' + STRIP_TXT[k], ''); }
       break;
     }
     case 'boost': if (mine(e.c)) feed(e.k === 'near' ? 'Frôlé ! Turbo +12 %' : e.k === 'draft' ? 'Aspiration : vitesse et turbo en hausse' : 'Belle glisse : le turbo se recharge', 'good'); break;
