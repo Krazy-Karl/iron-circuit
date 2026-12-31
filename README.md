@@ -794,6 +794,14 @@ Bluetooth) : branche-la et appuie sur un bouton, rien à installer.
 | `Start` | Pause |
 | Menus | Croix ou stick gauche pour se déplacer, `A` pour valider, `B` pour revenir |
 
+**Autres manettes** (ancienne manette PS2 sur adaptateur USB, manette PC générique…) : le
+navigateur ne connaît pas leur disposition. Le jeu devine la plus courante (stick droit sur les
+axes Z / Rz, croix sur un axe « chapeau »), mais le plus sûr est Réglages → Contrôles →
+**Configurer la manette** : le jeu demande chaque commande (diriger, viser, accélérer, freiner,
+tirer…) et tu appuies sur ce que tu veux. C'est retenu pour cette manette ; « Réglage
+d'origine » l'efface. Sur une manette PS2, allume le mode **ANALOG** (voyant rouge), sinon le
+stick droit ne répond pas et le gauche ne fait que la croix.
+
 **Téléphone et tablette** (écran tactile, à tenir en paysage) : des commandes s'affichent à
 l'écran pendant la course. Sur un PC portable tactile, choisis « Tactile » dans les réglages.
 

@@ -389,6 +389,9 @@ body.rain::after{content:"";position:fixed;inset:0;pointer-events:none;backgroun
 .tb.on{background:rgba(255,178,46,.85);color:#15110a;border-color:var(--sodium)}
 .tb b{display:block;font-size:17px}
 .tb.empty{opacity:.45}
+#padWiz{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(5,6,8,.82)}#padWiz[hidden]{display:none}
+.pwBox{width:min(560px,92vw);background:#13161b;border:1px solid var(--line);padding:22px 26px;display:grid;gap:10px}
+#pwText{font:700 24px/1.2 var(--f-ui);color:var(--sodium);min-height:58px}.pwBtns{display:flex;gap:10px;justify-content:flex-end}
 #tFireKnob{position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:rgba(236,230,214,.55);border:2px solid rgba(21,17,10,.5);opacity:0;pointer-events:none}
 #tFire.on #tFireKnob{opacity:1}
 #tFire{width:96px;height:96px;right:calc(24px + env(safe-area-inset-right,0px));bottom:calc(24px + env(safe-area-inset-bottom,0px));font-size:16px;border-color:rgba(224,64,47,.8)}
@@ -513,6 +516,11 @@ body.touch #crossTxt{top:64px}
   <button type="button" class="tb" id="tItem" aria-label="Objet">OBJET<b id="tItemN">0</b></button>
   <button type="button" class="tb" id="tPause" aria-label="Pause"></button>
 </div>
+<div id="padWiz" hidden role="dialog" aria-label="Configurer la manette"><div class="pwBox">
+  <p class="lbl">CONFIGURER LA MANETTE <span id="pwStep"></span></p>
+  <p id="pwText"></p><p id="pwNote" class="note"></p><p id="pwPad" class="note"></p>
+  <div class="pwBtns"><button type="button" class="btn ghost" id="pwSkip">Passer</button><button type="button" class="btn ghost" id="pwCancel">Annuler</button></div>
+</div></div>
 <div id="rotateHint" hidden><div>TOURNE TON APPAREIL EN PAYSAGE<small>Le jeu se joue à l’horizontale.</small></div></div>
 <div id="countdown" hidden></div>
 <div id="replay" hidden><div class="rbar"></div><div class="rbar b"></div><p class="rtag">RALENTI <span id="replayWhat"></span></p><button type="button" class="btn ghost" id="replaySkip">Passer ▸</button></div>
@@ -3711,6 +3719,8 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 };
+// pads set up by the player (see padView)
+const padMaps = (() => { try { return JSON.parse(store.get('ironcircuit.padmap') || '{}') || {}; } catch (e) { return {}; } })();
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let LAPS = C.LAPS;   // per circuit: a long one is run in fewer laps
 const N = C.N, HALF_W = C.HALF_W;
@@ -8795,6 +8805,8 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<div class="set" data-tab="ctrl"><span class="lbl">CONTRÔLES</span><span></span><div class="seg" data-ctrl>' +
     '<button type="button" data-c="auto">Auto</button><button type="button" data-c="kbm">Clavier + souris</button><button type="button" data-c="pad">Manette</button><button type="button" data-c="touch">Tactile</button></div>' +
     '<span class="note" style="grid-column:1/-1" data-cnote></span></div>' +
+    '<div class="set" data-tab="ctrl"><span class="lbl">MANETTE</span><span></span><div class="seg"><button type="button" data-padcfg>Configurer la manette</button><button type="button" data-padreset>Réglage d’origine</button></div>' +
+    '<span class="note" style="grid-column:1/-1" data-padnote></span></div>' +
     '<div class="set" data-tab="ctrl"><span class="lbl">JOYSTICK TACTILE</span><span></span><div class="seg" data-gas>' +
     '<button type="button" data-g="auto">Gaz auto</button><button type="button" data-g="up">Gaz vers le haut</button></div>' +
     '<span class="note" style="grid-column:1/-1">Gaz auto : la voiture accélère tant que le pouce est sur le joystick, même en braquant à fond ; tirer vers le bas freine puis recule. Le bouton TIR sert aussi à viser : appuie, puis glisse le pouce, la vue tourne de ce côté.</span></div>' +
@@ -8816,6 +8828,11 @@ function renderSettings() {
   document.querySelectorAll('[data-replay] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === settings.replay)));
   document.querySelectorAll('[data-ctrl] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === settings.ctrl)));
   document.querySelectorAll('[data-gas] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.g === settings.gas)));
+  { const pads = (navigator.getGamepads ? [...navigator.getGamepads()] : []).filter(x => x && x.connected), g = pads[0];
+    const txt = !g ? 'Aucune manette détectée (appuie sur un de ses boutons). Les manettes Xbox, PlayStation 4/5 et Switch Pro marchent directement ; pour une autre (ancienne manette PS2 sur adaptateur…), branche-la puis « Configurer la manette ».'
+      : (padMaps[g.id] ? 'Configurée : ' : g.mapping === 'standard' ? 'Reconnue : ' : 'Non standard, configure-la : ') + String(g.id || 'Manette').replace(/\s*\(.*\)\s*$/, '').slice(0, 50);
+    document.querySelectorAll('[data-padnote]').forEach(n => { n.textContent = txt; });
+    document.querySelectorAll('[data-padreset]').forEach(b => { b.hidden = !(g && padMaps[g.id]); }); }
   document.querySelectorAll('[data-cam] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === settings.cam)));
   document.querySelectorAll('[data-camnote]').forEach(n => { n.textContent = { free: 'La souris tourne la caméra autour de la voiture et la tourelle vise le centre de l’écran.', chase: 'La caméra reste derrière la voiture, comme dans un jeu de course. La souris déplace le viseur à l’écran (il revient au centre quand tu la lâches).', auto: 'La caméra reste derrière la voiture et la tourelle vise toute seule l’adversaire visible le plus proche, dans un cône de ±35° devant toi, avec un peu de retard et d’imprécision : à toi de tirer. Pratique sur téléphone et pour débuter.' + (autoOk() ? '' : ' Interdite par l’hôte dans cette partie : caméra poursuite à la place.') }[settings.cam]; });
   document.querySelectorAll('[data-cnote]').forEach(n => { n.textContent = { auto: 'Auto suit ce que tu touches : écran tactile, clavier et souris, ou manette.', kbm: 'Boutons tactiles cachés, touches du clavier affichées.', pad: 'Boutons de la manette affichés dans le jeu.', touch: 'Joystick et boutons à l’écran, pour téléphone et tablette.' }[settings.ctrl]; });
@@ -8840,6 +8857,13 @@ document.querySelectorAll('[data-style] button').forEach(b => b.addEventListener
 document.querySelectorAll('[data-ctrl] button').forEach(b => b.addEventListener('click', () => {
   settings.ctrl = b.dataset.c; store.set('ironcircuit.ctrl', settings.ctrl); renderSettings();
 }));
+document.querySelectorAll('[data-padcfg]').forEach(b => b.addEventListener('click', () => padWizOpen()));
+document.querySelectorAll('[data-padreset]').forEach(b => b.addEventListener('click', () => {
+  const g = (navigator.getGamepads ? [...navigator.getGamepads()] : []).find(x => x && x.connected);
+  if (g) { delete padMaps[g.id]; delete padRest[g.id]; store.set('ironcircuit.padmap', JSON.stringify(padMaps)); }
+  renderSettings();
+}));
+addEventListener('gamepadconnected', () => renderSettings()); addEventListener('gamepaddisconnected', () => renderSettings());
 document.querySelectorAll('[data-gas] button').forEach(b => b.addEventListener('click', () => {
   settings.gas = b.dataset.g; store.set('ironcircuit.gas', settings.gas); renderSettings();
 }));
@@ -10143,10 +10167,137 @@ function padMove(dx, dy) {
   }
   if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
 }
+
+/* ---------- Pads that are not "standard" (old PS2 pads on a USB adapter, cheap PC pads) ----------
+   The browser only promises a fixed layout (sticks on axes 0-3, triggers on buttons 6/7, D-pad on 12-15)
+   for pads it recognises. Others come in the adapter's own order: the right stick is often on axes 2 and 5,
+   the D-pad is a single "hat" axis, triggers can be axes resting at -1. padView() turns any pad into the
+   standard layout: from the player's own setup (the "Configurer la manette" assistant) when there is one,
+   otherwise from a best guess. */
+const padRest = {};   // axes at rest, per pad (learnt the first time it is seen; a trigger axis rests at -1)
+const isHat = v => Math.abs(v) > 1.1;   // a hat axis rests at about 3.29 in Chrome
+function hatDir(v) {   // -> [up, down, left, right]
+  if (Math.abs(v) > 1.05) return [0, 0, 0, 0];
+  const k = ((Math.round((v + 1) / (2 / 7)) % 8) + 8) % 8;   // 0 up, then clockwise
+  return [k === 7 || k <= 1, k >= 3 && k <= 5, k >= 5 && k <= 7, k >= 1 && k <= 3].map(Number);
+}
+// how far a binding is pushed, 0..1 (a stick binding remembers the value it reached when it was taught)
+function bindAmt(g, b, rest) {
+  if (!b) return 0;
+  if (b.t === 'b') { const x = g.buttons[b.i]; return x ? Math.max(x.pressed ? 1 : 0, x.value || 0) : 0; }
+  const v = g.axes[b.i]; if (v === undefined) return 0;
+  if (b.hat) return Math.abs(v - b.v) < 0.15 ? 1 : 0;
+  const r = rest[b.i] || 0, span = b.v - r;
+  return Math.abs(span) < 0.2 ? 0 : clamp((v - r) / span, 0, 1);
+}
+function bindAxis(g, b, rest) {   // signed -1..1 along a taught stick direction
+  if (!b || b.t !== 'a' || b.hat) return 0;
+  const v = g.axes[b.i]; if (v === undefined) return 0;
+  const r = rest[b.i] || 0, span = b.v - r;
+  return Math.abs(span) < 0.2 ? 0 : clamp((v - r) / span, -1, 1);
+}
+function padView(g) {
+  const map = padMaps[g.id];
+  if (g.mapping === 'standard' && !map) return g;
+  if (!padRest[g.id]) padRest[g.id] = (map && map.rest) || g.axes.map(v => (Math.abs(v) > 0.3 && !isHat(v)) ? v : isHat(v) ? v : 0);
+  const rest = (map && map.rest) || padRest[g.id];
+  const B = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+  const set = (i, v) => { B[i].value = Math.max(B[i].value, v); B[i].pressed = B[i].value > 0.4; };
+  const hatI = g.axes.findIndex((v, i) => isHat(rest[i] || 0) || isHat(v));
+  if (hatI >= 0) hatDir(g.axes[hatI]).forEach((d, k) => d && set(12 + k, 1));
+  const rel = i => g.axes[i] === undefined || i === hatI ? 0 : clamp(g.axes[i] - (rest[i] || 0), -1, 1);
+  if (map) {
+    const m = map.b;
+    const sx = bindAxis(g, m.steer, rest), ax = bindAxis(g, m.aimx, rest), ay = bindAxis(g, m.aimy, rest);
+    const ly = m.steer && m.steer.t === 'a' ? rel(m.steer.i + 1) : 0;
+    [['th', 7], ['br', 6], ['fi', 5], ['ro', 4], ['tu', 2], ['dr', 0], ['it', 1], ['pa', 9]].forEach(([k, i]) => set(i, bindAmt(g, m[k], rest)));
+    return { id: g.id, buttons: B, axes: [sx, ly, ax, ay] };
+  }
+  // no setup yet: the layout most adapters use (right stick on Z / Rz, else on axes 2 / 3)
+  g.buttons.forEach((x, i) => { if (i < 17) set(i, Math.max(x.pressed ? 1 : 0, x.value || 0)); });
+  const ry = g.axes.length > 5 && hatI !== 5 && Math.abs(rest[5] || 0) < 0.5 ? 5 : 3;
+  return { id: g.id, buttons: B, axes: [rel(0), rel(1), rel(2), rel(ry)] };
+}
+// the assistant: one action at a time, the player presses what they want for it
+const PAD_STEPS = [
+  { k: 'rest', t: 'Pose la manette et ne touche à rien…' },
+  { k: 'steer', t: 'Joystick GAUCHE vers la DROITE (diriger)', axis: true },
+  { k: 'aimx', t: 'Joystick DROIT vers la DROITE (viser)', axis: true },
+  { k: 'aimy', t: 'Joystick DROIT vers le BAS (viser)', axis: true },
+  { k: 'th', t: 'Accélérer (gâchette ou bouton de ton choix)' },
+  { k: 'br', t: 'Freiner / marche arrière' },
+  { k: 'fi', t: 'Tirer (arme principale)' },
+  { k: 'ro', t: 'Arme secondaire (roquette…)' },
+  { k: 'tu', t: 'Turbo' },
+  { k: 'dr', t: 'Dérapage (sert aussi à valider dans les menus)' },
+  { k: 'it', t: 'Objet E (sert aussi de retour dans les menus)' },
+  { k: 'pa', t: 'Pause (Start)' }
+];
+let padWiz = null;
+function padWizOpen() {
+  const el = $('padWiz'); el.hidden = false;
+  padWiz = { step: 0, t: 0, b: {}, rest: null, wait: false, id: null };
+  padWizShow();
+}
+function padWizClose(save) {
+  if (save && padWiz && padWiz.id) {
+    padMaps[padWiz.id] = { rest: padWiz.rest, b: padWiz.b };
+    store.set('ironcircuit.padmap', JSON.stringify(padMaps));
+    delete padRest[padWiz.id];
+    feed('Manette configurée', '');
+  }
+  padWiz = null; $('padWiz').hidden = true; gp.prev = []; gp.navT = 0.4; renderSettings();
+}
+function padWizShow(extra) {
+  const st = PAD_STEPS[padWiz.step];
+  $('pwStep').textContent = padWiz.step ? padWiz.step + ' / ' + (PAD_STEPS.length - 1) : '';
+  $('pwText').textContent = st.t;
+  $('pwNote').textContent = extra || (st.axis ? 'Pousse à fond puis relâche. Rien ne bouge ? Sur une manette PS2, allume le mode ANALOG (voyant rouge) puis recommence.' : st.k === 'rest' ? '' : 'Appuie puis relâche. Bouton « Passer » si tu n’en veux pas.');
+  $('pwSkip').hidden = st.k === 'rest';
+}
+function padWizNext() {
+  padWiz.step++; padWiz.t = 0; padWiz.wait = true;
+  if (padWiz.step >= PAD_STEPS.length) { padWizClose(true); return; }
+  padWizShow();
+}
+function padWizTick(g, dt) {
+  if (!g) { $('pwPad').textContent = 'Aucune manette détectée : branche-la, puis appuie sur un bouton.'; return; }
+  padWiz.id = g.id;
+  $('pwPad').textContent = String(g.id || 'Manette').replace(/\s*\(.*\)\s*$/, '').slice(0, 60) + ' · ' + (g.mapping === 'standard' ? 'reconnue (standard)' : 'non standard') + ' · ' + g.axes.length + ' axes, ' + g.buttons.length + ' boutons';
+  const st = PAD_STEPS[padWiz.step];
+  if (st.k === 'rest') {
+    padWiz.t += dt;
+    if (padWiz.t > 1.2) { padWiz.rest = g.axes.map(v => +v.toFixed(3)); padWizNext(); }
+    return;
+  }
+  const rest = padWiz.rest;
+  const moved = g.axes.map((v, i) => Math.abs(v - rest[i]) > 0.55 && !(isHat(rest[i]) && isHat(v)));
+  const pressed = g.buttons.map(x => x.pressed || x.value > 0.5);
+  const anyOn = moved.some(Boolean) || pressed.some(Boolean);
+  if (padWiz.wait) { if (!anyOn) { padWiz.t += dt; if (padWiz.t > 0.15) padWiz.wait = false; } else padWiz.t = 0; return; }
+  const ai = moved.findIndex(Boolean), bi = pressed.findIndex(Boolean);
+  if (st.axis) {
+    if (ai >= 0 && !isHat(rest[ai])) { padWiz.peak = padWiz.peak && padWiz.peak.i === ai && Math.abs(padWiz.peak.v - rest[ai]) > Math.abs(g.axes[ai] - rest[ai]) ? padWiz.peak : { i: ai, v: g.axes[ai] }; }
+    else if (padWiz.peak && !anyOn) { padWiz.b[st.k] = { t: 'a', i: padWiz.peak.i, v: +padWiz.peak.v.toFixed(3) }; padWiz.peak = null; padWizNext(); }
+    else if (bi >= 0) padWizShow('Il faut un joystick ici, pas un bouton.');
+    return;
+  }
+  if (bi >= 0) { padWiz.b[st.k] = { t: 'b', i: bi }; padWizNext(); }
+  else if (ai >= 0) {
+    const v = g.axes[ai];
+    padWiz.b[st.k] = isHat(rest[ai]) ? { t: 'a', i: ai, v: +v.toFixed(3), hat: 1 } : { t: 'a', i: ai, v: +clamp(v, -1, 1).toFixed(3) };
+    padWizNext();
+  }
+}
+$('pwSkip').addEventListener('click', () => { if (padWiz) padWizNext(); });
+$('pwCancel').addEventListener('click', () => padWizClose(false));
+addEventListener('keydown', e => { if (padWiz && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); padWizClose(false); } }, true);
 function pollPad(dt) {
   const list = navigator.getGamepads ? navigator.getGamepads() : [];
   let g = null;
-  for (const x of list) if (x && x.connected && (!g || x.mapping === 'standard')) g = x;
+  for (const x of list) if (x && x.connected && (!g || padMaps[x.id] || (x.mapping === 'standard' && !padMaps[g.id]))) g = x;
+  if (padWiz) { padWizTick(g, dt); return; }
+  if (g) g = padView(g);
   if (!g) { if (gp.on) Object.assign(gp, { on: false, st: 0, th: 0, br: 0, a: 0, tu: 0, fi: 0 }); return; }
   const btn = i => { const b = g.buttons[i]; return !!b && (b.pressed || b.value > 0.4); };
   const val = i => { const b = g.buttons[i]; return b ? b.value || (b.pressed ? 1 : 0) : 0; };
