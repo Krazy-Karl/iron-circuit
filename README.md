@@ -29,6 +29,13 @@ mines, fumée, flash) et plaques au sol. Six modes :
     au-dessus de sa propre piste. Dans la boucle ouest, **deux itinéraires** : le grand tour rapide par
     l'extérieur (avec une bosse et des plaques), ou le slalom par l'intérieur, une épingle et des
     enchaînements serrés.
+  - **La Corniche** : une route de falaise au coucher du soleil (≈ 1,8 km) : longue ligne droite
+    de départ, un coin en chicane, un enchaînement de S serrés qui grimpe, une longue diagonale
+    jusqu'à une grande courbe perchée à 9 m, puis une descente rapide qui finit en crochet ;
+  - **L'Échangeur** : un échangeur routier de nuit qui se croise (≈ 1,6 km) : juste après le
+    départ on passe sous le pont, on remonte dans la boucle et on repasse au-dessus de sa propre
+    piste à 7 m. Après l'épingle du haut, un **grand tremplin** (lèvre à 13,5 m, longue pente de
+    réception) fait voler les voitures sur environ 25 m.
   - **Le Grand Circuit** : le plus long (≈ 4,5 km, **2 tours**), le tracé d'un vrai circuit de
     Grand Prix, en pleine campagne. Il est **semi-ouvert** : pas de murs. Sortir de la route
     ralentit fort dans l'herbe ; le **lac** et le **ravin** détruisent la voiture ; plus loin, des
@@ -563,8 +570,8 @@ vers le pilotage un peu devant en course, celles qui penchent vers le combat dev
 
 **Musique** : six morceaux instrumentaux composés pour le jeu avec **ACE-Step 1.5** (modèle de
 musique ouvert, licence MIT), un style par type de circuit pour qu'ils ne se ressemblent pas :
-métal industriel de nuit (Ardoise, Karting, arènes de nuit), rock groove (Docks, Port), stoner
-rock du désert (Canyon, Plateau, Carrière, Casse), métal industriel mécanique (Fourneaux,
+métal industriel de nuit (Ardoise, Karting, Échangeur, arènes de nuit), rock groove (Docks, Port), stoner
+rock du désert (Canyon, Plateau, Carrière, Corniche, Casse), métal industriel mécanique (Fourneaux,
 Raffinerie, Fonderie), drum and bass métal (Aérodrome, Grand Prix, Stade), et un thème sombre
 pour les menus. Ils tournent en boucle et se fondent l'un dans l'autre quand on change d'écran ;
 étouffés avant le départ et pendant la pause, un peu plus forts en combat et au dernier tour.
