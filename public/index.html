@@ -4624,7 +4624,12 @@ function onSnap(m) {
   if (mode !== 'race' || !cars.length) return;
   const now = performance.now();
   curSnap = m;
-  if (m.gb && MAP.gates) for (let i = 0; i < MAP.gates.length; i++) { const up = m.gb[i] === '1'; MAP.gates[i].alive = up; if (MAP.gateObjs && MAP.gateObjs[i]) MAP.gateObjs[i].visible = up; }
+  if (m.gb && MAP.gates) for (let i = 0; i < MAP.gates.length; i++) {
+    const up = m.gb[i] === '1', g = MAP.gates[i], o = MAP.gateObjs && MAP.gateObjs[i];
+    // a gate coming back rises out of the ground (solo: the race runs on these very objects, it sets the height itself)
+    g.alive = up; if (!SOLO) g.rise = up ? (m.gr ? Math.min(1, +m.gr[i] / 9 + 0.05) : 1) : 0;
+    if (o) { o.visible = up; o.scale.y = Math.max(0.04, up ? (g.rise == null ? 1 : g.rise) : 0); }
+  }
   perfSnap(now);
   if (!SOLO) {
     snaps.push(m); if (snaps.length > 40) snaps.shift();
@@ -4810,8 +4815,9 @@ function handleEvent(e) {
     case 'zone': if (mine(e.c)) feed(S.ZONE_NAMES[e.z] + ' très abîmé' + ['', ' : vitesse réduite', ' : accélération réduite', ' : la voiture tire à gauche', ' : la voiture tire à droite'][e.z + 1], 'bad'); break;
     case 'fix': if (mine(e.c)) feed('Passage au stand : réparé de 40 %', 'heal'); break;
     case 'gate': {
-      const grp = MAP.gateObjs && MAP.gateObjs[e.i]; if (MAP.gates && MAP.gates[e.i]) MAP.gates[e.i].alive = !!e.up;
-      if (grp) grp.visible = !!e.up;
+      const grp = MAP.gateObjs && MAP.gateObjs[e.i]; if (MAP.gates && MAP.gates[e.i] && !SOLO) { MAP.gates[e.i].alive = !!e.up; MAP.gates[e.i].rise = 0; }
+      if (grp) { grp.visible = !!e.up; grp.scale.y = 0.04; }
+      if (e.up) break;
       if (!e.up && e.svc) { sfx.pickup && sfx.pickup(); break; }   // the service gate rolls up (it is never broken)
       if (!e.up) { debris.burst(e.x, e.y + 1, e.z, 16, 1.2, [0x6a4c30, 0x82603e, 0x3a3e45, 0xd8a41e]); sfx.boom && sfx.boom(e.x, e.z, 0.6); if (e.c >= 0 && mine(e.c)) feed('Barricade enfoncée : raccourci ouvert', 'good'); }
       break;

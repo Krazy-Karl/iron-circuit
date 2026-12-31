@@ -62,6 +62,9 @@ mines, fumée, flash) et plaques au sol. Six modes :
   **Portails de service** : sur trois circuits, un raccourci est fermé par un rideau de fer
   au lieu d'une barricade. On ne peut ni le casser ni le traverser. Il se lève quelques secondes
   juste après le passage du leader, et c'est donc surtout ceux qui le suivent qui en profitent.
+  Quand il se referme, il remonte du sol en 2,5 s (on peut encore passer tant qu'il est à moins de
+  mi-hauteur), et il attend que les voitures déjà engagées dans le raccourci soient passées. Les
+  barricades reconstruites remontent de la même façon.
 
   **Bandes de boost** : des chevrons peints en travers d'une partie de la route, de quatre à six
   par circuit. Leur couleur dit ce qu'il faut faire pour les allumer (aussi expliqué dans

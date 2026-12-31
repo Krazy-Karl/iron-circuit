@@ -339,17 +339,32 @@ function profile(keys, x, wrap) {
 // a route (spec.wide): a second way round, as wide as a real road (16 m), no pillars; it counts as track like a shortcut
 // barricades across the mouth of each narrow shortcut: shoot them down or ram them at speed;
 // they are rebuilt GATE_BACK s later (walled circuits only: on an open one you would just drive round)
-const GATE_HP = 60, GATE_BACK = 25, GATE_RAM = 22;
+const GATE_HP = 60, GATE_BACK = 25, GATE_RAM = 22, GATE_RISE = 2.5;
 function makeGate(T, sc) {
-  let j = 0;
-  while (j < sc.M * 0.4) { const x = sc.PX[j], z = sc.PZ[j]; if (Math.abs(T.lateral(x, z, T.nearest(x, z, sc.mapIdx(j))) ) > C.HALF_W + sc.half + 2) break; j++; }
-  j = Math.min(Math.floor(sc.M * 0.4), j + 2);
-  return { j, x: sc.PX[j], z: sc.PZ[j], tx: sc.TX[j], tz: sc.TZ[j], nx: sc.NX[j], nz: sc.NZ[j], half: sc.half + 0.6, y: sc.H ? sc.H[j] : 0, alive: true, hp: GATE_HP, t: 0, by: -1 };
+  // clear of the road everywhere, not only near the fork: a lane can run beside a later part of the
+  // circuit (on Fort-Ardoise the track comes back past the service lane), and a gate there blocked the road
+  const H = sc.H, roadY = T.H;
+  const clear = j => {
+    let m = Infinity;
+    for (const s of [-1, 0, 1]) {
+      const x = sc.PX[j] + sc.NX[j] * (sc.half + 0.6) * s, z = sc.PZ[j] + sc.NZ[j] * (sc.half + 0.6) * s;
+      for (let i = 0; i < T.N; i++) {
+        if (H && roadY && Math.abs(roadY[i] - H[j]) > 4) continue;   // a road far above or below does not touch it
+        const d = Math.hypot(T.PX[i] - x, T.PZ[i] - z); if (d < m) m = d;
+      }
+    }
+    return m - C.HALF_W;
+  };
+  const lim = Math.floor(sc.M * 0.6);
+  let j = 0, best = 0, bestC = -Infinity;
+  for (; j < lim; j++) { const cl = clear(j); if (cl > bestC) { bestC = cl; best = j; } if (cl > 2.5) break; }
+  if (j < lim) { const j2 = Math.min(lim, j + 2); if (clear(j2) >= clear(j)) j = j2; } else j = best;   // (a little way in, if that stays clear)
+  return { j, x: sc.PX[j], z: sc.PZ[j], tx: sc.TX[j], tz: sc.TZ[j], nx: sc.NX[j], nz: sc.NZ[j], half: sc.half + 0.6, y: sc.H ? sc.H[j] : 0, alive: true, rise: 1, hp: GATE_HP, t: 0, by: -1 };
 }
 // a point against a standing barricade (r: how thick it counts, for a shot or a car)
 function gateAt(T, x, z, y, r) {
   for (let i = 0; i < T.gates.length; i++) {
-    const g = T.gates[i]; if (!g.alive || y < g.y - 0.5 || y > g.y + 2.6) continue;
+    const g = T.gates[i], ri = g.rise == null ? 1 : g.rise; if (!g.alive || ri < 0.45 || y < g.y - 0.5 || y > g.y + 2.6 * ri) continue;
     const dx = x - g.x, dz = z - g.z, al = dx * g.tx + dz * g.tz, la = dx * g.nx + dz * g.nz;
     if (Math.abs(al) < r && Math.abs(la) < g.half) return g;
   }
@@ -601,7 +616,7 @@ function buildTrack(THREE, id) {
   // semi-open circuits: no walls; off the road the car slows down, water and ravines destroy it,
   // and far from any road the land rises into slopes nobody can climb (a hard limit)
   T.open = !!def.open; T.laps = def.laps || C.LAPS; T.bound = def.bound || 70;
-  T.gates = T.open ? [] : T.cuts.filter(sc => !sc.wide).map(sc => (sc.gate = makeGate(T, sc)));
+  T.gates = T.open ? [] : T.cuts.filter(sc => !sc.wide).map(sc => { const g = makeGate(T, sc); Object.defineProperty(g, 'cut', { value: sc }); return (sc.gate = g); });
   T.gateAt = (x, z, y, r) => gateAt(T, x, z, y, r);
   // flame traps on the main road (walled circuits): a car over the plate lights jets a second later, for the
   // ones following; the grate covers 40 % of the road against one kerb (the other side the next time), so
@@ -1639,7 +1654,7 @@ function createRace(T, opts) {
   // shortcut barricades: state reset for this race, knocked down by fire or by a car going through
   const GATES = T.gates || [], TRAPS = T.traps || [];
   for (const p of TRAPS) Object.assign(p, { st: 0, t: 0, cd: 0, by: -1 });
-  for (const g of GATES) Object.assign(g, { alive: true, hp: GATE_HP, t: 0, by: -1, lastLeadLap: -1 });
+  for (const g of GATES) Object.assign(g, { alive: true, rise: 1, hp: GATE_HP, t: 0, by: -1, lastLeadLap: -1 });
   function gateDown(g, by) { g.alive = false; g.hp = 0; g.t = GATE_BACK; g.by = -1; ev({ e: 'gate', i: GATES.indexOf(g), x: r2(g.x), y: r2(g.y), z: r2(g.z), c: by ? by.id : -1 }); }
   function hitGate(g, dmg, owner) { if (!g.alive || g.svc || R.phase !== 'race') return; g.hp -= dmg; if (g.hp <= 0) gateDown(g, owner); }
   // traps: 0 idle, 1 lit (fires in 1 s), 2 burning for 3 s, then 10 s before it can be set off again
@@ -1679,6 +1694,11 @@ function createRace(T, opts) {
   }
   // service gates: up when the leader passes the fork, for 6 s (and only shut once nobody is under it)
   let svcLead = null;
+  function inLaneBefore(c, g) {
+    if (!c.alive || c.finished || !c.dirt || !T.inCut) return false;
+    const h = T.inCut(c.x, c.z, 0); if (!h || h.sc !== g.cut) return false;
+    return (c.x - g.x) * g.tx + (c.z - g.z) * g.tz < 0.5;
+  }
   function gatesStep(dt) {
     if (GATES.some(g => g.svc)) {
       let L = null; for (const c of R.cars) if (c.alive && !c.finished && (!L || c.progress > L.progress)) L = c;
@@ -1688,9 +1708,11 @@ function createRace(T, opts) {
       svcLead = L;
     }
     for (const g of GATES) {
-      if (g.svc) { if (!g.alive && (g.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - g.x, c.z - g.z) > 6)) { g.alive = true; ev({ e: 'gate', i: GATES.indexOf(g), up: 1 }); } continue; }
+      if (g.alive && g.rise < 1) g.rise = Math.min(1, g.rise + dt / GATE_RISE);   // coming up out of the ground
+      // (it waits for anyone already in the lane on the way to it)
+      if (g.svc) { if (!g.alive && (g.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - g.x, c.z - g.z) > 6 && !inLaneBefore(c, g))) { g.alive = true; g.rise = 0; ev({ e: 'gate', i: GATES.indexOf(g), up: 1, svc: 1 }); } continue; }
       if (!g.alive && g.by >= 0) { const c = R.cars[g.by]; gateDown(g, c); if (c) damage(c, 8, null); continue; }   // rammed through (the collision flagged it)
-      if (!g.alive && (g.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - g.x, c.z - g.z) > 9)) { g.alive = true; g.hp = GATE_HP; ev({ e: 'gate', i: GATES.indexOf(g), up: 1 }); }
+      if (!g.alive && (g.t -= dt) <= 0 && R.cars.every(c => Math.hypot(c.x - g.x, c.z - g.z) > 9)) { g.alive = true; g.rise = 0; g.hp = GATE_HP; ev({ e: 'gate', i: GATES.indexOf(g), up: 1 }); }
     }
   }
   // returns what the armour bar takes: the zone's plates keep out part of the hit
@@ -1854,13 +1876,16 @@ function createRace(T, opts) {
       if (a.cut == null) T.cuts.forEach((sc, k) => {
         let ahead = sc.a - c.idx; if (ahead < 0) ahead += N;
         const key = lap * 10 + k;
-        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; const gt = sc.gate; if (Math.random() < (opts.cutRate != null ? opts.cutRate : sc.wide ? 0.5 : 0.3 + 0.3 * D.aggr) * (gt && gt.alive ? (gt.svc ? 0 : 0.5) : 1)) a.cut = k; /* a standing barricade: fewer try, and they go through it flat out */ }
+        if (ahead > 8 && ahead < 70 && a.cutSeen !== key) { a.cutSeen = key; const gt = sc.gate, eta = (ahead * T.SEG + (gt ? gt.j * 1.5 : 0)) / Math.max(12, Math.abs(spd)), svcShut = gt && gt.svc && (gt.alive || gt.t < eta + 1.2); if (!svcShut && Math.random() < (opts.cutRate != null ? opts.cutRate : sc.wide ? 0.5 : 0.3 + 0.3 * D.aggr) * (gt && gt.alive ? 0.5 : 1)) a.cut = k; /* a standing barricade: fewer try, and they go through it flat out */ }
       });
       // ran wide into a shortcut's mouth without meaning to: take it rather than fight its walls
       if (a.cut == null && c.dirt) { const h = T.inCut(c.x, c.z, 0); if (h && h.o < 2 && !(h.sc.gate && h.sc.gate.alive)) a.cut = T.cuts.indexOf(h.sc); }
       if (a.cut != null) {
         const sc = T.cuts[a.cut]; let into = c.idx - sc.a; if (into < -N / 2) into += N;
         if (into > (sc.b - sc.a) - 6 || into < -90) a.cut = null;
+        // its service gate is coming up and the car is not through yet: back to the main road
+        const gt = sc.gate;
+        if (a.cut != null && gt && gt.svc && gt.alive && !(c.dirt && (T.inCut(c.x, c.z, 0) || {}).sc === sc)) { const al = (c.x - gt.x) * gt.tx + (c.z - gt.z) * gt.tz; if (al < 1) a.cut = null; }
       }
     }
     let tx, tz, bend;
@@ -2769,7 +2794,7 @@ function createRace(T, opts) {
 
   function snapshot() {
     const out = {
-      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit, bt: BOUNTY ? R.bty : -1, gb: GATES.length ? GATES.map(g => g.alive ? 1 : 0).join('') : undefined, tp: TRAPS.length ? TRAPS.map(p => p.st).join('') : undefined, zd: MECH ? R.cars.map(c => c.zd.map(v => Math.round(v * 99))) : undefined,
+      t: 's', tk: R.tick, ph: R.phase, rt: r2(R.raceTime), md: R.mode, vt: R.vent, tl: R.timeLimit, bt: BOUNTY ? R.bty : -1, gr: GATES.some(g => g.alive && g.rise < 1) ? GATES.map(g => g.alive ? Math.floor(g.rise * 9) : 0).join('') : undefined, gb: GATES.length ? GATES.map(g => g.alive ? 1 : 0).join('') : undefined, tp: TRAPS.length ? TRAPS.map(p => p.st).join('') : undefined, zd: MECH ? R.cars.map(c => c.zd.map(v => Math.round(v * 99))) : undefined,
       c: R.cars.map(c => [
         r2(c.x), r2(c.z), r3(c.h), r2(c.vF), r2(c.vL), r3(c.turretYaw), r2(c.armor),
         (c.alive ? FL.alive : 0) | (c.finished ? FL.finished : 0) | (c.turboOn ? FL.turbo : 0) | (c.drifting ? FL.drifting : 0) | (c.oil > 0 ? FL.oil : 0) | (c.air ? FL.air : 0),
