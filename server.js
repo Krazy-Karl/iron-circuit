@@ -22,6 +22,10 @@ const ONLINE = !!PUBLIC_URL;
 const VER = crypto.createHash('sha1').update(['index.html', 'sim.js'].map(f => { try { return fs.readFileSync(path.join(__dirname, 'public', f)); } catch (e) { return ''; } }).join('|')).digest('hex').slice(0, 10);
 
 /* ---------------- HTTP (fichiers du jeu) ---------------- */
+// Online (Render sets RENDER) the game is solo only for now: ping from far away is too high for
+// racing together. The page then runs the race in the browser, like the solo build, and the
+// multiplayer socket is refused. SOLO_ONLY=1 / SOLO_ONLY=0 forces it either way.
+const SOLO_ONLY = process.env.SOLO_ONLY ? process.env.SOLO_ONLY === '1' : !!process.env.RENDER;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' };
 const server = http.createServer((req, res) => {
   let url;
@@ -41,7 +45,10 @@ const server = http.createServer((req, res) => {
       return res.end(data.subarray(a, b + 1));
     }
     res.writeHead(200, { 'Content-Type': type, 'Cache-Control': path.extname(file) === '.mp3' ? 'max-age=3600' : 'no-cache', 'Accept-Ranges': 'bytes' });
-    if (url === '/index.html') data = data.toString().replace("'__IC_VER__'", "'" + VER + "'");
+    if (url === '/index.html') {
+      data = data.toString().replace("'__IC_VER__'", "'" + VER + "'");
+      if (SOLO_ONLY) data = data.replace('<script src="sim.js"></script>', '<script>window.IRON_SOLO = true;</script>\n<script src="sim.js"></script>');
+    }
     res.end(data);
   });
 });
@@ -65,6 +72,7 @@ function broadcast(obj) { const buf = frame(Buffer.from(JSON.stringify(obj))); f
 server.on('upgrade', (req, socket) => {
   const key = req.headers['sec-websocket-key'];
   if (!key || String(req.headers.upgrade).toLowerCase() !== 'websocket') { socket.destroy(); return; }
+  if (SOLO_ONLY) { socket.destroy(); return; }
   if (clients.size >= MAX_CLIENTS) { socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n'); return; }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
   socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');

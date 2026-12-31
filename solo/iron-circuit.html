@@ -389,6 +389,7 @@ body.rain::after{content:"";position:fixed;inset:0;pointer-events:none;backgroun
 .tb.on{background:rgba(255,178,46,.85);color:#15110a;border-color:var(--sodium)}
 .tb b{display:block;font-size:17px}
 .tb.empty{opacity:.45}
+.lanSteps{display:grid;gap:12px;margin:14px 0;padding-left:22px;line-height:1.45}.lanSteps .addr{font-size:inherit;padding:1px 6px}
 #padWiz{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(5,6,8,.82)}#padWiz[hidden]{display:none}
 .pwBox{width:min(560px,92vw);background:#13161b;border:1px solid var(--line);padding:22px 26px;display:grid;gap:10px}
 #pwText{font:700 24px/1.2 var(--f-ui);color:var(--sodium);min-height:58px}.pwBtns{display:flex;gap:10px;justify-content:flex-end}
@@ -538,6 +539,7 @@ body.touch #crossTxt{top:64px}
         <button type="button" class="btn" id="quickPlay" hidden><span>Course rapide</span><small id="quickNote"></small></button>
         <button type="button" class="btn" id="soloPlay"><span id="soloPlayTxt">Jouer</span><small>Choisir le mode, la carte et la voiture</small></button>
         <button type="button" class="btn ghost" id="multiBtn" hidden><span>Jouer en multi</span><small id="multiNote">Revenir au salon de la partie</small></button>
+        <button type="button" class="btn ghost" id="lanInfoBtn" data-open="lanSheet" hidden><span>Jouer à plusieurs</span><small>En réseau local : comment faire</small></button>
       </div>
       <form id="joinForm" class="homeMenu" autocomplete="off">
         <label class="field" for="nameInput"><span class="lbl">TON NOM DE PILOTE</span><input id="nameInput" maxlength="14" placeholder="MATRICULE 47" required></label>
@@ -848,6 +850,21 @@ body.touch #crossTxt{top:64px}
         <div class="field"><span class="lbl">LES AUTRES JOUEURS OUVRENT CETTE ADRESSE</span><span class="addr" id="addr"></span><span class="note">Sur un téléphone, scanne le code avec l’appareil photo.</span></div>
         <canvas id="qr" width="132" height="132" aria-label="QR code de l’adresse du jeu"></canvas>
       </div>
+  </div>
+</div>
+
+<div id="lanSheet" class="overlay sheet page" data-title="Jouer à plusieurs" hidden>
+  <div class="panel">
+    <div class="pageTop"><button type="button" class="back" data-close aria-label="Retour">← Retour</button><p class="eyebrow crumb"></p></div>
+    <h2>JOUER À PLUSIEURS</h2>
+    <p class="note">Cette version ne se joue qu’en solo. Pour jouer à plusieurs, sans décalage, un des PC fait tourner le jeu sur votre réseau (même wifi ou même box) :</p>
+    <ol class="lanSteps">
+      <li><b>Installer Node.js</b> (version LTS, <span class="addr">nodejs.org</span>) sur un PC. Pas le droit d’installer ? Prends la version ZIP portable.</li>
+      <li><b>Télécharger le jeu</b> : sur GitHub, dépôt <span class="addr">Krazy-Karl/iron-circuit</span>, bouton vert <b>Code</b> puis <b>Download ZIP</b>, et décompresser.</li>
+      <li><b>Lancer le serveur</b> : double-clic sur <b>lancer-serveur-windows.bat</b> (Mac : lancer-serveur-mac.command, Linux : lancer-serveur-linux.sh). Sous Windows, autoriser Node.js sur les <b>réseaux privés</b>.</li>
+      <li><b>Rejoindre</b> : chacun ouvre l’adresse « Pour les autres » affichée par le serveur (par exemple <span class="addr">http://192.168.1.23:3000</span>), entre son nom, et c’est parti. Le salon affiche aussi un QR code pour les téléphones.</li>
+    </ol>
+    <p class="note">Le détail (problèmes de pare-feu, réseau d’entreprise…) est dans le README du dépôt GitHub.</p>
   </div>
 </div>
 
@@ -6947,7 +6964,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-close]')) { closeSheet(); return; }
   const tb = e.target.closest('.tabs button'); if (tb && tb.dataset.t) setTab(tb.parentElement, tb.dataset.t);
 });
-addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length) { e.preventDefault(); e.stopImmediatePropagation(); closeSheet(); } }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheets.length && !padWiz) { e.preventDefault(); e.stopImmediatePropagation(); closeSheet(); } }, true);
 
 /* ---------- loadout & garage ---------- */
 let loadout = (() => { try { return S.cleanLoadout(JSON.parse(store.get('ironcircuit.loadout') || '{}')); } catch (e) { return S.cleanLoadout({}); } })();
@@ -7925,6 +7942,8 @@ const seenKeys = {};
 addEventListener('keydown', e => { if (/^Key[A-Z]$/.test(e.code) && e.key && e.key.length === 1 && seenKeys[e.code] !== e.key) { seenKeys[e.code] = e.key; if (['KeyW', 'KeyA', 'KeyZ', 'KeyQ'].includes(e.code)) { const azerty = (e.code === 'KeyW' && e.key.toLowerCase() === 'z') || (e.code === 'KeyA' && e.key.toLowerCase() === 'q') || (e.code === 'KeyQ' && e.key.toLowerCase() === 'a') || (e.code === 'KeyZ' && e.key.toLowerCase() === 'w'); keyLabels(k => seenKeys[k] || (azerty ? { KeyW: 'z', KeyA: 'q', KeyS: 's', KeyD: 'd' } : { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd' })[k]); } } }, true);
 let mouseDown = false, rocketCount = 0, rearCount = 0, lookYaw = 0, lookOff = 0, camBase = 0, lookPitch = 0.14, aimDist = 60;
 const driving = () => mode === 'race' && !!myCar;
+// no menu over the race: neither the pause menu nor a page opened from it (settings, commands…), which hides the pause screen
+const menuOff = () => $('pause').hidden && !sheets.length;
 addEventListener('keydown', e => {
   if (e.target && e.target.tagName === 'INPUT') return;
   if (driving() && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
@@ -7938,7 +7957,7 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyB' && driving() && MODE === 'ball') { ballCam = !ballCam; store.set('ironcircuit.ballcam', ballCam ? 'on' : 'off'); lookOff = 0; feed(ballCam ? 'Caméra balle' : 'Caméra voiture', ''); }
   if (e.key && e.key.toLowerCase() === 'm') { sfx.init(); feed(sfx.toggleMute() ? 'Son coupé' : 'Son activé', ''); }
   if ((e.key === 'Escape' && !document.pointerLockElement) || e.code === 'KeyP') {
-    if ((driving() || isHostRacing() || watching()) && $('pause').hidden) openPause();
+    if ((driving() || isHostRacing() || watching()) && menuOff()) openPause();
     else if (e.key === 'Escape' && !$('pause').hidden && !sheets.length) closePause();   // Échap again closes the menu
   }
 });
@@ -7946,7 +7965,7 @@ addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); mouseDown = false; if (typeof resetTouch === 'function') resetTouch(); });
 addEventListener('mousemove', e => {
   if (!driving() || lookYaw === null) return;
-  if (!$('pause').hidden) return;
+  if (!menuOff()) return;
   const sens = 0.0024 * settings.sens, arc = camMode() === 'chase' ? Math.min(lookArc(), 0.8) : lookArc();
   lastMouseT = performance.now();
   lookOff = clamp(lookOff - (e.movementX || 0) * sens, -arc, arc);
@@ -8021,7 +8040,7 @@ function trainPanel() {
   box.innerHTML = row(1, 'Principale', S.GUNS[L.gun]) + row(2, 'Secondaire', S.ROCKETS[L.rocket]) + row(3, 'Objet E', S.ITEMS[L.item]);
 }
 function readInput() {
-  if (!$('pause').hidden) return { th: 0, br: 0, st: 0, dr: 0, ju: 0, tu: 0, fi: 0, ay: r3(aimYaw), ap: r3(aimPitch) };
+  if (!menuOff()) return { th: 0, br: 0, st: 0, dr: 0, ju: 0, tu: 0, fi: 0, ay: r3(aimYaw), ap: r3(aimPitch) };
   const kst = (k('KeyA') || k('ArrowLeft') ? 1 : 0) - (k('KeyD') || k('ArrowRight') ? 1 : 0);
   return {
     th: k('KeyW') || k('ArrowUp') || gp.th || tc.th ? 1 : 0,
@@ -8035,7 +8054,7 @@ function readInput() {
   };
 }
 document.addEventListener('pointerlockchange', () => {
-  if (!document.pointerLockElement && lastKind !== 'touch' && driving() && $('pause').hidden) openPause();
+  if (!document.pointerLockElement && lastKind !== 'touch' && driving() && menuOff()) openPause();
 });
 /* ---------- Touch controls ---------- */
 // Left thumb: a floating joystick (sideways steers, up is throttle, down brakes). Right thumb: drag on the
@@ -8103,7 +8122,7 @@ function touchDown(e, kind, el) {
   else if (kind === 'turbo') tc.tu = 1;
   else if (kind === 'drift') tc.dr = 1;
   else if (kind === 'item') rearCount++;
-  else if (kind === 'pause') { if (driving() && $('pause').hidden) openPause(); }
+  else if (kind === 'pause') { if (driving() && menuOff()) openPause(); }
 }
 function touchMove(e) {
   const t = touchPtr.get(e.pointerId); if (!t) return;
@@ -8137,7 +8156,7 @@ addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { lastKind
 function touchFrame(dt) {
   const kind = ctrlKind(), touch = kind === 'touch';
   document.body.classList.toggle('touch', touch);
-  const show = touch && driving() && $('pause').hidden && !$('hudRoot').hidden;
+  const show = touch && driving() && menuOff() && !$('hudRoot').hidden;
   const ui = $('touchUi');
   if (ui.hidden === show) { ui.hidden = !show; if (!show) resetTouch(); }
   $('rotateHint').hidden = !(show && innerHeight > innerWidth * 1.05);
@@ -8207,7 +8226,7 @@ $('stopBtn').addEventListener('click', () => {
 document.addEventListener('visibilitychange', () => {
   const au = sfx.audio && sfx.audio();
   if (document.hidden) {
-    if (driving() && $('pause').hidden) openPause();
+    if (driving() && menuOff()) openPause();
     music.hold();
     if (au && au.ctx.state === 'running') au.ctx.suspend().catch(() => {});
   } else if (au && au.ctx.state === 'suspended') au.ctx.resume().catch(() => {});
@@ -10307,8 +10326,8 @@ function pollPad(dt) {
   const lx = axis(0), ly = axis(1), rx = axis(2), ry = axis(3);
   const any = now.some(Boolean) || lx || ly || rx || ry;
   if (any) { gp.on = true; gp.lastAny = time; if (lastKind !== 'pad') { lastKind = 'pad'; resetTouch(); } }
-  const inMenu = !driving() || !$('pause').hidden;
-  if (driving() && $('pause').hidden) {
+  const inMenu = !driving() || !menuOff();
+  if (driving() && menuOff()) {
     gp.st = -Math.sign(lx) * Math.pow(Math.abs(lx), 1.4);
     gp.th = val(7) > 0.2 ? 1 : 0; gp.br = val(6) > 0.2 ? 1 : 0;
     gp.a = now[0] ? 1 : 0; gp.tu = now[2] || now[10] ? 1 : 0; gp.fi = now[5] ? 1 : 0;
@@ -10431,7 +10450,7 @@ function frame(now) {
 requestAnimationFrame(t => { last = t; frame(t); });
 window.IRON_STARTED = true;
 if (SOLO) initSolo(); else connect();
-if (SOLO_BUILD) { $('multiBtn').hidden = true; $('homeEyebrow').textContent = 'Pénitencier de Fort-Ardoise · Solo'; }
+if (SOLO_BUILD) { $('multiBtn').hidden = true; $('lanInfoBtn').hidden = false; $('homeEyebrow').textContent = 'Pénitencier de Fort-Ardoise · Solo'; }
 })();
 </script>
 </body>

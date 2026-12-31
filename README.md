@@ -191,6 +191,14 @@ en plus regardent la course et rejoignent la suivante.
 
 ## En ligne (sans PC hôte) : Render, formule gratuite
 
+**Pour l'instant, la version en ligne se joue en solo seulement** : depuis loin du serveur (Madagascar →
+Francfort, voir les mesures plus bas), le décalage gêne trop pour courir ensemble. Sur Render, le
+serveur sert donc la page en mode solo (la course tourne dans le navigateur, comme la version
+autonome) et refuse les connexions multijoueur. L'accueil propose **Jouer à plusieurs**, qui
+explique comment jouer en **réseau local** (sections 1 à 3 ci-dessous), sans décalage.
+C'est la variable d'environnement `RENDER` (posée par Render) qui l'active ; `SOLO_ONLY=0` dans les
+réglages du service remet le multijoueur en ligne, `SOLO_ONLY=1` force le solo n'importe où.
+
 Le même serveur peut tourner sur [Render](https://render.com) : tout le monde ouvre une adresse fixe
 (`https://….onrender.com`), sans PC hôte ni même réseau.
 
