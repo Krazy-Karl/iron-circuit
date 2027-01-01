@@ -2637,15 +2637,21 @@ function setMap(m, id) {
 
 /* ================= Particles ================= */
 // Particles live in one THREE.Points per pool (a single draw call) instead of one sprite each.
-const PART_VS = 'attribute float aSize; attribute float aAlpha; attribute vec3 aColor; uniform float uScale; varying vec3 vColor; varying float vAlpha;' +
-  'void main(){ vColor = aColor; vAlpha = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }';
+// Fill rate: a point is a square the GPU shades pixel by pixel, transparent corners included. A puff that
+// drifts up to the camera would cover the whole screen, several layers deep (the heaviest frame on a phone).
+// So a particle is never drawn bigger than uMaxPx (a third of the screen height); past that it fades out
+// as if it kept growing. A dead particle (alpha 0) is sent off screen, at size 0, so it costs nothing.
+const PART_VS = 'attribute float aSize; attribute float aAlpha; attribute vec3 aColor; uniform float uScale, uMaxPx; varying vec3 vColor; varying float vAlpha;' +
+  'void main(){ vColor = aColor; vAlpha = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); float px = aSize * uScale / max(0.5, -mv.z), f = min(1.0, uMaxPx / px); gl_PointSize = px * f; vAlpha *= f * f;' +
+  '  gl_Position = aAlpha > 0.0 && vAlpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); if (gl_Position.x > 1.5) gl_PointSize = 0.0; }';
 const PART_FS = 'uniform sampler2D uMap; uniform float uBoost; varying vec3 vColor; varying float vAlpha;' +
   'void main(){ float a = texture2D(uMap, gl_PointCoord).a * vAlpha; if (a < 0.01) discard; gl_FragColor = vec4(vColor * uBoost, a); }';
 // Fire and smoke: each particle is a puff cut from a noise atlas (4 shapes), turned by its own angle
 // and lit from above, so a cloud of them reads as billowing smoke instead of round blobs.
-const PUFF_VS = 'attribute float aSize; attribute float aAlpha; attribute vec3 aColor; attribute float aRot; attribute float aVar; uniform float uScale;' +
+const PUFF_VS = 'attribute float aSize; attribute float aAlpha; attribute vec3 aColor; attribute float aRot; attribute float aVar; uniform float uScale, uMaxPx;' +
   'varying vec3 vColor; varying float vAlpha; varying float vRot; varying float vVar;' +
-  'void main(){ vColor = aColor; vAlpha = aAlpha; vRot = aRot; vVar = aVar; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / max(0.5, -mv.z); gl_Position = projectionMatrix * mv; }';
+  'void main(){ vColor = aColor; vAlpha = aAlpha; vRot = aRot; vVar = aVar; vec4 mv = modelViewMatrix * vec4(position, 1.0); float px = aSize * uScale / max(0.5, -mv.z), f = min(1.0, uMaxPx / px); gl_PointSize = px * f; vAlpha *= f * f;' +
+  '  gl_Position = aAlpha > 0.0 && vAlpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); if (gl_Position.x > 1.5) gl_PointSize = 0.0; }';
 const PUFF_FS = 'uniform sampler2D uMap; uniform float uBoost, uLit; varying vec3 vColor; varying float vAlpha; varying float vRot; varying float vVar;' +
   'void main(){ vec2 p = gl_PointCoord - 0.5; float c = cos(vRot), s = sin(vRot); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);' +
   '  if (dot(p, p) > 0.25) discard;' +
@@ -2677,7 +2683,7 @@ const puffTex = (() => {
   const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
 })();
 const partBoost = { value: 1 };   // >1 in Ultra quality so sparks and flashes glow
-const partScale = { value: 1 };
+const partScale = { value: 1 }, partMax = { value: 300 };
 const tmpCol = new THREE.Color();
 // colour over life for fire: white-hot core, yellow, orange, dull red, then nearly black
 const FIRE_RAMP = [[0, 1, 0.85, 0.6], [0.08, 1, 0.5, 0.14], [0.3, 0.9, 0.28, 0.05], [0.6, 0.45, 0.09, 0.02], [1, 0.08, 0.02, 0.01]];
@@ -2694,7 +2700,7 @@ class Pool {
     if (puff) { dyn('aRot', [this.rot, 1]); g.setAttribute('aVar', new THREE.BufferAttribute(this.var_, 1).setUsage(THREE.DynamicDrawUsage)); }
     this.geo = g;
     const m = new THREE.ShaderMaterial({
-      uniforms: { uScale: partScale, uMap: { value: puff ? puffTex : radialTex }, uBoost: partBoost, uLit: { value: kind === 'smoke' ? 1 : 0 } },
+      uniforms: { uScale: partScale, uMaxPx: partMax, uMap: { value: puff ? puffTex : radialTex }, uBoost: partBoost, uLit: { value: kind === 'smoke' ? 1 : 0 } },
       vertexShader: puff ? PUFF_VS : PART_VS, fragmentShader: puff ? PUFF_FS : PART_FS, transparent: true, depthWrite: false,
       blending: kind === 'smoke' ? THREE.NormalBlending : THREE.AdditiveBlending });
     this.points = new THREE.Points(g, m); this.points.frustumCulled = false; scene.add(this.points);
@@ -6821,7 +6827,7 @@ function ceilingAt(x, z, y) {
 }
 // (test hook: screenshots can place the camera)
 let camOverride = null;
-window.ironDebug = { mapId: () => MAPID, music: () => music, musicNow: f => { musicOverride = f; }, listener: () => listener, fxCount: () => ({ tracers: tracers.filter(t => t.on).length, rockets: rocketObjs.size, shells: projObjs.size, mines: mineObjs.size }), buildCar: d => buildCar(d), loft: (a, o) => loftGeo(a, o), sfx: () => sfx, renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
+window.ironDebug = { pools: () => ({ fx, fire, smoke }), mapId: () => MAPID, music: () => music, musicNow: f => { musicOverride = f; }, listener: () => listener, fxCount: () => ({ tracers: tracers.filter(t => t.on).length, rockets: rocketObjs.size, shells: projObjs.size, mines: mineObjs.size }), buildCar: d => buildCar(d), loft: (a, o) => loftGeo(a, o), sfx: () => sfx, renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
 function updateCamera(dt, time) {
   if (camOverride) { camOverride(camera); return; }
   let focus = null;
@@ -7588,6 +7594,7 @@ function frame(now) {
   netTick(dt);
   if (mode === 'race') interp(now);
   partScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * PI / 360));
+  partMax.value = renderer.domElement.height * 0.34;
   const rp = replay.frame(dt);
   watch.ph(3);
   updateVisuals(dt, time);
