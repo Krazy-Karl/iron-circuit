@@ -3878,9 +3878,11 @@ const QUALITY = {
 const Q = QUALITY[settings.quality], QUALITY_LOADED = settings.quality;
 if (Q.auto && IS_TOUCH) Q.particles = 0.5;   // phone: fewer particles (smoke and dust overdraw is costly on small GPUs)
 function stdMat(o) {
-  if (Q.pbr) return new THREE.MeshStandardMaterial(o);
-  const l = Object.assign({}, o); delete l.roughness; delete l.metalness;
-  return new THREE.MeshLambertMaterial(l);
+  let m;
+  if (Q.pbr) m = new THREE.MeshStandardMaterial(o);
+  else { const l = Object.assign({}, o); delete l.roughness; delete l.metalness; m = new THREE.MeshLambertMaterial(l); }
+  m.userData.metal = o.metalness || 0;   // the ink style reads it on any quality (Lambert has no metalness)
+  return m;
 }
 
 /* ================= Renderer ================= */
@@ -3911,6 +3913,19 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) {
       '    #endif',
       '    #ifdef INK_MARK',   // a dark textured floor (asphalt): its bright marks become black lines on the white road
       '    if (dot(inkAlb0, vec3(0.3, 0.59, 0.11)) > INK_MARK) base = vec3(0.0);',
+      '    #endif',
+      '    #ifdef INK_METAL',   // metal: like the cars, it mirrors a white sky over a black ground, cut on a wavy horizon
+      '    { vec3 rv = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);',
+      '      float hz = -0.1 + 0.07 * sin(rv.x * 3.1 + rv.z * 2.3), fr = fwidth(rv.y) * 0.7 + 1e-4;',
+      '      float sky = smoothstep(hz - fr, hz + fr, rv.y) * (mx < 0.3 ? smoothstep(0.45 - fr, 0.45 + fr, rv.y) : 1.0);',   // dark metal: only the sharpest glints
+      '      base *= sky; }',
+      '    #endif',
+      '    #ifdef INK_WATER',   // water: black, broken by white glints where its ripples mirror the sky
+      '    { vec3 wp = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;',
+      '      float rp = sin(wp.x * 0.55 + sin(wp.z * 0.31) * 2.0) * sin(wp.z * 0.9 + wp.x * 0.17);',
+      '      vec3 rv = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);',
+      '      float g = rv.y * 0.6 + rp * 0.5, fg = fwidth(g) * 0.7 + 1e-3;',
+      '      base = vec3(0.93) * smoothstep(0.5 - fg, 0.5 + fg, g); lit = 1.0; }',
       '    #endif',
       '    #ifdef INK_EDGE',   // track walls: the sides solid black, the top white, so the edge of the road always reads
       '    { vec3 wn = inverseTransformDirection(normal, viewMatrix); float fy = fwidth(wn.y) * 0.7 + 1e-3;',
@@ -8678,7 +8693,7 @@ function inkFlame(c, on, dt) {
   }
   const g = c.inkFlame; g.userData.k = clamp(g.userData.k + (on ? dt * 8 : -dt * 6), 0, 1);
   g.visible = g.userData.k > 0.02;
-  if (g.visible) for (const f of g.children) { const L = g.userData.k * (0.9 + Math.random() * 0.8); f.scale.set(0.8 + g.userData.k * 0.3, 0.8 + g.userData.k * 0.3, L); }
+  if (g.visible) for (const f of g.children) { const L = g.userData.k * (0.7 + Math.random() * 0.7); f.scale.set(0.45 + g.userData.k * 0.2, 0.45 + g.userData.k * 0.2, L); }
 }
 
 /* ================= Ground speed lines ================= */
@@ -8884,6 +8899,13 @@ const ink = (() => {
     if (!saved.has(m)) saved.set(m, { color: m.color && m.color.clone(), map: m.map, emissive: m.emissive && m.emissive.clone(), vc: !!m.vertexColors });
     const s0 = saved.get(m);
     if (on && m.map && m.map !== m.userData.inkMap && m.map !== s0.map) s0.map = m.map;
+    if (st.roto && o.isInstancedMesh && o.instanceColor && !!o.userData.inkOn !== on) {
+      o.userData.inkOn = on;   // per-instance colours (containers, barrels): white, the strong reds stay red
+      const ar = o.instanceColor.array; if (!o.userData.col0) o.userData.col0 = ar.slice(); const c0 = o.userData.col0;
+      for (let i = 0; i < ar.length; i += 3) { const r = c0[i], g = c0[i + 1], b = c0[i + 2], red = r > 0.3 && r > g * 2.2 && r > b * 2.2;
+        ar[i] = on ? (red ? r : 1) : r; ar[i + 1] = on ? (red ? g : 1) : g; ar[i + 2] = on ? (red ? b : 1) : b; }
+      o.instanceColor.needsUpdate = true;
+    }
     if (!!m.userData.inkOn === on && (!on || !m.map || m.map === m.userData.inkMap)) return;
     m.userData.inkOn = on;
     if (st.roto && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) {   // rotoscope: the sun and the shadows cut the decor in white and black
@@ -8894,7 +8916,8 @@ const ink = (() => {
       if (s0.map) m.map = on && !mark ? null : s0.map;
       if (mark) m.defines.INK_MARK = (Math.round(Math.min(0.6, al * 2.6 + 0.08) * 10) / 10).toFixed(1);   // rounded: fewer shader variants
       if (on && o === ground) m.defines.INK_GROUND = '';
-      delete m.defines.INK_EDGE; delete m.defines.INK_KERB;
+      delete m.defines.INK_EDGE; delete m.defines.INK_KERB; delete m.defines.INK_METAL; delete m.defines.INK_WATER;
+      if (on && m.userData.water) m.defines.INK_WATER = ''; else if (on && (m.userData.metal || 0) >= 0.5 && !m.userData.inkEdge) m.defines.INK_METAL = '';
       if (on && m.userData.inkEdge) m.defines[m.userData.inkEdge === 'kerb' ? 'INK_KERB' : 'INK_EDGE'] = '';
       if (on) m.defines.INK_WORLD = ''; else delete m.defines.INK_WORLD;
       m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); sortDefs(m); m.needsUpdate = true;
@@ -8962,7 +8985,7 @@ const ink = (() => {
     lightYaw = lightYaw === null ? ty : wrapA(lightYaw + wrapA(ty - lightYaw) * Math.min(1, frameDt * 3));
     fwd.set(Math.sin(lightYaw), 0, Math.cos(lightYaw)); right.crossVectors(fwd, camera.up).normalize();
     moon.position.copy(camera.up).multiplyScalar(0.62).addScaledVector(fwd, -0.15).addScaledVector(right, -0.9).normalize().multiplyScalar(300).add(moon.target.position);
-    if (st.roto) { canvas.classList.toggle('inkNeg', uni.uImpact.value > 0); renderer.setRenderTarget(null); renderer.render(scene, camera); if (speed > 0) rotoLines(speed); return; }   // no image filter: the materials do the look
+    if (st.roto) { canvas.classList.toggle('inkNeg', uni.uImpact.value > 0); renderer.setRenderTarget(null); renderer.render(scene, camera); if (speed > 0) rotoLines(speed * 0.55); return; }   // no image filter: the materials do the look
     // count both passes in the F3 panel (three.js resets its counters on every render call)
     renderer.info.autoReset = false; renderer.info.reset();
     renderer.setRenderTarget(rt); renderer.render(scene, camera);
