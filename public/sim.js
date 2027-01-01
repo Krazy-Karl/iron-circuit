@@ -2852,8 +2852,50 @@ function seasonAdd(season, rows, mode, score) {
 }
 function seasonRows(season) { return Object.values(season).sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.games - b.games); }
 function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST + Math.floor(dmg / C.PTS_DMG) - sui * C.PTS_SUI; }
+/* Network snapshots as deltas. The WebSocket is ordered and reliable and the server keeps, per client,
+   the last snapshot that client was sent: each message then carries only what changed since that one.
+   Cars (three quarters of a snapshot): per car, the slots that changed, as [slot, value, slot, value…]
+   (0: nothing changed). Other fields: sent whole when they differ, left out when they are the same.
+   ev, ak, iq are per message and always sent; x lists fields that disappeared. */
+const SNAP_EACH = { t: 1, tk: 1, ev: 1, ak: 1, iq: 1 };
+function snapDelta(prev, cur) {
+  const d = { t: 'd', tk: cur.tk, bk: prev.tk }, gone = [];
+  for (const k in prev) if (!SNAP_EACH[k] && prev[k] !== undefined && cur[k] === undefined) gone.push(k);
+  if (gone.length) d.x = gone;
+  for (const k in cur) {
+    const v = cur[k]; if (v === undefined || k === 't' || k === 'tk') continue;
+    if (SNAP_EACH[k]) { d[k] = v; continue; }
+    const p = prev[k];
+    if (k === 'c' && p && p.length === v.length) {
+      let any = false;
+      const cd = v.map((row, i) => {
+        const pr = p[i]; if (!pr || pr.length !== row.length) { any = true; return { f: row }; }
+        const ch = []; for (let j = 0; j < row.length; j++) if (row[j] !== pr[j]) ch.push(j, row[j]);
+        if (ch.length) any = true; return ch.length ? ch : 0;
+      });
+      if (any) d.cd = cd;
+      continue;
+    }
+    if (p === undefined || JSON.stringify(v) !== JSON.stringify(p)) d[k] = v;
+  }
+  return d;
+}
+// rebuild the full snapshot from the previous one and a delta (new arrays: the previous one is left as it was)
+function snapApply(prev, d) {
+  const m = { t: 's', tk: d.tk };
+  for (const k in prev) if (!SNAP_EACH[k]) m[k] = prev[k];
+  if (d.x) for (const k of d.x) delete m[k];
+  for (const k in d) if (k !== 't' && k !== 'tk' && k !== 'bk' && k !== 'x' && k !== 'cd') m[k] = d[k];
+  if (d.cd) m.c = prev.c.map((row, i) => {
+    const e = d.cd[i]; if (e === 0) return row;
+    if (!Array.isArray(e)) return e.f;
+    const r = row.slice(); for (let j = 0; j < e.length; j += 2) r[e[j]] = e[j + 1]; return r;
+  });
+  if (!m.ev) m.ev = [];
+  return m;
+}
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, cleanMapChoice, pickMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { snapDelta, snapApply, ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, cleanMapChoice, pickMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });

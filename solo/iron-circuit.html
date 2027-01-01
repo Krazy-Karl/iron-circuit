@@ -3735,10 +3735,52 @@ function seasonAdd(season, rows, mode, score) {
 }
 function seasonRows(season) { return Object.values(season).sort((a, b) => b.pts - a.pts || b.wins - a.wins || a.games - b.games); }
 function arenaScore(k, a, dmg, sui) { return k * C.PTS_KILL + a * C.PTS_ASSIST + Math.floor(dmg / C.PTS_DMG) - sui * C.PTS_SUI; }
+/* Network snapshots as deltas. The WebSocket is ordered and reliable and the server keeps, per client,
+   the last snapshot that client was sent: each message then carries only what changed since that one.
+   Cars (three quarters of a snapshot): per car, the slots that changed, as [slot, value, slot, value…]
+   (0: nothing changed). Other fields: sent whole when they differ, left out when they are the same.
+   ev, ak, iq are per message and always sent; x lists fields that disappeared. */
+const SNAP_EACH = { t: 1, tk: 1, ev: 1, ak: 1, iq: 1 };
+function snapDelta(prev, cur) {
+  const d = { t: 'd', tk: cur.tk, bk: prev.tk }, gone = [];
+  for (const k in prev) if (!SNAP_EACH[k] && prev[k] !== undefined && cur[k] === undefined) gone.push(k);
+  if (gone.length) d.x = gone;
+  for (const k in cur) {
+    const v = cur[k]; if (v === undefined || k === 't' || k === 'tk') continue;
+    if (SNAP_EACH[k]) { d[k] = v; continue; }
+    const p = prev[k];
+    if (k === 'c' && p && p.length === v.length) {
+      let any = false;
+      const cd = v.map((row, i) => {
+        const pr = p[i]; if (!pr || pr.length !== row.length) { any = true; return { f: row }; }
+        const ch = []; for (let j = 0; j < row.length; j++) if (row[j] !== pr[j]) ch.push(j, row[j]);
+        if (ch.length) any = true; return ch.length ? ch : 0;
+      });
+      if (any) d.cd = cd;
+      continue;
+    }
+    if (p === undefined || JSON.stringify(v) !== JSON.stringify(p)) d[k] = v;
+  }
+  return d;
+}
+// rebuild the full snapshot from the previous one and a delta (new arrays: the previous one is left as it was)
+function snapApply(prev, d) {
+  const m = { t: 's', tk: d.tk };
+  for (const k in prev) if (!SNAP_EACH[k]) m[k] = prev[k];
+  if (d.x) for (const k of d.x) delete m[k];
+  for (const k in d) if (k !== 't' && k !== 'tk' && k !== 'bk' && k !== 'x' && k !== 'cd') m[k] = d[k];
+  if (d.cd) m.c = prev.c.map((row, i) => {
+    const e = d.cd[i]; if (e === 0) return row;
+    if (!Array.isArray(e)) return e.f;
+    const r = row.slice(); for (let j = 0; j < e.length; j += 2) r[e[j]] = e[j + 1]; return r;
+  });
+  if (!m.ev) m.ev = [];
+  return m;
+}
 function r2(v) { return Math.round(v * 100) / 100; }
 function r3(v) { return Math.round(v * 1000) / 1000; }
 
-return { ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, cleanMapChoice, pickMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
+return { snapDelta, snapApply, ATOUTS, ATOUT_FAM, CAR_KIT, CAR_TUNE, refreshCars, trackCurvature, STRIP_LEN, STRIP_HALF, CAR_TRAITS, mapMode, mechK, ZONE_NAMES, ZONE_SHORT, MECH_BUDGET, MECH_PARTS, MECH_BAYS, MECH_PRESETS, ARM_MAX, ARM_K, PART_COST, BAY_COST, mechCost, mechWeight, mechPreset, cleanMech, mechProt, seasonAdd, seasonRows, BALL_GUN, arenaScore, ballTeams, AI_NAMES, C, DIFFS, COLORS, PALETTE, COLOR_NAMES, CARS, GUNS, ROCKETS, ITEMS, MOUNTS, W_NAMES, PROJ_CODE, carStats, carGun, gunArc, grenTheta, grenPitch, ammoStart, ammoMax, cleanLoadout, F, FL, REAR_KEYS, NOCTL, ARENA, TEAM_COLORS, MODES, TIMES, TRACKS, ARENAS, MAP_LIST, MAP_NAMES, cleanMap, cleanMapChoice, pickMap, buildMap, buildTrack, buildCut, buildArena, buildRing, buildStadium, createRace, carPhysics, carContact, mulberry, clamp, wrapA };
 });
 </script>
 <script>
@@ -6888,7 +6930,7 @@ const STEP = 1 / 60, TICK_MS = 1000 / 60;
 let snaps = [], clockOff = null, stepAcc = 0, seq = 0;
 // network adaptation: qErr = server input queue minus its target (smoothed), jit = how late snapshots run,
 // interpMs = how far behind the server the other cars are drawn (grows with jitter, shrinks back slowly)
-const net = { qErr: 0, jit: 4, interpMs: 45, dil: 1, vt: 0 };
+const net = { qErr: 0, jit: 4, interpMs: 45, dil: 1, vt: 0, gap: 1 };
 const pending = [], pc = { valid: false, ex: 0, ez: 0, eh: 0 }, pcPrev = { x: 0, z: 0, h: 0, y: 0 };
 const savePrev = () => { pcPrev.x = pc.x; pcPrev.z = pc.z; pcPrev.h = pc.h; pcPrev.y = pc.y || 0; };
 function connect() {
@@ -6896,11 +6938,22 @@ function connect() {
   catch (e) { $('joinNote').textContent = 'Impossible de joindre le serveur.'; return; }
   ws.onopen = () => { $('joinNote').textContent = 'Connecté au serveur. Choisis ton nom et rejoins le salon.'; $('joinBtn').disabled = false; };
   ws.onclose = () => { if (netSolo) { netLost = true; netStatus(); return; } if (kicked) return; if (mode !== 'join' || myId !== null) showOnly('netErr'); else $('joinNote').textContent = 'Le serveur ne répond pas. Vérifie l’adresse et que la fenêtre du serveur est ouverte.'; ws = null; };
-  ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (err) { return; } onMsg(m); };
+  netBase = null;
+  ws.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+    // snapshots come as deltas on the previous one (see snapDelta in sim.js): rebuild the whole snapshot
+    if (m.t === 'd') { if (!netBase || netBase.tk !== m.bk) { netBase = null; wsSend({ t: 'resync' }); return; } m = S.snapApply(netBase, m); }
+    if (m.t === 's') {
+      if (netBase && m.tk > netBase.tk) net.gap += (Math.min(4, m.tk - netBase.tk) - net.gap) * 0.1;
+      netBase = m;
+    }
+    onMsg(m);
+  };
 }
 // the server writes its version here when it serves the page (the solo file keeps the placeholder)
 const BUILD = '__IC_VER__';
 let serverOnline = false, outdated = false;
+let netBase = null;   // the last whole snapshot, the base of the next delta
 function wsSend(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function onMsg(m) {
   if (netSolo && m.t !== 'ver' && m.t !== 'pong') {
@@ -8977,7 +9030,8 @@ let myStats = S.carStats({ car: 'prowler', gun: 'mg', rocket: 'std' });
 function netTick(dt) {
   if (SOLO || !driving() || serverPaused) return;
   // interpolation delay follows the measured jitter (fast up, slow down)
-  const want = clamp(TICK_MS * 2 + net.jit * 1.6, 35, 200);
+  // (one snapshot interval, as many ticks as the server leaves between two, plus one tick)
+  const want = clamp(TICK_MS * (1 + net.gap) + net.jit * 1.6, 35, 200);
   net.interpMs += (want - net.interpMs) * Math.min(1, dt * (want > net.interpMs ? 4 : 0.3));
   // pace inputs so the server's queue for us stays at its target: a few % faster or slower, never felt
   net.dil = 1 - clamp(net.qErr, -4, 4) * 0.012;

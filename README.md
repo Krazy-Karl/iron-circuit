@@ -932,6 +932,13 @@ Le serveur calcule toute la course 60 fois par seconde : physique, IA, tirs, dé
 Chaque navigateur calcule aussi sa propre voiture à l'avance pour que la conduite réponde
 instantanément, puis se recale sur le serveur.
 
+**Volume réseau** : environ 5 Ko/s par joueur (au lieu d'environ 60 Ko/s avant). Le serveur
+envoie l'état de la course 30 fois par seconde (réglable avec `SNAP_EVERY`, en pas de
+simulation : 1 = 60 par seconde). Chaque message ne contient que ce qui a changé depuis le
+précédent reçu par ce joueur (pour chaque voiture, seulement les valeurs qui ont bougé). Le
+tout est compressé (permessage-deflate, compris par tous les navigateurs) avec un contexte
+gardé d'un message à l'autre. `NO_DEFLATE=1` coupe la compression.
+
 Le réseau s'adapte tout seul à la qualité de la connexion de chaque joueur :
 - **Commandes** : le serveur garde une petite réserve de commandes par joueur (2 au départ,
   soit environ 50 ms). Si les commandes arrivent par à-coups, la réserve monte d'un cran

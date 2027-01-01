@@ -4,6 +4,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const zlib = require('zlib');
 const os = require('os');
 
 const PUB = path.join(__dirname, 'public');
@@ -56,18 +57,38 @@ const server = http.createServer((req, res) => {
 /* ---------------- WebSocket minimal ---------------- */
 const clients = new Set();
 let nextPid = 1;
-function frame(data, op = 1) {
+function frame(data, op = 1, rsv1 = false) {
   const len = data.length;
   let h;
   if (len < 126) { h = Buffer.alloc(2); h[1] = len; }
   else if (len < 65536) { h = Buffer.alloc(4); h[1] = 126; h.writeUInt16BE(len, 2); }
   else { h = Buffer.alloc(10); h[1] = 127; h.writeBigUInt64BE(BigInt(len), 2); }
-  h[0] = 0x80 | op;
+  h[0] = 0x80 | (rsv1 ? 0x40 : 0) | op;
   return Buffer.concat([h, data]);
 }
 function sendRaw(cl, buf) { if (!cl.open) return; try { cl.socket.write(buf); } catch (e) { drop(cl); } }
-function send(cl, obj) { sendRaw(cl, frame(Buffer.from(JSON.stringify(obj)))); }
-function broadcast(obj) { const buf = frame(Buffer.from(JSON.stringify(obj))); for (const cl of clients) if (cl.joined) sendRaw(cl, buf); }
+/* Compression (permessage-deflate, which every browser speaks): one deflate stream per client that keeps
+   its window from one message to the next, so the parts a snapshot shares with the previous ones (the same
+   keys, nearly the same numbers) cost a few bits. Messages go through it one at a time, in order. */
+function sendText(cl, str) {
+  if (!cl.open) return;
+  if (!cl.z) { sendRaw(cl, frame(Buffer.from(str))); return; }
+  cl.zq.push(str); if (cl.zq.length === 1) pump(cl);
+}
+function pump(cl) {
+  if (!cl.open || !cl.zq.length) return;
+  const chunks = [], on = c => chunks.push(c);
+  cl.z.on('data', on); cl.z.write(cl.zq[0]);
+  cl.z.flush(zlib.constants.Z_SYNC_FLUSH, () => {
+    cl.z.off('data', on); cl.zq.shift();
+    let out = Buffer.concat(chunks);
+    if (out.length >= 4 && out.readUInt32BE(out.length - 4) === 0xffff) out = out.subarray(0, out.length - 4);
+    sendRaw(cl, frame(out, 1, true)); pump(cl);
+  });
+}
+// a new race (or joining one) starts the snapshots over: the next one goes whole
+function send(cl, obj) { if (obj.t === 'start') cl.base = null; sendText(cl, JSON.stringify(obj)); }
+function broadcast(obj) { const str = JSON.stringify(obj); for (const cl of clients) if (cl.joined) sendText(cl, str); }
 
 server.on('upgrade', (req, socket) => {
   const key = req.headers['sec-websocket-key'];
@@ -75,9 +96,14 @@ server.on('upgrade', (req, socket) => {
   if (SOLO_ONLY) { socket.destroy(); return; }
   if (clients.size >= MAX_CLIENTS) { socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n'); return; }
   const accept = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
-  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n\r\n');
+  // compression if the browser offers it (NO_DEFLATE=1 turns it off); the browser compresses its own small
+  // messages one by one (client_no_context_takeover), so reading them needs no state
+  const pmd = !process.env.NO_DEFLATE && /permessage-deflate/i.test(String(req.headers['sec-websocket-extensions'] || ''));
+  socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ' + accept + '\r\n' +
+    (pmd ? 'Sec-WebSocket-Extensions: permessage-deflate; client_no_context_takeover\r\n' : '') + '\r\n');
   socket.setNoDelay(true);
   const cl = { socket, id: nextPid++, open: true, joined: false, name: '', color: 0, buf: Buffer.alloc(0), input: {}, queue: [], ack: 0, rk: 0, re: 0, wantRocket: false, wantRear: false, spec: false, lateEv: [], vote: 'race', ready: false, team: -1, ip: String(req.socket.remoteAddress || '') };
+  if (pmd) { cl.pmd = true; cl.zq = []; cl.z = zlib.createDeflateRaw({ level: 6 }); cl.z.on('error', () => drop(cl)); }
   clients.add(cl);
   send(cl, { t: 'ver', v: VER, online: ONLINE });
   cl.seen = Date.now();
@@ -97,6 +123,7 @@ function parseFrames(cl) {
     if (b.length < off + ml + len) break;
     let payload = Buffer.from(b.subarray(off + ml, off + ml + len));
     if (masked) { const m = b.subarray(off, off + 4); for (let i = 0; i < payload.length; i++) payload[i] ^= m[i & 3]; }
+    if ((b[0] & 0x40) && cl.pmd) { try { payload = zlib.inflateRawSync(Buffer.concat([payload, Buffer.from([0, 0, 0xff, 0xff])]), { maxOutputLength: 65536, finishFlush: zlib.constants.Z_SYNC_FLUSH }); } catch (e) { cl.socket.destroy(); return; } }
     b = b.subarray(off + ml + len);
     if (op === 1) onMessage(cl, payload.toString('utf8'));
     else if (op === 8) { sendRaw(cl, frame(Buffer.alloc(0), 8)); drop(cl); return; }
@@ -119,6 +146,7 @@ function drop(cl) {
   cl.open = false;
   clients.delete(cl);
   try { cl.socket.destroy(); } catch (e) {}
+  if (cl.z) { try { cl.z.close(); } catch (e) {} cl.z = null; cl.zq = []; }
   if (cl.joined) {
     console.log('  - ' + cl.name + ' a quitté la partie');
     if (race) race.releaseHuman(cl.id);
@@ -182,6 +210,7 @@ function onMessage(cl, txt) {
   let m;
   try { m = JSON.parse(txt); } catch (e) { return; }
   if (!m || typeof m.t !== 'string') return;
+  if (m.t === 'resync') { cl.base = null; return; }   // the browser lost the thread of the deltas: next one whole
   if (m.t === 'hello') {
     if (cl.joined) return;
     const ban = bans.get(cl.ip);
@@ -310,6 +339,10 @@ function endRace(stopped) {
 // Fixed 60 Hz simulation. Timers are coarse on Windows (~16 ms), so we poll often,
 // run as many fixed steps as real time requires, then send one snapshot.
 const STEP = 1 / 60;
+// a snapshot every SNAP_EVERY steps (30 per second): the clients interpolate between them by tick number,
+// and the events of the steps in between wait in the race until the next one
+const SNAP_EVERY = Math.max(1, Math.min(4, +process.env.SNAP_EVERY || 2));
+let sinceSnap = 0;
 let last = process.hrtime.bigint(), acc = 0;
 // load figures for the F3 display: simulation steps per second and ms of work per second
 const load = { tps: 0, busy: 0, steps: 0, ns: 0n, since: process.hrtime.bigint() };
@@ -347,10 +380,12 @@ function serverTick(now) {
       inputs[car.id] = Object.assign({}, p.input, { rk: p.wantRocket, lk: p.wantLock, re: p.wantRear });
       p.wantRocket = p.wantRear = false;
     }
-    race.step(STEP, inputs); load.steps++;
+    race.step(STEP, inputs); load.steps++; sinceSnap++;
     if (checkEnd()) break;
   }
   if (!race) return;
+  if (sinceSnap < SNAP_EVERY) return;
+  sinceSnap = 0;
   const snap = race.snapshot();
   snap.ak = {}; snap.iq = {};
   for (const p of list) {
@@ -370,23 +405,26 @@ function serverTick(now) {
 // A client whose connection backs up only gets the newest snapshot (with the events it missed),
 // so a slow browser never builds a growing delay.
 function broadcastSnap(snap) {
-  const ev = snap.ev;
-  let shared = null;
+  const ev = snap.ev, shared = new Map();   // clients with the same base share one message
   for (const cl of clients) {
     if (!cl.joined || !cl.open) continue;
-    if (cl.socket.writableLength > 8192) {
+    if (cl.socket.writableLength > 8192 || (cl.zq && cl.zq.length > 2)) {
       for (const e of ev) cl.lateEv.push(e);
       if (cl.lateEv.length > 400) cl.lateEv.splice(0, cl.lateEv.length - 400);
       continue;
     }
-    if (cl.lateEv.length) {
-      snap.ev = cl.lateEv.concat(ev); cl.lateEv = [];
-      sendRaw(cl, frame(Buffer.from(JSON.stringify(snap))));
-      snap.ev = ev;
-    } else {
-      if (!shared) shared = frame(Buffer.from(JSON.stringify(snap)));
-      sendRaw(cl, shared);
+    // only what changed since the snapshot this client got last (the whole thing for the first one)
+    let str;
+    if (!cl.lateEv.length && shared.has(cl.base || null)) str = shared.get(cl.base || null);
+    else {
+      const d = cl.base ? Sim.snapDelta(cl.base, snap) : Object.assign({}, snap);
+      d.ev = cl.lateEv.length ? cl.lateEv.concat(ev) : ev;
+      str = JSON.stringify(d);
+      if (!cl.lateEv.length) shared.set(cl.base || null, str);
+      cl.lateEv = [];
     }
+    sendText(cl, str);
+    cl.base = snap;
   }
 }
 
