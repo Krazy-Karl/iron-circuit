@@ -340,25 +340,6 @@ td em{font-style:normal;color:var(--dim);font-size:13px;margin-left:6px}
 /* ink style: manga lettering (light text, black outline) over the paper-white scene */
 body.ink #hudRoot,body.ink #countdown,body.ink #crossTxt,body.ink #lockMark span{text-shadow:2px 2px 0 #111,-1px -1px 0 #111,1px -1px 0 #111,-1px 1px 0 #111,0 0 6px rgba(0,0,0,.5)}
 body.ink #hudRoot .hud{filter:drop-shadow(0 0 1px #111)}
-.onoma{position:fixed;z-index:6;pointer-events:none;font-family:'Saira Stencil One',Impact,sans-serif;color:#f4f1ea;white-space:nowrap;letter-spacing:.02em;
-  -webkit-text-stroke:.09em #0a0a0b;paint-order:stroke fill;text-shadow:.07em .07em 0 #0a0a0b;transform:translate(-50%,-50%) rotate(var(--rot)) scale(0)}
-.onoma.go{animation:onoma .85s cubic-bezier(.2,1.6,.4,1) forwards}
-@keyframes onoma{0%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(.2)}18%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(1.15)}30%{transform:translate(-50%,-50%) rotate(var(--rot)) scale(1)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,-62%) rotate(var(--rot)) scale(1.05)}}
-@media (prefers-reduced-motion: reduce){.onoma.go{animation:none;transform:translate(-50%,-50%) rotate(var(--rot))}}
-/* ink style panels: paper boxes with a heavy ink border and a hard offset shadow, like comic captions */
-body.ink #standings li{background:#f4f1ea;color:#0a0a0b;border:2px solid #0a0a0b;text-shadow:none;box-shadow:2px 2px 0 #0a0a0b}
-body.ink #standings li.me{background:#0a0a0b;color:#f4f1ea}
-body.ink #standings .nm em,body.ink #standings .tag{color:inherit;opacity:.7}
-body.ink #minimap{background:#f4f1ea;border:3px solid #0a0a0b;box-shadow:4px 4px 0 #0a0a0b}
-body.ink .slot{background:#f4f1ea;border:2.5px solid #0a0a0b;box-shadow:3px 3px 0 #0a0a0b;color:#0a0a0b;text-shadow:none}
-body.ink .slot .key{background:#0a0a0b;color:#f4f1ea;border-color:#0a0a0b}
-body.ink .slot .lbl,body.ink .slot b{color:#0a0a0b}
-body.ink .slot.flash{border-color:#d8241c}
-body.ink .pos,body.ink .kv,body.ink .speed,body.ink .hud-bl{background:#f4f1ea;color:#0a0a0b;border:2.5px solid #0a0a0b;box-shadow:3px 3px 0 #0a0a0b;text-shadow:none;padding:2px 10px;width:max-content}
-body.ink .kv{margin-top:6px;font-size:18px}
-body.ink .pos{color:#d8241c;-webkit-text-stroke:1.5px #0a0a0b}body.ink .pos small,body.ink .kv .lbl,body.ink .speed small,body.ink .hud-bl .lbl,body.ink .gauge b{color:#0a0a0b;-webkit-text-stroke:0}
-body.ink .hud-bl{padding:8px 12px;display:grid;gap:6px;width:min(340px,42vw)}
-body.ink .bar{background:#f4f1ea;border:2px solid #0a0a0b}body.ink .bar i{background:#0a0a0b}body.ink .bar.armor i.low{background:#d8241c}body.ink .bar.armor i.sh{box-shadow:none}body.ink .bar.nitro i{background:repeating-linear-gradient(135deg,#0a0a0b 0 3px,#f4f1ea 3px 6px)}
 body.ink #cross .ring,body.ink #cross .tick{stroke:#111;stroke-width:3}
 body.ink #cross .track{stroke:rgba(0,0,0,.18)}
 body.ink #gunMark{border-color:#111;box-shadow:0 0 0 1px var(--sodium)}
@@ -957,7 +938,6 @@ const settings = {
   follow: parseFloat(store.get('ironcircuit.follow')) || 2.2,
   quality: store.get('ironcircuit.quality') || 'auto',
   style: store.get('ironcircuit.style') === 'ink' ? 'ink' : 'classic',
-  inkStyle: ['manga', 'hachures', 'noir', 'pinceau'].includes(store.get('ironcircuit.inkStyle')) ? store.get('ironcircuit.inkStyle') : 'manga',
   mblur: store.get('ironcircuit.mblur') === null || store.get('ironcircuit.mblur') === undefined ? store.get('ironcircuit.quality') !== 'low' && !matchMedia('(pointer: coarse)').matches : store.get('ironcircuit.mblur') === '1',
   ctrl: ['auto', 'kbm', 'pad', 'touch'].includes(store.get('ironcircuit.ctrl')) ? store.get('ironcircuit.ctrl') : 'auto',
   replay: store.get('ironcircuit.replay') === 'off' ? 'off' : 'on',
@@ -1300,7 +1280,7 @@ function applyTheme(th) {
   skyU.uSunCol.value.setHex(th.sun[0]); skyU.uFog.value.setHex(th.fog[0]); skyU.uNight.value = th.night ? 1 : 0; skyU.uCloud.value = th.cloud;
   const az = th.sun[2] * PI / 180, el = th.sun[3] * PI / 180;
   sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)); skyU.uSunDir.value.copy(sunDir);
-  if (typeof ink !== 'undefined' && ink.on) { ink.sync(); return; }   // the ink style keeps its own lights until it is turned off
+  if (typeof ink !== 'undefined' && ink.on) return;   // the ink style keeps its own lights until it is turned off
   hemi.color.setHex(th.hemi[0]); hemi.groundColor.setHex(th.hemi[1]); hemi.intensity = th.hemi[2];
   moon.color.setHex(th.sun[0]); moon.intensity = th.sun[1]; moon.position.copy(sunDir).multiplyScalar(200); moon.target.position.set(0, 0, 0);
   sodiumLamp.color.setHex(th.lamp[0]); sodiumLamp.intensity = th.lamp[1];
@@ -2887,29 +2867,8 @@ const blast = (() => {
   function clear() { bits.length = 0; for (const R of rings) R.m.visible = false; for (const M of marks) M.m.visible = false; }
   return { boom, update, clear };
 })();
-// ink style: a sound word drawn over the blast, comic style, and an impact frame when it is close
-const onoma = (() => {
-  const WORDS = ['BOUM !', 'BLAM !', 'KRAK !', 'VRAOUM !', 'BADABOUM !'], els = [], v = new THREE.Vector3();
-  let k = 0;
-  for (let i = 0; i < 4; i++) { const e = document.createElement('div'); e.className = 'onoma'; e.hidden = true; document.body.appendChild(e); els.push(e); }
-  return (x, y, z, big) => {
-    if (!ink.on) return;
-    const d = Math.hypot(camera.position.x - x, camera.position.z - z);
-    if (d < 26 && big >= 0.9) ink.impact = 0.07;
-    if (d > 90) return;
-    v.set(x, y + 3.5, z).project(camera); if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return;
-    const e = els[k]; k = (k + 1) % els.length;
-    e.textContent = WORDS[Math.floor(Math.random() * (big > 1.1 ? WORDS.length : 3))];
-    e.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px'; e.style.top = ((-v.y * 0.5 + 0.5) * innerHeight) + 'px';
-    e.style.fontSize = Math.round(Math.max(22, Math.min(90, 1500 / (d + 8) * big))) + 'px';
-    e.style.setProperty('--rot', (Math.random() * 24 - 12).toFixed(1) + 'deg');
-    e.hidden = false; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go');
-    clearTimeout(e._t); e._t = setTimeout(() => { e.hidden = true; }, 900);
-  };
-})();
 function explosion(x, z, big = 1, y = 0) {
   blast.boom(x, z, big, y);
-  onoma(x, y, z, big);
   const L = boomLights[boomLightIdx]; boomLightIdx = (boomLightIdx + 1) % Math.max(1, boomLights.length);
   if (L) { L.l.position.set(x, y + 4, z); L.t = 0.6; L.l.intensity = 5 * big; }
   addShake(x, z, 0.9 * big, 70);
@@ -5684,78 +5643,26 @@ const groundLines = (() => {
 // Scenery goes grey; only cars, their shots, pads and fire keep their colour.
 const INK_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const INK_FS = [
-  'uniform sampler2D tCol; uniform sampler2D tDep; uniform vec2 uRes, uSrc, uFov; uniform float uNear, uFar, uTime, uSpeed, uPx, uStyle, uBoil, uImpact;',
-  'uniform vec3 uPaper, uInk, uSpot; varying vec2 vUv;',
+  'uniform sampler2D tCol; uniform sampler2D tDep; uniform vec2 uRes, uSrc; uniform float uNear, uFar, uTime, uSpeed, uPx;',
+  'uniform vec3 uPaper, uInk; varying vec2 vUv;',
   'float lin(float z){ return 2.0 * uNear * uFar / (uFar + uNear - (z * 2.0 - 1.0) * (uFar - uNear)); }',
   'float inv(vec2 uv){ return 1.0 / lin(texture2D(tDep, uv).x); }',
   'float lum(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }',
   'float hash(float n){ return fract(sin(n) * 43758.5453); }',
-  'float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
-  'float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
-  '  return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }',
-  // view-space position from the depth buffer, and the surface direction from the neighbours (the flatter side, so edges stay clean)
-  'vec3 vpos(vec2 uv){ float d = lin(texture2D(tDep, uv).x); return vec3((uv * 2.0 - 1.0) * uFov * d, -d); }',
-  'vec3 vnorm(vec2 uv, vec2 o){ vec3 p = vpos(uv), l = vpos(uv - vec2(o.x, 0.0)), r = vpos(uv + vec2(o.x, 0.0)), dn = vpos(uv - vec2(0.0, o.y)), up = vpos(uv + vec2(0.0, o.y));',
-  '  vec3 dx = abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l, dy = abs(up.z - p.z) < abs(p.z - dn.z) ? up - p : p - dn; return normalize(cross(dx, dy)); }',
-  // a line pattern in screen pixels: angle a, spacing sp, width w (0..1 of the spacing); the line wavers a little like a pen
-  'float hatch(vec2 px, float a, float sp, float w){ vec2 dir = vec2(cos(a), sin(a)); float u = dot(px, dir), v = dot(px, vec2(-dir.y, dir.x));',
-  '  u += (vnoise(vec2(v * 0.02, u / sp * 0.7 + uBoil * 3.1)) - 0.5) * sp * 0.5; float f = abs(fract(u / sp) - 0.5) * 2.0; return 1.0 - smoothstep(w - 0.18, w + 0.18, f); }',
   'void main(){',
-  '  vec2 px = vUv * uRes, o = 1.0 / uSrc;',
-  '  float d = lin(texture2D(tDep, vUv).x), far = smoothstep(80.0, 210.0, d);',
-  // the pen trembles: the lines are looked up slightly off, with a pattern redrawn 12 times a second
-  '  vec2 wob = (vec2(vnoise(px * 0.045 + uBoil * 17.0), vnoise(px * 0.045 + 31.0 + uBoil * 13.0)) - 0.5) * o * 1.6 * uPx;',
-  '  vec2 uv = vUv + wob;',
+  '  vec2 o = 1.0 / uSrc;',
   '  vec3 c = texture2D(tCol, vUv).rgb;',
-  // line width: thicker up close, thinner far away (like an inker's weight)
-  '  float lw = mix(1.6, 0.8, smoothstep(6.0, 70.0, d)) * (uStyle > 2.5 ? 1.5 : 1.0);',
-  '  vec2 oo = o * lw;',
-  '  float w = inv(uv), wl = inv(uv - vec2(oo.x, 0.0)), wr = inv(uv + vec2(oo.x, 0.0)), wd = inv(uv - vec2(0.0, oo.y)), wu = inv(uv + vec2(0.0, oo.y));',
-  '  float eD = smoothstep(0.06, 0.2, abs(wl + wr + wd + wu - 4.0 * w) / w);',
-  '  float eN = 0.0;',
-  '  if (d < 60.0) { vec3 n = vnorm(uv, o), nl = vnorm(uv - vec2(oo.x, 0.0), o), nu = vnorm(uv + vec2(0.0, oo.y), o);',   // creases only up close (15 depth reads)
-  '    eN = smoothstep(0.35, 0.6, max(1.0 - dot(n, nl), 1.0 - dot(n, nu))) * (1.0 - smoothstep(25.0, 60.0, d)); }',
-  '  float edge = max(eD, eN * 0.85) * (1.0 - far);',
-  '  if (uStyle > 2.5) edge *= 0.55 + 0.9 * vnoise(px * 0.03 + uBoil * 5.0);',   // brush: the stroke swells and thins
+  '  float d = lin(texture2D(tDep, vUv).x), w = 1.0 / d;',
+  '  float wl = inv(vUv - vec2(o.x, 0.0)), wr = inv(vUv + vec2(o.x, 0.0)), wd = inv(vUv - vec2(0.0, o.y)), wu = inv(vUv + vec2(0.0, o.y));',
+  '  float edge = smoothstep(0.08, 0.22, abs(wl + wr + wd + wu - 4.0 * w) / w) * (1.0 - smoothstep(90.0, 200.0, d));',
   '  bool nearSide = w * 4.0 > wl + wr + wd + wu;',
   '  float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = mx > 0.02 ? (mx - mn) / mx : 0.0;',
-  '  bool spot = sat > 0.42 && mx > 0.14;',
-  '  float t = lum(c), grain = vnoise(px * 0.35) * 0.6 + vnoise(px * 0.07) * 0.4;',
-  '  vec3 paper = uPaper * (0.94 + 0.06 * grain), col;',
-  '  float inkAmt;',
-  '  if (uStyle < 0.5) {',                                  // MANGA: paper, screentone dots for the mid tones, solid ink for shadows
-  '    vec2 q = mat2(0.7071, -0.7071, 0.7071, 0.7071) * px / (5.0 * uPx); vec2 cell = fract(q) - 0.5;',
-  '    float r = sqrt(clamp((0.72 - t) / 0.5, 0.0, 1.0)) * 0.62, dot_ = 1.0 - smoothstep(r - 0.08, r + 0.08, length(cell));',
-  '    inkAmt = t < 0.24 ? 1.0 : t > 0.72 ? 0.0 : dot_;',
-  '    col = spot ? mix(c / mx, uInk, t < 0.2 ? 1.0 : dot_ * 0.55) : mix(paper, uInk, inkAmt);',
-  '  } else if (uStyle < 1.5) {',                           // HATCHING: washed colours (ligne claire) with pen cross-hatching in the shadows
-  '    float sp = 6.0 * uPx, hv = 0.0;',
-  '    if (t < 0.5) hv = max(hv, hatch(px, 0.785, sp, 0.12 + 0.25 * (0.5 - t)));',
-  '    if (t < 0.32) hv = max(hv, hatch(px, -0.785, sp, 0.12 + 0.3 * (0.32 - t)));',
-  '    if (t < 0.18) hv = max(hv, hatch(px, 0.0, sp * 0.8, 0.3));',
-  '    if (t < 0.07) hv = 1.0;',
-  '    vec3 tint = spot ? c / mx : mix(vec3(lum(c / max(mx, 0.05))), c / max(mx, 0.05), 0.35);',
-  '    col = mix(paper * mix(vec3(1.0), tint, spot ? 0.9 : 0.28), uInk, hv * 0.92); inkAmt = hv;',
-  '  } else if (uStyle < 2.5) {',                           // NOIR: hard black and white, white rims on black, one spot colour (fire, blood red)
-  '    bool dark = t < 0.36; inkAmt = dark ? 1.0 : 0.0;',
-  '    bool hot = spot && c.r > c.b * 1.6 && c.r > 0.5;',
-  '    col = hot ? uSpot * (0.7 + 0.3 * t) : dark ? uInk : paper;',
-  '    if (spot && !hot) col = t < 0.3 ? uInk : paper * (0.55 + 0.45 * (c / mx));',   // cars keep a hint of their paint on the paper side
-  '  } else {',                                             // BRUSH: grey ink washes on rough paper, red seal colour for fire
-  '    float lv = t > 0.66 ? 0.0 : t > 0.44 ? 0.28 : t > 0.24 ? 0.58 : 0.92;',
-  '    lv = clamp(lv + (grain - 0.5) * 0.22, 0.0, 1.0);',
-  '    inkAmt = lv;',
-  '    bool hot = spot && c.r > c.b * 1.6 && c.r > 0.5;',
-  '    col = hot ? mix(paper, uSpot, 0.85 * smoothstep(0.2, 0.8, t)) : mix(paper, uInk, lv);',
-  '    if (spot && !hot) col = mix(paper * (c / mx), uInk, lv * 0.8);',
-  '  }',
-  // the ink outline (a thin paper rim where a dark shape sits in front of something, so silhouettes read)
-  '  if (inkAmt < 0.6 || uStyle > 2.5) col = mix(col, uInk, edge);',
-  '  else if (nearSide) col = mix(col, paper, edge * (uStyle > 1.5 && uStyle < 2.5 ? 1.0 : 0.85));',
-  // paper grain at a distance: the far scenery fades toward the paper instead of into fog
-  '  col = mix(col, paper, far * (uStyle > 1.5 && uStyle < 2.5 ? 0.0 : 0.55));',
-  // the sky: blank paper (in Noir, the night is solid ink)
-  '  if (texture2D(tDep, vUv).x > 0.99995) col = uStyle > 1.5 && uStyle < 2.5 ? uInk : paper;',
+  '  vec3 col; bool dark;',
+  '  if (sat > 0.42 && mx > 0.14) { dark = mx < 0.34; col = dark ? uInk : c / mx; }',
+  '  else { dark = lum(c) < 0.42; col = dark ? uInk : uPaper; }',
+  // negative space: ink line where a light shape ends, a thin light rim where a dark shape sits in front
+  '  if (!dark) col = mix(col, uInk, edge);',
+  '  else if (nearSide) col = mix(col, uPaper, edge * 0.9);',
   '  if (uSpeed > 0.01) {',
   '    vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);',
   '    float r = length(q), a = atan(q.y, q.x) / 6.2831853 + 0.5, bins = 150.0;',
@@ -5767,11 +5674,9 @@ const INK_FS = [
   '    float line = on * thin * taper * smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.7, 1.0, k));',
   '    col = mix(col, lum(col) > 0.5 ? uInk : uPaper, line);',
   '  }',
-  '  if (uImpact > 0.5) col = uInk + uPaper - col;',   // impact frame: the picture flips to its negative for an instant
   '  gl_FragColor = vec4(col, 1.0);',
   '}'
 ].join('\n');
-const INK_STYLES = ['manga', 'hachures', 'noir', 'pinceau'];
 const ink = (() => {
   const size = new THREE.Vector2(), fwd = new THREE.Vector3(), right = new THREE.Vector3(), moon0 = moon.position.clone();
   let lightYaw = null;
@@ -5783,8 +5688,7 @@ const ink = (() => {
   const uni = {
     tCol: { value: rt.texture }, tDep: { value: rt.depthTexture }, uRes: { value: new THREE.Vector2(2, 2) }, uSrc: { value: new THREE.Vector2(2, 2) },
     uNear: { value: camera.near }, uFar: { value: camera.far }, uTime: { value: 0 }, uSpeed: { value: 0 }, uPx: { value: 1 },
-    uPaper: { value: new THREE.Color(0xf4f1ea) }, uInk: { value: new THREE.Color(0x0a0a0b) }, uSpot: { value: new THREE.Color(0xd8241c) },
-    uFov: { value: new THREE.Vector2(1, 1) }, uStyle: { value: 0 }, uBoil: { value: 0 }, uImpact: { value: 0 }
+    uPaper: { value: new THREE.Color(0xf4f1ea) }, uInk: { value: new THREE.Color(0x0a0a0b) }
   };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: uni, vertexShader: INK_VS, fragmentShader: INK_FS, depthTest: false, depthWrite: false }));
   quad.frustumCulled = false;
@@ -5820,44 +5724,34 @@ const ink = (() => {
     return list;
   }
   const st = { on: false, apply, render };
-  // turn one material to paper and ink (or back). Safe to call again: a material already converted is
-  // skipped, and a map swapped in since (a new circuit's ground) is picked up
-  function conv(o, on) {
-    if (o.material.userData.inkHide) { o.visible = !on; return; }
-    const m = o.material;
-    if (!saved.has(m)) saved.set(m, { color: m.color && m.color.clone(), map: m.map, emissive: m.emissive && m.emissive.clone(), vc: !!m.vertexColors });
-    const s0 = saved.get(m);
-    if (on && m.map && m.map !== m.userData.inkMap && m.map !== s0.map) s0.map = m.map;
-    if (!!m.userData.inkOn === on && (!on || !m.map || m.map === m.userData.inkMap)) return;
-    m.userData.inkOn = on;
-    if (m.color) m.color.copy(on ? greyCol(s0.color) : s0.color);
-    if (m.emissive) m.emissive.copy(on ? greyCol(s0.emissive) : s0.emissive);
-    if (s0.map) { m.map = on ? inkMap(s0.map) : s0.map; m.userData.inkMap = on ? m.map : null; }
-    if (s0.vc) m.vertexColors = !on;
-    if (o.isInstancedMesh && o.instanceColor) {
-      const a = o.instanceColor.array;
-      if (!o.userData.col0) o.userData.col0 = a.slice();
-      const c0 = o.userData.col0;
-      for (let i = 0; i < a.length; i += 3) { a[i] = on ? 1 : c0[i]; a[i + 1] = on ? 1 : c0[i + 1]; a[i + 2] = on ? 1 : c0[i + 2]; }
-      o.instanceColor.needsUpdate = true;
-    }
-    m.needsUpdate = true;
-  }
-  st.sync = () => { if (st.on) for (const o of collect()) conv(o, true); };
   function apply(on) {
     if (on === st.on) return;
     st.on = on; document.body.classList.toggle('ink', on);
-    for (const o of collect()) conv(o, on);
+    for (const o of collect()) {
+      if (o.material.userData.inkHide) { o.visible = !on; continue; }
+      const m = o.material;
+      if (!saved.has(m)) saved.set(m, { color: m.color && m.color.clone(), map: m.map, emissive: m.emissive && m.emissive.clone() });
+      const s0 = saved.get(m);
+      if (m.color) m.color.copy(on ? greyCol(s0.color) : s0.color);
+      if (m.emissive) m.emissive.copy(on ? greyCol(s0.emissive) : s0.emissive);
+      if (s0.map) m.map = on ? inkMap(s0.map) : s0.map;
+      if (o.isInstancedMesh && o.instanceColor) {
+        const a = o.instanceColor.array;
+        if (!o.userData.col0) o.userData.col0 = a.slice();
+        const c0 = o.userData.col0;
+        for (let i = 0; i < a.length; i += 3) { const l = 1; a[i] = on ? l : c0[i]; a[i + 1] = on ? l : c0[i + 1]; a[i + 2] = on ? l : c0[i + 2]; }
+        o.instanceColor.needsUpdate = true;
+      }
+      m.needsUpdate = true;
+    }
     if (on) {
       // one hard key light: faces turned to it are paper, the others fall into ink
       hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x000000); hemi.intensity = 0.3;
       moon.color.setHex(0xffffff); moon.intensity = 1.25;
       sodiumLamp.color.setHex(0xffffff); sodiumLamp.intensity = 0.4;
-      for (const L of boomLights) L.l.color.setHex(0xffffff);   // a coloured blast light would tint the whole road
       scene.background.copy(uni.uInk.value); scene.fog.color.copy(uni.uInk.value);
     } else {
       applyTheme(THEME);
-      for (const L of boomLights) L.l.color.setHex(0xff8a3a);
     }
   }
   function render(speed) {
@@ -5868,10 +5762,6 @@ const ink = (() => {
     }
     uni.uPx.value = Math.max(1, size.y / 720);
     uni.uTime.value = time; uni.uSpeed.value = reduceMotion ? 0 : speed;
-    { const ty = Math.tan(camera.fov * PI / 360); uni.uFov.value.set(ty * camera.aspect, ty); }
-    uni.uStyle.value = INK_STYLES.indexOf(settings.inkStyle); uni.uBoil.value = reduceMotion ? 0 : Math.floor(time * 12) % 64;
-    st.impact = Math.max(0, (st.impact || 0) - frameDt); uni.uImpact.value = st.impact > 0 && !reduceMotion ? 1 : 0;
-    if (settings.inkStyle === 'pinceau') uni.uPaper.value.setHex(0xefe6d2); else uni.uPaper.value.setHex(0xf4f1ea);
     // the key light follows the camera (above, behind, from the left) so the faces we see are mostly paper
     camera.getWorldDirection(fwd);
     const ty = Math.atan2(fwd.x, fwd.z);
@@ -6195,8 +6085,6 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
     '<span class="note" style="grid-column:1/-1" data-qnote></span></div>' +
     '<div class="set" data-tab="gfx"><span class="lbl">STYLE GRAPHIQUE</span><span></span><div class="seg" data-style>' +
     '<button type="button" data-s="classic">Classique</button><button type="button" data-s="ink">Encre</button></div></div>' +
-    '<div class="set" data-tab="gfx" data-inkrow><span class="lbl">ENCRE</span><span></span><div class="seg" data-inkstyle>' +
-    '<button type="button" data-k="manga">Manga</button><button type="button" data-k="hachures">Hachures</button><button type="button" data-k="noir">Noir</button><button type="button" data-k="pinceau">Pinceau</button></div></div>' +
     '<div class="set" data-tab="gfx"><span class="lbl">FLOU DE MOUVEMENT</span><span></span><div class="seg" data-mblur>' +
     '<button type="button" data-m="0">Non</button><button type="button" data-m="1">Oui</button></div>' +
     '<span class="note" style="grid-column:1/-1">Le décor file à grande vitesse, ta voiture reste nette. Pas en style Encre.</span></div>' +
@@ -6227,8 +6115,6 @@ document.querySelectorAll('[data-settings]').forEach((box, n) => {
 function renderSettings() {
   document.querySelectorAll('[data-quality] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === settings.quality)));
   document.querySelectorAll('[data-style] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.s === settings.style)));
-  document.querySelectorAll('[data-inkstyle] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === settings.inkStyle)));
-  document.querySelectorAll('[data-inkrow]').forEach(r => { r.hidden = settings.style !== 'ink'; });
   document.querySelectorAll('[data-mblur] button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.m === '1') === settings.mblur)));
   document.querySelectorAll('[data-fps] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === settings.fps)));
   document.querySelectorAll('[data-replay] button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === settings.replay)));
@@ -6256,9 +6142,6 @@ document.querySelectorAll('[data-quality] button').forEach(b => b.addEventListen
   settings.quality = b.dataset.q; store.set('ironcircuit.quality', settings.quality);
   setRatio(Math.min(window.devicePixelRatio || 1, QUALITY[settings.quality].ratio));
   renderSettings();
-}));
-document.querySelectorAll('[data-inkstyle] button').forEach(b => b.addEventListener('click', () => {
-  settings.inkStyle = b.dataset.k; store.set('ironcircuit.inkStyle', settings.inkStyle); renderSettings();
 }));
 document.querySelectorAll('[data-style] button').forEach(b => b.addEventListener('click', () => {
   settings.style = b.dataset.s; store.set('ironcircuit.style', settings.style); ink.apply(settings.style === 'ink'); renderSettings();
