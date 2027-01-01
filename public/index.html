@@ -983,10 +983,10 @@ const canvas = $('game');
 for (const k of ['standard', 'physical', 'lambert', 'phong']) {
   const L = THREE.ShaderLib[k]; if (!L) continue;
   L.fragmentShader = L.fragmentShader
-    .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 inkAlb = diffuseColor.rgb;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 inkAlb = diffuseColor.rgb, inkAlb0 = diffuseColor.rgb;\n#ifdef INK_TOON\n{ float mx = max(inkAlb.r, max(inkAlb.g, inkAlb.b)), mn = min(inkAlb.r, min(inkAlb.g, inkAlb.b)); inkAlb = (mx - mn) / max(mx, 1e-3) < 0.35 ? vec3(0.88, 0.79, 0.62) : inkAlb / max(mx, 1e-3) * 0.85; }\n#endif')
     .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', [
       '#ifdef INK_TOON',
-      '  { vec3 lit = outgoingLight - totalEmissiveRadiance; float aL = max(dot(inkAlb, vec3(0.299, 0.587, 0.114)), 0.03), oL = dot(lit, vec3(0.299, 0.587, 0.114)), lv = oL / aL;',
+      '  { vec3 lit = outgoingLight - totalEmissiveRadiance; float aL = max(dot(inkAlb0, vec3(0.299, 0.587, 0.114)), 0.005), oL = dot(lit, vec3(0.299, 0.587, 0.114)), lv = oL / aL;',
       '    vec3 tc = lv > INK_HI ? inkAlb : lv > INK_LO ? inkAlb * 0.55 : vec3(0.0);',
       '    #ifdef INK_INV',
       '    tc = lv > INK_HI ? vec3(0.95, 0.93, 0.88) : lv > INK_LO ? mix(inkAlb, vec3(1.0), 0.35) : inkAlb * 0.85;',   // inverse: the light is paper, the shadow carries the colour
@@ -5732,7 +5732,7 @@ const INK_FS = [
   '    col = mix(col, lum(col) > 0.5 ? uInk : uPaper, line);',
   '  }',
   '  if (uPaint > 0.5) { float e2 = max(smoothstep(0.08, 0.2, abs(wl + wr + wd + wu - 4.0 * w) / w), eN * smoothstep(0.75, 0.9, eN) * (1.0 - smoothstep(10.0, 20.0, d))) * (1.0 - far);',
-  '    col = texture2D(tDep, vUv).x > 0.99995 ? uBg : c; col = mix(col, uLine, e2); }',   // the light paints: colours straight from the lit scene, white limits
+  '    col = texture2D(tDep, vUv).x > 0.99995 ? uBg : c; col = mix(col, lum(c) > 0.3 ? uInk : uLine, e2); }',   // the light paints: colours straight from the lit scene, white limits
   '  if (uImpact > 0.5) col = uInk + uPaper - col;',   // impact frame: the picture flips to its negative for an instant
   '  gl_FragColor = vec4(col, 1.0);',
   '}'
@@ -5764,6 +5764,13 @@ const ink = (() => {
     [groundTex, flat(8, 8, g => { g.fillStyle = '#000'; g.fillRect(0, 0, 8, 8); }, groundTex)]
   ]);
   const inkMap = t => { if (inkMaps.has(t)) return inkMaps.get(t); if (t && t.inkKind === 'yard') { const n = flat(256, 256, g => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 4); g.fillRect(0, 0, 4, 256); }, t); inkMaps.set(t, n); return n; } return grey(t); };
+  const avgTex = new Map();
+  function avgCol(t) {   // a texture's average colour (for "one flat colour per shape")
+    if (avgTex.has(t)) return avgTex.get(t);
+    let c = new THREE.Color(1, 1, 1);
+    try { const [cc, g] = cv(4, 4); g.drawImage(t.image, 0, 0, 4, 4); const px = g.getImageData(0, 0, 4, 4).data; let r = 0, gg = 0, b = 0; for (let i = 0; i < 64; i += 4) { r += px[i]; gg += px[i + 1]; b += px[i + 2]; } c = new THREE.Color(r / 4080, gg / 4080, b / 4080).convertSRGBToLinear ? new THREE.Color(r / 4080, gg / 4080, b / 4080) : c; } catch (e) {}
+    avgTex.set(t, c); return c;
+  }
   const greyTex = new Map();
   function grey(t) {
     if (!t || !t.image || !t.image.getContext) return t;
@@ -5795,6 +5802,12 @@ const ink = (() => {
     if (on && m.map && m.map !== m.userData.inkMap && m.map !== s0.map) s0.map = m.map;
     if (!!m.userData.inkOn === on && (!on || !m.map || m.map === m.userData.inkMap)) return;
     m.userData.inkOn = on;
+    if (st.paint) {   // the light paints: one flat colour per shape (a texture becomes its average colour), lit by the sun
+      if (m.color) { m.color.copy(s0.color); if (on && s0.map) m.color.multiply(avgCol(s0.map)); }
+      if (s0.map) m.map = on ? null : s0.map;
+      if (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial) inkToon(m, on); else m.needsUpdate = true;
+      return;
+    }
     if (m.color) m.color.copy(on ? greyCol(s0.color) : s0.color);
     if (m.emissive) m.emissive.copy(on ? greyCol(s0.emissive) : s0.emissive);
     if (s0.map) { m.map = on ? inkMap(s0.map) : s0.map; m.userData.inkMap = on ? m.map : null; }
