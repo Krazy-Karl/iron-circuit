@@ -1005,6 +1005,13 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) {
       '    #ifdef INK_MARK',   // a dark textured floor (asphalt): its bright marks become black lines on the white road
       '    if (dot(inkAlb0, vec3(0.3, 0.59, 0.11)) > INK_MARK) base = vec3(0.0);',
       '    #endif',
+      '    #ifdef INK_EDGE',   // track walls: the sides solid black, the top white, so the edge of the road always reads
+      '    { vec3 wn = inverseTransformDirection(normal, viewMatrix); float fy = fwidth(wn.y) * 0.7 + 1e-3;',
+      '      lit = 1.0; base = (red ? vec3(0.75, 0.04, 0.03) : vec3(0.93)) * smoothstep(0.6 - fy, 0.6 + fy, abs(wn.y)); }',
+      '    #endif',
+      '    #ifdef INK_KERB',   // kerbs and edge lines on an open circuit: a black band on the white road
+      '    base = vec3(0.0);',
+      '    #endif',
       '    outgoingLight = base * lit + (dot(totalEmissiveRadiance, vec3(0.3, 0.59, 0.11)) > 0.35 ? vec3(0.93) : vec3(0.0)); }',
       '#endif',
       '#ifdef INK_MASK',   // light and shadow as masks between three finished versions of the object: colour, black, white
@@ -1066,14 +1073,24 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) {
   }
 }
 // Ink mask test: which version (0 colour, 1 black, 2 white) the light (A), the shadow (B) and the rest (C) show.
+// three keys its shader cache on the defines in insertion order: keep them sorted so the same look shares one program
+function sortDefs(m) { const d = m.defines || {}, o = {}; for (const k of Object.keys(d).sort()) o[k] = d[k]; m.defines = o; }
+// the team colour rides in the material's emissive uniform (unused by the ink looks), so all teams share
+// one shader program instead of compiling their own (compiling mid-race froze the picture)
+function inkTeam(m, team) {
+  if (!m.emissive) return;
+  if (!m.userData.inkEm) m.userData.inkEm = { c: m.emissive.clone(), i: m.emissiveIntensity };
+  m.emissive.setHex(team); m.emissiveIntensity = 1; m.defines.INK_TEAM = 'emissive';
+}
 function inkMask(m, map, hi = 0.75, lo = 0.35, team = null) {
   m.defines = m.defines || {}; delete m.defines.INK_TOON; delete m.defines.INK_MASK; delete m.defines.INK_TEAM;
+  if (m.userData.inkEm) { m.emissive.copy(m.userData.inkEm.c); m.emissiveIntensity = m.userData.inkEm.i; delete m.userData.inkEm; }
   if (map === 'honda') { m.defines.INK_HONDA = ''; map = 'noir'; } else delete m.defines.INK_HONDA;
-  if ((map === 'shade' || map === 'noir') && team != null) { const c = new THREE.Color(team); m.defines.INK_TEAM = `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`; }
-  if (map === 'shade' || map === 'noir') { if (map === 'noir') m.defines.INK_NOIR = ''; else delete m.defines.INK_NOIR; Object.assign(m.defines, { INK_MASK: '', INK_SHADE: '', INK_A: '0', INK_B: '1', INK_C: '2', INK_HI: hi.toFixed(3), INK_LO: lo.toFixed(3) }); m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); m.needsUpdate = true; return; }
-  if (map && team != null) { const c = new THREE.Color(team); m.defines.INK_TEAM = `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`; }
+  if ((map === 'shade' || map === 'noir') && team != null) { inkTeam(m, team); }
+  if (map === 'shade' || map === 'noir') { if (map === 'noir') m.defines.INK_NOIR = ''; else delete m.defines.INK_NOIR; Object.assign(m.defines, { INK_MASK: '', INK_SHADE: '', INK_A: '0', INK_B: '1', INK_C: '2', INK_HI: hi.toFixed(3), INK_LO: lo.toFixed(3) }); m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); sortDefs(m); m.needsUpdate = true; return; }
+  if (map && team != null) { inkTeam(m, team); }
   if (map) Object.assign(m.defines, { INK_MASK: '', INK_A: String(map[0]), INK_B: String(map[1]), INK_C: String(map[2]), INK_HI: hi.toFixed(3), INK_LO: lo.toFixed(3) });
-  m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); m.needsUpdate = true;
+  m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); sortDefs(m); m.needsUpdate = true;
 }
 // Outline from the shape itself: a shell pushed out along smoothed normals, drawn from behind, a constant width on screen.
 const hullMat = (color, px) => new THREE.ShaderMaterial({
@@ -2050,6 +2067,7 @@ trackRoot.add(new THREE.Mesh(ribbon(-(HALF_W + 1), HALF_W + 1, 0.01, 0.01, 10), 
   const wallMat = stdMat({ map: wallTex, roughness: 0.9, side: THREE.DoubleSide });
   const capMat = stdMat({ map: concreteTex, roughness: 0.95, side: THREE.DoubleSide });
   const kerbMat = stdMat({ map: kerbTex, roughness: 0.7, side: THREE.DoubleSide }), lineMat = stdMat({ color: 0xe6e4de, roughness: 0.6, side: THREE.DoubleSide });
+  wallMat.userData.inkEdge = capMat.userData.inkEdge = 'wall'; kerbMat.userData.inkEdge = lineMat.userData.inkEdge = 'kerb';   // ink style: the limits of the track
   // semi-open circuit: no walls, red and white kerbs on the bends and a white line along each edge
   if (Tk.open) {
     const bend = i => Math.abs(wrapA(tangAng((i + 10) % N) - tangAng((i - 10 + N) % N))) > 0.16;
@@ -2355,6 +2373,7 @@ function buildArenaScenery(AR, arenaRoot) {
   }
   // outer walls with a red cap
   const wallMat = stdMat({ map: concreteTex, color: 0x9a968e, roughness: 0.95 }), capMat = stdMat({ color: 0xb8322a, roughness: 0.7 });
+  wallMat.userData.inkEdge = capMat.userData.inkEdge = 'wall';
   for (const [w, d, x, z] of [[AW * 2 + 2.8, 1.4, 0, AD + 0.7], [AW * 2 + 2.8, 1.4, 0, -AD - 0.7], [1.4, AD * 2, AW + 0.7, 0], [1.4, AD * 2, -AW - 0.7, 0]]) {
     add(new THREE.Mesh(new THREE.BoxGeometry(w, AR.WALL_H, d), wallMat)).position.set(x, AR.WALL_H / 2, z);
     add(new THREE.Mesh(new THREE.BoxGeometry(w + 0.1, 0.3, d + 0.1), capMat)).position.set(x, AR.WALL_H + 0.15, z);
@@ -2645,6 +2664,7 @@ function containerRing(root, n, place) {
   for (let k = 0; k < 72; k++) { const m = add(new THREE.Mesh(new THREE.RingGeometry(R - 1.4, R, 3, 1, k * TAU / 72, TAU / 72), k % 2 ? yel : blk)); m.rotation.x = -PI / 2; m.position.y = 0.02; }
   for (const [r0, r1] of [[14, 14.6], [44, 44.5]]) { const m = add(new THREE.Mesh(new THREE.RingGeometry(r0, r1, 72), lineMat)); m.rotation.x = -PI / 2; m.position.y = 0.025; }
   const wallMat = stdMat({ map: concreteTex, color: 0x9a968e, roughness: 0.95, side: THREE.DoubleSide }), capMat = stdMat({ color: 0xb8322a, roughness: 0.7, side: THREE.DoubleSide });
+  wallMat.userData.inkEdge = capMat.userData.inkEdge = 'wall';
   add(new THREE.Mesh(new THREE.CylinderGeometry(R + 0.7, R + 0.7, RG.WALL_H, 96, 1, true), wallMat)).position.y = RG.WALL_H / 2;
   add(new THREE.Mesh(new THREE.CylinderGeometry(R + 1.4, R + 1.4, RG.WALL_H, 96, 1, true), wallMat)).position.y = RG.WALL_H / 2;
   const cap = add(new THREE.Mesh(new THREE.RingGeometry(R + 0.6, R + 1.5, 96), capMat)); cap.rotation.x = -PI / 2; cap.position.y = RG.WALL_H + 0.02;
@@ -2668,6 +2688,7 @@ const TEAM_HEX = S.TEAM_COLORS;
     flat(16, 0.5, sx * (W - 8), GW + 8, lineMat); flat(16, 0.5, sx * (W - 8), -(GW + 8), lineMat);
   }
   const wallMat = stdMat({ map: concreteTex, color: 0x9a968e, roughness: 0.95 }), capMat = stdMat({ color: 0xb8322a, roughness: 0.7 });
+  wallMat.userData.inkEdge = capMat.userData.inkEdge = 'wall';
   const box = (w, h, d, x, y, z, mat) => add(new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)).position.set(x, y, z);
   for (const sz of [-1, 1]) { box(W * 2 + 2.8, STD.WALL_H, 1.4, 0, STD.WALL_H / 2, sz * (D + 0.7), wallMat); box(W * 2 + 2.9, 0.3, 1.5, 0, STD.WALL_H + 0.15, sz * (D + 0.7), capMat); }
   const endH = GH + 1, side = D - GW;
@@ -4821,6 +4842,18 @@ function syncLineup(m) {
 
 /* ---------- race ---------- */
 const standRows = [];
+// compile every shader the race can need before it starts (hidden effects, projectiles, mines): compiling one
+// the first time it appears mid-race froze the picture, most of all on integrated GPUs
+function warmShaders() {
+  const tmp = new THREE.Group();
+  tmp.add(new THREE.Mesh(rocketGeo, rocketMat), new THREE.Mesh(mineGeo, mineMat), new THREE.Mesh(mineGeo, mineLed));
+  for (const k in PROJ_LOOK) tmp.add(PROJ_LOOK[k]().g);
+  const hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
+  scene.add(tmp);
+  try { renderer.compile(scene, camera); } catch (e) { console.warn(e); }
+  scene.remove(tmp); for (const o of hid) o.visible = false;
+  tmp.traverse(o => { if (o.geometry && o.geometry !== rocketGeo && o.geometry !== mineGeo) o.geometry.dispose(); });
+}
 function onStart(m) {
   replay.abort(); replay.reset();
   if (garageOpen) closeGarage();
@@ -4853,6 +4886,7 @@ function onStart(m) {
     standRows.push({ c, li, rk: li.querySelector('.rk'), tag: li.querySelector('.tag') });
   }
   mode = 'race';
+  warmShaders();
   showOnly(null);
   $('hudRoot').hidden = false; H.feed.textContent = '';
   $('driverHud').hidden = !myCar; $('posBox').hidden = !myCar; $('lapBox').hidden = !myCar;
@@ -5924,10 +5958,12 @@ const ink = (() => {
       const mark = on && av && al < 0.25;   // asphalt: keep the texture, its marks become black lines
       if (m.color) { m.color.copy(s0.color); if (on && s0.map && !mark) m.color.multiply(av); }
       if (s0.map) m.map = on && !mark ? null : s0.map;
-      if (mark) m.defines.INK_MARK = Math.min(0.6, al * 2.6 + 0.08).toFixed(3);
+      if (mark) m.defines.INK_MARK = (Math.round(Math.min(0.6, al * 2.6 + 0.08) * 10) / 10).toFixed(1);   // rounded: fewer shader variants
       if (on && o === ground) m.defines.INK_GROUND = '';
+      delete m.defines.INK_EDGE; delete m.defines.INK_KERB;
+      if (on && m.userData.inkEdge) m.defines[m.userData.inkEdge === 'kerb' ? 'INK_KERB' : 'INK_EDGE'] = '';
       if (on) m.defines.INK_WORLD = ''; else delete m.defines.INK_WORLD;
-      m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); m.needsUpdate = true;
+      m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); sortDefs(m); m.needsUpdate = true;
       return;
     }
     if (st.paint) {   // the light paints: one flat colour per shape (a texture becomes its average colour), lit by the sun
