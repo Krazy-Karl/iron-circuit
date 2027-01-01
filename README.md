@@ -704,6 +704,32 @@ destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas av
 
 **Peinture** : 18 couleurs prêtes à l'emploi (survole une case pour voir son nom), plus une case **« + »** qui ouvre le sélecteur de couleur du navigateur pour une teinte sur mesure. Deux joueurs peuvent choisir la même couleur.
 
+### Style Encre
+
+Réglages → Graphismes → Style graphique : **Encre**. Tout le décor passe en papier et encre ; seules
+les voitures, leurs tirs, les plaques et le feu gardent leur couleur. Quatre variantes :
+
+| Variante | Rendu |
+|---|---|
+| **Manga** | Papier blanc, trame de points pour les demi-teintes, aplats noirs pour les ombres |
+| **Hachures** | BD à la plume : couleurs lavées, hachures croisées de plus en plus serrées dans l'ombre |
+| **Noir** | Noir et blanc dur façon roman noir, nuit d'encre, une seule couleur d'accent : le rouge du feu |
+| **Pinceau** | Lavis d'encre en quatre gris sur papier crème, trait épais qui gonfle et s'amincit, feu rouge sceau |
+
+Communs aux quatre :
+- **Contours** : tracés là où la profondeur saute (silhouettes) et là où la surface change
+  d'orientation (arêtes), plus épais de près, plus fins au loin ; un fin liseré de papier détache
+  une forme sombre de ce qu'il y a derrière.
+- **Trait vivant** : le trait tremble très légèrement et se redessine 12 fois par seconde, comme
+  un dessin animé à la main (coupé si « réduire les animations » est demandé par le système).
+- **Grain de papier**, le ciel laissé en papier blanc (encre dans Noir), le lointain qui pâlit.
+- **Onomatopées** sur les explosions (« BOUM ! », « KRAK ! »…) et, quand une explosion est
+  toute proche, une **case d'impact** : l'image passe en négatif une fraction de seconde.
+- **Interface en encarts de BD** : panneaux papier bordés d'encre avec une ombre portée franche.
+
+Coût : une seule passe plein écran en plus ; les arêtes (les lectures les plus chères) ne sont
+calculées qu'à moins de 60 m.
+
 ### Effets : feu, fumée, débris, reflets
 
 - **Feu et fumée** : chaque particule est une volute découpée dans une texture de bruit
@@ -781,7 +807,7 @@ Trois caméras, au choix dans les réglages (Échap) ou avec `V` en course :
 | `E` | Objet choisi au garage : mines, huile, fumée ou flash |
 | `C` | Recentrer la caméra derrière la voiture |
 | `M` | Couper ou remettre le son |
-| `Échap` | Pause (Reprendre, Recommencer, Réglages, Commandes…) ; dans les Réglages : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre : rendu manga noir et blanc où seule la couleur de chaque voiture, de ses tirs et de ses roquettes reste vive) |
+| `Échap` | Pause (Reprendre, Recommencer, Réglages, Commandes…) ; dans les Réglages : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre, avec quatre variantes d'encre : voir « Style Encre ») |
 | `F3` | Mesures de performance (images/s, ping, délai des commandes, charge du serveur) avec un diagnostic |
 
 Surchauffe : l'arme refroidit un peu même pendant le tir, et vite dès que tu
