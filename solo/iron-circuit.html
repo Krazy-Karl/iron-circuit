@@ -4873,7 +4873,7 @@ function buildTheme(Tk, root) {
     const sh = new THREE.Shape([[X0, -Z0], [X1, -Z0], [X1, -Z1], [X0, -Z1]].map(([x, y]) => new THREE.Vector2(x, y)));
     for (const h of Tk.hazards) sh.holes.push(new THREE.Path(h.pts.map(([x, z]) => new THREE.Vector2(x, -z))));
     const gt = groundTexOf('lawn').clone(); gt.needsUpdate = true; gt.repeat.set(1 / 22, 1 / 22);
-    add(new THREE.ShapeGeometry(sh).rotateX(-PI / 2).translate(0, -0.03, 0), M({ map: gt, roughness: 1, metalness: 0 }), false);
+    { const gm = M({ map: gt, roughness: 1, metalness: 0 }); gm.userData.inkGround = true; add(new THREE.ShapeGeometry(sh).rotateX(-PI / 2).translate(0, -0.03, 0), gm, false); }   // (ink style: grey, like the land of the other circuits)
     // an outline resampled every few metres, and a band from it down into the hole (rows: [metres in, height])
     const outline = (P, step) => { const o = []; for (let k = 0; k < P.length; k++) { const a = P[k], b = P[(k + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)); for (let q = 0; q < n; q++) o.push([a[0] + (b[0] - a[0]) * q / n, a[1] + (b[1] - a[1]) * q / n]); } return o; };
     const band = (P, rows, mat, jag, cols) => {
@@ -8884,7 +8884,7 @@ const ink = (() => {
   const greyCol = col => { const l = col.r * 0.299 + col.g * 0.587 + col.b * 0.114; return new THREE.Color().setScalar(l > 0.02 ? 1 : 0); };
   const saved = new Map(), hidden = [];
   // meshes with several materials (or none) are left as they are
-  const keep = o => !o.material || Array.isArray(o.material) || o.userData.inkKeep || o.material.userData.inkKeep || padGlows.includes(o) || o.material === ventGlowMat || Object.values(padTexs).includes(o.material.map);
+  const keep = o => !o.material || (Array.isArray(o.material) && !st.roto) || o.userData.inkKeep || (o.material.userData && o.material.userData.inkKeep) || padGlows.includes(o) || o.material === ventGlowMat || Object.values(padTexs).includes(o.material.map);
   function collect() {
     const list = [];
     for (const root of allRoots.concat(ground)) root.traverse(o => { if (o.isMesh && !keep(o)) list.push(o); });
@@ -8894,6 +8894,7 @@ const ink = (() => {
   // turn one material to paper and ink (or back). Safe to call again: a material already converted is
   // skipped, and a map swapped in since (a new circuit's ground) is picked up
   function conv(o, on) {
+    if (Array.isArray(o.material)) { const arr = o.material; for (const mm of arr) { o.material = mm; conv(o, on); } o.material = arr; return; }   // rotoscope: each material of a multi-material mesh (containers)
     if (o.material.userData.inkHide) { o.visible = !on; return; }
     const m = o.material;
     if (!saved.has(m)) saved.set(m, { color: m.color && m.color.clone(), map: m.map, emissive: m.emissive && m.emissive.clone(), vc: !!m.vertexColors });
@@ -8911,11 +8912,11 @@ const ink = (() => {
     if (st.roto && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) {   // rotoscope: the sun and the shadows cut the decor in white and black
       m.defines = m.defines || {}; delete m.defines.INK_MARK; delete m.defines.INK_GROUND;
       const av = s0.map ? avgCol(s0.map) : null, al = av ? (av.r * 0.3 + av.g * 0.59 + av.b * 0.11) * (s0.color ? s0.color.r * 0.3 + s0.color.g * 0.59 + s0.color.b * 0.11 : 1) : 1;
-      const mark = on && av && al < 0.25;   // asphalt: keep the texture, its marks become black lines
+      const mark = on && av && al < 0.25 && o !== ground && !m.userData.inkGround;   // asphalt: keep the texture, its marks become black lines
       if (m.color) { m.color.copy(s0.color); if (on && s0.map && !mark) m.color.multiply(av); }
       if (s0.map) m.map = on && !mark ? null : s0.map;
       if (mark) m.defines.INK_MARK = (Math.round(Math.min(0.6, al * 2.6 + 0.08) * 10) / 10).toFixed(1);   // rounded: fewer shader variants
-      if (on && o === ground) m.defines.INK_GROUND = '';
+      if (on && (o === ground || m.userData.inkGround)) m.defines.INK_GROUND = '';
       delete m.defines.INK_EDGE; delete m.defines.INK_KERB; delete m.defines.INK_METAL; delete m.defines.INK_WATER;
       if (on && m.userData.water) m.defines.INK_WATER = ''; else if (on && (m.userData.metal || 0) >= 0.5 && !m.userData.inkEdge) m.defines.INK_METAL = '';
       if (on && m.userData.inkEdge) m.defines[m.userData.inkEdge === 'kerb' ? 'INK_KERB' : 'INK_EDGE'] = '';
@@ -8944,7 +8945,19 @@ const ink = (() => {
   }
   st.roto = store.get('ironcircuit.inkOld') !== '1';   // rotoscope look (the older paper-and-ink filter stays behind inkOld=1)
   st.paint = store.get('ironcircuit.inkPaint') === '1';   // experiment: "the light paints" (cars only for now)
-  st.sync = () => { if (st.on) for (const o of collect()) conv(o, true); };
+  // rotoscope: glows of the decor (lamp halos, light pools) vanish on white or tint the black; halos become
+  // solid white discs, the rest is hidden
+  function glowInk(on) {
+    for (const root of allRoots.concat(ground)) root.traverse(o => {
+      const m = o.material; if (!m || Array.isArray(m) || m.blending !== THREE.AdditiveBlending && !o.userData.inkGlow) return;
+      if (padGlows.includes(o) || padBeams.includes(o) || Object.values(holoMats).includes(m)) return;
+      if (!o.userData.inkGlow) o.userData.inkGlow = { vis: o.visible, col: m.color ? m.color.getHex() : 0, op: m.opacity };
+      const g = o.userData.inkGlow;
+      if (o.isSprite) { m.blending = on ? THREE.NormalBlending : THREE.AdditiveBlending; m.alphaTest = on ? 0.55 : 0; if (m.color) m.color.setHex(on ? 0xffffff : g.col); m.needsUpdate = true; }
+      else o.visible = on ? false : g.vis;
+    });
+  }
+  st.sync = () => { if (st.on) { for (const o of collect()) conv(o, true); if (st.roto) glowInk(true); } };
   function apply(on) {
     if (on === st.on) return;
     st.on = on; document.body.classList.toggle('ink', on);
@@ -8952,7 +8965,7 @@ const ink = (() => {
     for (const o of collect()) conv(o, on);
     if (st.roto) for (const [m, team] of carInkMats) inkMask(m, on ? 'honda' : null, 0.55, 0.35, team);
     if (!on) canvas.classList.remove('inkNeg');
-    partInk.value = on && st.roto ? 1 : 0; for (const P of pools) P.inkMode(on && st.roto); blast.inkMode(on && st.roto); padsInk(on && st.roto);
+    partInk.value = on && st.roto ? 1 : 0; for (const P of pools) P.inkMode(on && st.roto); blast.inkMode(on && st.roto); padsInk(on && st.roto); glowInk(on && st.roto);
     if (on) {
       // one hard key light: faces turned to it are paper, the others fall into ink
       hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x000000); hemi.intensity = 0.22;
