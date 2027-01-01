@@ -3890,7 +3890,7 @@ const canvas = $('game');
 for (const k of ['standard', 'physical', 'lambert', 'phong']) {
   const L = THREE.ShaderLib[k]; if (!L) continue;
   L.fragmentShader = L.fragmentShader
-    .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 inkAlb = diffuseColor.rgb, inkAlb0 = diffuseColor.rgb;\n#ifdef INK_TOON\n{ float mx = max(inkAlb.r, max(inkAlb.g, inkAlb.b)), mn = min(inkAlb.r, min(inkAlb.g, inkAlb.b)); inkAlb = (mx - mn) / max(mx, 1e-3) < 0.35 ? vec3(0.84, 0.78, 0.66) : inkAlb / max(mx, 1e-3) * 0.85; }\n#endif')
+    .replace('#include <color_fragment>', '#ifndef INK_PAPER\n#define INK_PAPER vec3(0.84, 0.78, 0.66)\n#endif\n#include <color_fragment>\nvec3 inkAlb = diffuseColor.rgb, inkAlb0 = diffuseColor.rgb;\n#ifdef INK_TOON\n{ float mx = max(inkAlb.r, max(inkAlb.g, inkAlb.b)), mn = min(inkAlb.r, min(inkAlb.g, inkAlb.b)); inkAlb = (mx - mn) / max(mx, 1e-3) < 0.35 ? INK_PAPER : inkAlb / max(mx, 1e-3) * 0.85; }\n#endif')
     .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', [
       '#ifdef INK_MASK',   // light and shadow as masks between three finished versions of the object: colour, black, white
       '  { vec3 lit = outgoingLight - totalEmissiveRadiance; float aL = max(dot(inkAlb0, vec3(0.299, 0.587, 0.114)), 0.005), lv = dot(lit, vec3(0.299, 0.587, 0.114)) / aL;',
@@ -3917,6 +3917,22 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) {
       '    tc = base * mix(mix(0.45, 1.0, kA), 0.04, kB);',
       '    #endif',
       '    #endif',
+      '    #ifdef INK_HONDA',   // rotoscope look: the paint mirrors a two-tone world (white sky, black ground), cut on a sharp horizon
+      '    { vec3 rv = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);',
+      '      vec3 wp = inverseTransformDirection(-vViewPosition, viewMatrix);',
+      '      float hz = 0.08 + 0.07 * sin(rv.x * 3.1 + rv.z * 2.3);',   // a slightly wavy horizon, like a real reflection
+      '      float fr = fwidth(rv.y) * 0.7 + 1e-4;',
+      '      float sky = smoothstep(hz - fr, hz + fr, rv.y);',
+      '      float band = sky * (1.0 - smoothstep(hz + 0.07 - fr, hz + 0.07 + fr, rv.y));',
+      '      bool dark = mx < 0.3 && sat < 0.3;',   // parts modelled black stay black, with only the sharpest glints
+      '      if (dark) sky *= smoothstep(0.55 - fr, 0.55 + fr, rv.y);',
+      '      tc = mix(vec3(0.0), vec3(0.93), sky);',
+      '      #ifdef INK_TEAM',
+      '      if (sat > 0.3 && dot(normalize(inkAlb0), normalize(INK_TEAM)) > 0.93) tc = mix(tc, INK_TEAM, band);',   // the car colour rides the horizon line, like a sweeping stripe
+      '      #endif',
+      '      tc *= 1.0 - kB;',   // cast shadow: black
+      '    }',
+      '    #endif',
       '    if (mx > 0.98 && sat > 0.5) tc = inkAlb0;',   // lamps keep their colour in every version
       '    outgoingLight = tc; }',
       '#endif',
@@ -3934,6 +3950,7 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) {
 // Ink mask test: which version (0 colour, 1 black, 2 white) the light (A), the shadow (B) and the rest (C) show.
 function inkMask(m, map, hi = 0.75, lo = 0.35, team = null) {
   m.defines = m.defines || {}; delete m.defines.INK_TOON; delete m.defines.INK_MASK; delete m.defines.INK_TEAM;
+  if (map === 'honda') { m.defines.INK_HONDA = ''; map = 'noir'; } else delete m.defines.INK_HONDA;
   if ((map === 'shade' || map === 'noir') && team != null) { const c = new THREE.Color(team); m.defines.INK_TEAM = `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`; }
   if (map === 'shade' || map === 'noir') { if (map === 'noir') m.defines.INK_NOIR = ''; else delete m.defines.INK_NOIR; Object.assign(m.defines, { INK_MASK: '', INK_SHADE: '', INK_A: '0', INK_B: '1', INK_C: '2', INK_HI: hi.toFixed(3), INK_LO: lo.toFixed(3) }); m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); m.needsUpdate = true; return; }
   if (map && team != null) { const c = new THREE.Color(team); m.defines.INK_TEAM = `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`; }
