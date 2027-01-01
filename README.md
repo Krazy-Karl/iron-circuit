@@ -706,29 +706,24 @@ destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas av
 
 ### Style Encre
 
-Réglages → Graphismes → Style graphique : **Encre**. Tout le décor passe en papier et encre ; seules
-les voitures, leurs tirs, les plaques et le feu gardent leur couleur. Quatre variantes :
+Réglages → Graphismes → Style graphique : **Encre**. Un rendu rotoscope en noir et blanc, dans
+l'esprit d'une vidéo filmée puis redessinée à l'encre : deux tons francs, la couleur seulement en
+accent, aucun contour dessiné. Ce sont la lumière et les reflets qui découpent les formes.
 
-| Variante | Rendu |
-|---|---|
-| **Manga** | Papier blanc, trame de points pour les demi-teintes, aplats noirs pour les ombres |
-| **Hachures** | BD à la plume : couleurs lavées, hachures croisées de plus en plus serrées dans l'ombre |
-| **Noir** | Noir et blanc dur façon roman noir, nuit d'encre, une seule couleur d'accent : le rouge du feu |
-| **Pinceau** | Lavis d'encre en quatre gris sur papier crème, trait épais qui gonfle et s'amincit, feu rouge sceau |
+- **Voitures** : la carrosserie est un miroir. Elle reflète un monde en deux tons, ciel blanc au-dessus
+  d'un horizon légèrement ondulé et sol noir en dessous, coupé net. Les pièces noires restent noires,
+  avec seulement les éclats les plus forts. La **couleur de la voiture** suit la ligne d'horizon comme
+  un filet, et couvre les faces au soleil qui reflètent le sol : chaque voiture se reconnaît en course.
+  Les faces tournées à l'opposé du soleil sont noires, les feux gardent leur couleur.
+- **Décor** : blanc là où le soleil tape, noir à l'ombre et sous les ombres portées (voitures, murs,
+  décor). La piste est blanche, ses marquages deviennent des traits noirs ; le terrain autour est gris.
+  Le rouge franc est la seule couleur gardée. Ciel noir ; au loin, le sol se fond dans le blanc.
+- **Une seule lumière** qui suit la caméra de côté, pour qu'une partie de chaque volume tombe dans le noir.
+- **Net à toute résolution** : pas de filtre sur l'image. Chaque matériau choisit son ton pixel par
+  pixel, et le bord entre deux tons est adouci sur un pixel, sans escalier ni halo.
 
-Communs aux quatre :
-- **Contours** : tracés là où la profondeur saute (silhouettes) et là où la surface change
-  d'orientation (arêtes), plus épais de près, plus fins au loin ; un fin liseré de papier détache
-  une forme sombre de ce qu'il y a derrière.
-- **Trait vivant** : le trait tremble très légèrement et se redessine 12 fois par seconde, comme
-  un dessin animé à la main (coupé si « réduire les animations » est demandé par le système).
-- **Grain de papier**, le ciel laissé en papier blanc (encre dans Noir), le lointain qui pâlit.
-- **Onomatopées** sur les explosions (« BOUM ! », « KRAK ! »…) et, quand une explosion est
-  toute proche, une **case d'impact** : l'image passe en négatif une fraction de seconde.
-- **Interface en encarts de BD** : panneaux papier bordés d'encre avec une ombre portée franche.
-
-Coût : une seule passe plein écran en plus ; les arêtes (les lectures les plus chères) ne sont
-calculées qu'à moins de 60 m.
+Coût : moins que le style classique, puisqu'il n'y a plus de passe plein écran. L'ancien rendu
+papier et encre reste disponible pour comparaison (`localStorage['ironcircuit.inkOld'] = '1'`).
 
 ### Effets : feu, fumée, débris, reflets
 
@@ -807,7 +802,7 @@ Trois caméras, au choix dans les réglages (Échap) ou avec `V` en course :
 | `E` | Objet choisi au garage : mines, huile, fumée ou flash |
 | `C` | Recentrer la caméra derrière la voiture |
 | `M` | Couper ou remettre le son |
-| `Échap` | Pause (Reprendre, Recommencer, Réglages, Commandes…) ; dans les Réglages : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre, avec quatre variantes d'encre : voir « Style Encre ») |
+| `Échap` | Pause (Reprendre, Recommencer, Réglages, Commandes…) ; dans les Réglages : sensibilité, suivi caméra, qualité et **style graphique** (Classique ou Encre : voir « Style Encre ») |
 | `F3` | Mesures de performance (images/s, ping, délai des commandes, charge du serveur) avec un diagnostic |
 
 Surchauffe : l'arme refroidit un peu même pendant le tir, et vite dès que tu

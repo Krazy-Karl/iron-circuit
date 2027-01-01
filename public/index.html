@@ -985,6 +985,31 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) {
   L.fragmentShader = L.fragmentShader
     .replace('#include <color_fragment>', '#ifndef INK_PAPER\n#define INK_PAPER vec3(0.84, 0.78, 0.66)\n#endif\n#include <color_fragment>\nvec3 inkAlb = diffuseColor.rgb, inkAlb0 = diffuseColor.rgb;\n#ifdef INK_TOON\n{ float mx = max(inkAlb.r, max(inkAlb.g, inkAlb.b)), mn = min(inkAlb.r, min(inkAlb.g, inkAlb.b)); inkAlb = (mx - mn) / max(mx, 1e-3) < 0.35 ? INK_PAPER : inkAlb / max(mx, 1e-3) * 0.85; }\n#endif')
     .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', [
+      '#ifdef INK_WORLD',   // rotoscope decor: white where the sun reaches, black in shadow and cast shadow, red the only accent
+      '  { float mx = max(inkAlb0.r, max(inkAlb0.g, inkAlb0.b)), mn = min(inkAlb0.r, min(inkAlb0.g, inkAlb0.b)), sat = (mx - mn) / max(mx, 1e-3);',
+      '    float nl = 1.0, sh = 1.0;',
+      '    #ifdef INK_LAMB',   // lit per vertex: no normal here, so read the light it received (shadows included)
+      '    nl = dot(outgoingLight - totalEmissiveRadiance, vec3(0.3, 0.59, 0.11)) / max(dot(inkAlb0, vec3(0.3, 0.59, 0.11)), 0.005) - 0.45;',
+      '    #else',
+      '    #if NUM_DIR_LIGHTS > 0',
+      '    nl = dot(normal, directionalLights[0].direction);',
+      '    #endif',
+      '    #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0',
+      '    sh = getShadow(directionalShadowMap[0], directionalLightShadows[0].shadowMapSize, directionalLightShadows[0].shadowBias, directionalLightShadows[0].shadowRadius, vDirectionalShadowCoord[0]);',
+      '    #endif',
+      '    #endif',
+      '    float f = fwidth(nl) * 0.7 + 1e-4;',
+      '    float lit = smoothstep(0.1 - f, 0.1 + f, nl) * smoothstep(0.45, 0.55, sh);',
+      '    bool red = sat > 0.5 && inkAlb0.r > inkAlb0.g * 2.2 && inkAlb0.r > inkAlb0.b * 2.2;',
+      '    vec3 base = red ? vec3(0.75, 0.04, 0.03) : vec3(0.93);',
+      '    #ifdef INK_GROUND',   // the land around the track: a grey, so the white track reads
+      '    if (!red) base = vec3(0.5);',
+      '    #endif',
+      '    #ifdef INK_MARK',   // a dark textured floor (asphalt): its bright marks become black lines on the white road
+      '    if (dot(inkAlb0, vec3(0.3, 0.59, 0.11)) > INK_MARK) base = vec3(0.0);',
+      '    #endif',
+      '    outgoingLight = base * lit + (dot(totalEmissiveRadiance, vec3(0.3, 0.59, 0.11)) > 0.35 ? vec3(0.93) : vec3(0.0)); }',
+      '#endif',
       '#ifdef INK_MASK',   // light and shadow as masks between three finished versions of the object: colour, black, white
       '  { vec3 lit = outgoingLight - totalEmissiveRadiance; float aL = max(dot(inkAlb0, vec3(0.299, 0.587, 0.114)), 0.005), lv = dot(lit, vec3(0.299, 0.587, 0.114)) / aL;',
       '    float mx = max(inkAlb0.r, max(inkAlb0.g, inkAlb0.b)), mn = min(inkAlb0.r, min(inkAlb0.g, inkAlb0.b)), sat = (mx - mn) / max(mx, 1e-3);',
@@ -1065,7 +1090,12 @@ function inkHull(mesh, mat) {
 }
 // Inner ink lines: the creases of the shape (edges where faces meet at a sharp angle).
 function inkEdges(mesh, color, angle = 35) { const l = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, angle), new THREE.LineBasicMaterial({ color })); mesh.add(l); return l; }
-const inkHonda = (() => { try { return localStorage.getItem('ironcircuit.inkHonda') === '1'; } catch (e) { return false; } })();
+// Car materials and their team colour, for the ink style's rotoscope look (switched with the style).
+const carInkMats = new Map();
+function carInk(m, team) {
+  if (!carInkMats.has(m)) { carInkMats.set(m, team); m.addEventListener('dispose', () => carInkMats.delete(m)); }
+  if (typeof ink !== 'undefined' && ink.on && ink.roto) inkMask(m, 'honda', 0.55, 0.35, team);
+}
 const inkToonMats = new Set();   // the materials that take the light-paint shading in the ink style (cars for now)
 function inkToon(m, on) { m.defines = m.defines || {}; if (on) { m.defines.INK_TOON = ''; m.defines.INK_HI = '0.6'; m.defines.INK_LO = '0.3'; if (store.get('ironcircuit.inkInv') === '1') m.defines.INK_INV = ''; } else { delete m.defines.INK_TOON; delete m.defines.INK_INV; } m.needsUpdate = true; }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
@@ -4088,7 +4118,7 @@ function buildCar(def) {
   // opaque car parts write 0 to the alpha channel (colour unchanged): the motion blur keeps cars sharp
   g.traverse(o => { if (o.isMesh && !o.material.transparent) o.material.opacity = 0; });
   g.traverse(o => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
-  if (inkHonda) { grimeU.uWear.value = 0; g.traverse(o => { if (o.isMesh && o.material && (o.material.isMeshStandardMaterial || o.material.isMeshPhysicalMaterial)) inkMask(o.material, 'honda', 0.55, 0.35, def.color); }); }   // experiment: the rotoscope look on the cars
+  g.traverse(o => { if (o.isMesh && o.material && (o.material.isMeshStandardMaterial || o.material.isMeshPhysicalMaterial)) carInk(o.material, def.color); });   // the ink style's rotoscope look
   scene.add(g);
   const blob = contactBlob(body);
   return { g, body, tur, gun, wheels, mats, bubble, spin, glow, track, blob, lod };
@@ -5873,6 +5903,19 @@ const ink = (() => {
     if (on && m.map && m.map !== m.userData.inkMap && m.map !== s0.map) s0.map = m.map;
     if (!!m.userData.inkOn === on && (!on || !m.map || m.map === m.userData.inkMap)) return;
     m.userData.inkOn = on;
+    if (st.roto && (m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial)) {   // rotoscope: the sun and the shadows cut the decor in white and black
+      m.defines = m.defines || {}; delete m.defines.INK_MARK; delete m.defines.INK_GROUND;
+      const av = s0.map ? avgCol(s0.map) : null, al = av ? (av.r * 0.3 + av.g * 0.59 + av.b * 0.11) * (s0.color ? s0.color.r * 0.3 + s0.color.g * 0.59 + s0.color.b * 0.11 : 1) : 1;
+      const mark = on && av && al < 0.25;   // asphalt: keep the texture, its marks become black lines
+      if (m.color) { m.color.copy(s0.color); if (on && s0.map && !mark) m.color.multiply(av); }
+      if (s0.map) m.map = on && !mark ? null : s0.map;
+      if (mark) m.defines.INK_MARK = Math.min(0.6, al * 2.6 + 0.08).toFixed(3);
+      if (on && o === ground) m.defines.INK_GROUND = '';
+      if (on) m.defines.INK_WORLD = ''; else delete m.defines.INK_WORLD;
+      if (on && m.isMeshLambertMaterial) m.defines.INK_LAMB = ''; else delete m.defines.INK_LAMB;
+      m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); m.needsUpdate = true;
+      return;
+    }
     if (st.paint) {   // the light paints: one flat colour per shape (a texture becomes its average colour), lit by the sun
       if (m.color) { m.color.copy(s0.color); if (on && s0.map) m.color.multiply(avgCol(s0.map)); }
       if (s0.map) m.map = on ? null : s0.map;
@@ -5892,6 +5935,7 @@ const ink = (() => {
     }
     m.needsUpdate = true;
   }
+  st.roto = store.get('ironcircuit.inkOld') !== '1';   // rotoscope look (the older paper-and-ink filter stays behind inkOld=1)
   st.paint = store.get('ironcircuit.inkPaint') === '1';   // experiment: "the light paints" (cars only for now)
   st.sync = () => { if (st.on) for (const o of collect()) conv(o, true); };
   function apply(on) {
@@ -5899,6 +5943,7 @@ const ink = (() => {
     st.on = on; document.body.classList.toggle('ink', on);
     uni.uPaint.value = on && st.paint ? 1 : 0; if (store.get('ironcircuit.inkInv') === '1') uni.uLine.value.setHex(0x0a0a0b); for (const m of inkToonMats) inkToon(m, on && st.paint);
     for (const o of collect()) conv(o, on);
+    if (st.roto) for (const [m, team] of carInkMats) inkMask(m, on ? 'honda' : null, 0.55, 0.35, team);
     if (on) {
       // one hard key light: faces turned to it are paper, the others fall into ink
       hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x000000); hemi.intensity = 0.22;
@@ -5907,6 +5952,7 @@ const ink = (() => {
       for (const L of boomLights) L.l.color.setHex(0xffffff);
       grimeU.uWear.value = 0;   // a coloured blast light would tint the whole road
       scene.background.copy(uni.uInk.value); scene.fog.color.copy(uni.uInk.value);
+      if (st.roto) scene.fog.color.copy(uni.uPaper.value);   // far away the white ground fades to white, under a black sky
     } else {
       applyTheme(THEME);
       for (const L of boomLights) L.l.color.setHex(0xff8a3a);
@@ -5930,6 +5976,7 @@ const ink = (() => {
     lightYaw = lightYaw === null ? ty : wrapA(lightYaw + wrapA(ty - lightYaw) * Math.min(1, frameDt * 3));
     fwd.set(Math.sin(lightYaw), 0, Math.cos(lightYaw)); right.crossVectors(fwd, camera.up).normalize();
     moon.position.copy(camera.up).multiplyScalar(0.62).addScaledVector(fwd, -0.15).addScaledVector(right, -0.9).normalize().multiplyScalar(300).add(moon.target.position);
+    if (st.roto) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }   // no image filter: the materials do the look
     // count both passes in the F3 panel (three.js resets its counters on every render call)
     renderer.info.autoReset = false; renderer.info.reset();
     renderer.setRenderTarget(rt); renderer.render(scene, camera);
