@@ -29,6 +29,7 @@ const VER = crypto.createHash('sha1').update(['index.html', 'sim.js'].map(f => {
 const SOLO_ONLY = process.env.SOLO_ONLY ? process.env.SOLO_ONLY === '1' : !!process.env.RENDER;
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.png': 'image/png', '.ico': 'image/x-icon', '.mp3': 'audio/mpeg' };
 const server = http.createServer((req, res) => {
+  noteAddr(req.socket);
   let url;
   try { url = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
   if (url === '/') url = '/index.html';
@@ -450,11 +451,20 @@ function checkEnd() {
 }
 
 /* ---------------- Démarrage ---------------- */
+// adresses par lesquelles les joueurs nous ont joints (secours quand le système refuse de lister les cartes réseau)
+const seenAddrs = new Set();
+function noteAddr(sock) {
+  const a = sock && sock.localAddress ? String(sock.localAddress).replace(/^::ffff:/, '') : '';
+  if (/^\d+\.\d+\.\d+\.\d+$/.test(a) && !a.startsWith('127.')) seenAddrs.add(a);
+}
 function lanAddresses() {
   const out = [];
-  for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) {
-    if ((a.family === 'IPv4' || a.family === 4) && !a.internal) out.push(a.address);
-  }
+  try {
+    for (const list of Object.values(os.networkInterfaces())) for (const a of list || []) {
+      if ((a.family === 'IPv4' || a.family === 4) && !a.internal) out.push(a.address);
+    }
+  } catch (e) { /* Android (Termux) : le système interdit de lister les cartes réseau */ }
+  for (const a of seenAddrs) if (!out.includes(a)) out.push(a);
   return out;
 }
 server.on('error', e => {
@@ -468,6 +478,6 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  Sur ce PC        : http://localhost:' + PORT);
   const ips = lanAddresses();
   if (ips.length) for (const ip of ips) console.log('  Pour les autres  : http://' + ip + ':' + PORT);
-  else console.log('  Aucune adresse réseau trouvée : vérifie que ce PC est connecté au Wi-Fi ou au câble.');
+  else console.log('  Pour les autres  : http://ADRESSE-IP-DE-CET-APPAREIL:' + PORT + '\n                     (sur un téléphone : Paramètres, Wi-Fi, ton réseau, « Adresse IP »)');
   console.log('\n  Laisse cette fenêtre ouverte pendant la partie. Ctrl+C pour arrêter.\n');
 });
