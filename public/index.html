@@ -2243,7 +2243,12 @@ mergeScenery(trackRoot.children.filter(o => !o.userData.live && (o.isMesh || (o.
 /* pads: per map, a floor tile per type, a light column and a floating hologram above each pad */
 const padOn = new THREE.Color(1, 1, 1), padOff = new THREE.Color(0.25, 0.25, 0.25), zeroM = new THREE.Matrix4().makeScale(0, 0, 0);
 const padDummy = new THREE.Object3D(); padDummy.rotation.order = 'YXZ';
-const padGlows = [];
+const padGlows = [], padBeams = [];
+// ink style (rotoscope): glows vanish on the white road, so the holograms become solid cut-outs in their colour
+function padsInk(on) {
+  for (const t in holoMats) { const m = holoMats[t]; m.blending = on ? THREE.NormalBlending : THREE.AdditiveBlending; m.alphaTest = on ? 0.3 : 0; m.needsUpdate = true; }
+  for (const o of padGlows.concat(padBeams)) o.visible = !on;
+}
 const beamGeo = new THREE.CylinderGeometry(1.75, 1.75, 4.2, 20, 1, true); beamGeo.translate(0, 2.1, 0);
 const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
 beamMat.userData.inkKeep = true;
@@ -2269,6 +2274,7 @@ const stripGeo = new THREE.PlaneGeometry(S.STRIP_HALF * 2, S.STRIP_LEN);
 function buildStrips(Tk, root) {
   Tk.stripObjs = (Tk.strips || []).map(p => {
     const m = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({ map: stripTexs[p.kind] || stripTexs.wake, color: STRIP_DIM, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.material.userData.inkKeep = true;   // ink style: its coloured chevrons on dark steel read on the white road
     m.position.set(p.x, p.y + 0.05, p.z); m.rotation.order = 'YXZ'; m.rotation.set(-PI / 2, Math.atan2(p.tx, p.tz) + PI, 0);   // flat, chevrons pointing along the road
     m.userData.flash = 0; root.add(m); return m;
   });
@@ -2287,7 +2293,7 @@ function buildPads(list, root, rot) {
     holo[type] = new THREE.InstancedMesh(holoGeo, holoMats[type], n); holo[type].count = 0; holo[type].frustumCulled = false; root.add(holo[type]);
   }
   glow.count = list.length;
-  root.add(glow); padGlows.push(glow); root.add(beam);
+  root.add(glow); padGlows.push(glow); root.add(beam); padBeams.push(beam);
   const out = list.map((p, i) => {
     const m = im[p.type], k = m.count++, y = p.y || 0;
     holo[p.type].count++;
@@ -5995,7 +6001,7 @@ const ink = (() => {
     for (const o of collect()) conv(o, on);
     if (st.roto) for (const [m, team] of carInkMats) inkMask(m, on ? 'honda' : null, 0.55, 0.35, team);
     if (!on) canvas.classList.remove('inkNeg');
-    partInk.value = on && st.roto ? 1 : 0; for (const P of pools) P.inkMode(on && st.roto); blast.inkMode(on && st.roto);
+    partInk.value = on && st.roto ? 1 : 0; for (const P of pools) P.inkMode(on && st.roto); blast.inkMode(on && st.roto); padsInk(on && st.roto);
     if (on) {
       // one hard key light: faces turned to it are paper, the others fall into ink
       hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x000000); hemi.intensity = 0.22;
