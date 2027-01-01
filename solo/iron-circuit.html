@@ -3884,6 +3884,27 @@ function stdMat(o) {
 
 /* ================= Renderer ================= */
 const canvas = $('game');
+// Ink style, "the light paints": a surface the sun reaches shows its flat colour (a darker tone where the
+// light grazes it), everything in shadow is solid black, and a very bright glint turns white. Built into
+// three's lit materials; a material opts in with the INK_TOON define (set by the ink style).
+for (const k of ['standard', 'physical', 'lambert', 'phong']) {
+  const L = THREE.ShaderLib[k]; if (!L) continue;
+  L.fragmentShader = L.fragmentShader
+    .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 inkAlb = diffuseColor.rgb;')
+    .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', [
+      '#ifdef INK_TOON',
+      '  { vec3 lit = outgoingLight - totalEmissiveRadiance; float aL = max(dot(inkAlb, vec3(0.299, 0.587, 0.114)), 0.03), oL = dot(lit, vec3(0.299, 0.587, 0.114)), lv = oL / aL;',
+      '    vec3 tc = lv > INK_HI ? inkAlb : lv > INK_LO ? inkAlb * 0.55 : vec3(0.0);',
+      '    #ifdef INK_INV',
+      '    tc = lv > INK_HI ? vec3(0.95, 0.93, 0.88) : lv > INK_LO ? mix(inkAlb, vec3(1.0), 0.35) : inkAlb * 0.85;',   // inverse: the light is paper, the shadow carries the colour
+      '    #endif',
+      '    if (oL > max(1.25, aL * 1.9)) tc = vec3(1.0);',
+      '    outgoingLight = tc + totalEmissiveRadiance; }',
+      '#endif',
+      'gl_FragColor = vec4( outgoingLight, diffuseColor.a );'].join('\n'));
+}
+const inkToonMats = new Set();   // the materials that take the light-paint shading in the ink style (cars for now)
+function inkToon(m, on) { m.defines = m.defines || {}; if (on) { m.defines.INK_TOON = ''; m.defines.INK_HI = '0.6'; m.defines.INK_LO = '0.3'; if (store.get('ironcircuit.inkInv') === '1') m.defines.INK_INV = ''; } else { delete m.defines.INK_TOON; delete m.defines.INK_INV; } m.needsUpdate = true; }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.aa, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, Q.ratio));
 const scene = new THREE.Scene();
@@ -6427,6 +6448,7 @@ const grimeU = { uDirt: { value: new THREE.Color(0x3a3028) }, uWear: { value: 1 
 // yOff: how high the part's own origin sits on the car (the turret and the gun are built around 0,
 // but they ride on the roof: without it they would be dusted like the sills, all over)
 function grime(mat, yOff = 0) {
+  inkToonMats.add(mat); if (typeof ink !== 'undefined' && ink.on && ink.paint) inkToon(mat, true);
   mat.onBeforeCompile = sh => {
     sh.uniforms.uDirt = grimeU.uDirt; sh.uniforms.uWear = grimeU.uWear;
     sh.vertexShader = 'varying vec3 vObj;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vObj = position;');
@@ -8557,7 +8579,7 @@ const groundLines = (() => {
 // Scenery goes grey; only cars, their shots, pads and fire keep their colour.
 const INK_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const INK_FS = [
-  'uniform sampler2D tCol; uniform sampler2D tDep; uniform vec2 uRes, uSrc, uFov; uniform float uNear, uFar, uTime, uSpeed, uPx, uStyle, uBoil, uImpact;',
+  'uniform sampler2D tCol; uniform sampler2D tDep; uniform vec2 uRes, uSrc, uFov; uniform float uNear, uFar, uTime, uSpeed, uPx, uStyle, uBoil, uImpact, uPaint;', 'uniform vec3 uLine, uBg;',
   'uniform vec3 uPaper, uInk, uSpot; varying vec2 vUv;',
   'float lin(float z){ return 2.0 * uNear * uFar / (uFar + uNear - (z * 2.0 - 1.0) * (uFar - uNear)); }',
   'float inv(vec2 uv){ return 1.0 / lin(texture2D(tDep, uv).x); }',
@@ -8616,6 +8638,8 @@ const INK_FS = [
   '    float line = on * thin * taper * smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.7, 1.0, k));',
   '    col = mix(col, lum(col) > 0.5 ? uInk : uPaper, line);',
   '  }',
+  '  if (uPaint > 0.5) { float e2 = max(smoothstep(0.08, 0.2, abs(wl + wr + wd + wu - 4.0 * w) / w), eN * smoothstep(0.75, 0.9, eN) * (1.0 - smoothstep(10.0, 20.0, d))) * (1.0 - far);',
+  '    col = texture2D(tDep, vUv).x > 0.99995 ? uBg : c; col = mix(col, uLine, e2); }',   // the light paints: colours straight from the lit scene, white limits
   '  if (uImpact > 0.5) col = uInk + uPaper - col;',   // impact frame: the picture flips to its negative for an instant
   '  gl_FragColor = vec4(col, 1.0);',
   '}'
@@ -8632,7 +8656,7 @@ const ink = (() => {
     tCol: { value: rt.texture }, tDep: { value: rt.depthTexture }, uRes: { value: new THREE.Vector2(2, 2) }, uSrc: { value: new THREE.Vector2(2, 2) },
     uNear: { value: camera.near }, uFar: { value: camera.far }, uTime: { value: 0 }, uSpeed: { value: 0 }, uPx: { value: 1 },
     uPaper: { value: new THREE.Color(0xf4f1ea) }, uInk: { value: new THREE.Color(0x0a0a0b) }, uSpot: { value: new THREE.Color(0xd8241c) },
-    uFov: { value: new THREE.Vector2(1, 1) }, uStyle: { value: 0 }, uBoil: { value: 0 }, uImpact: { value: 0 }
+    uFov: { value: new THREE.Vector2(1, 1) }, uStyle: { value: 0 }, uBoil: { value: 0 }, uImpact: { value: 0 }, uPaint: { value: 0 }, uLine: { value: new THREE.Color(0xf4f1ea) }, uBg: { value: new THREE.Color(0xf1e6cf) }, uInv: { value: 0 }
   };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: uni, vertexShader: INK_VS, fragmentShader: INK_FS, depthTest: false, depthWrite: false }));
   quad.frustumCulled = false;
@@ -8691,10 +8715,12 @@ const ink = (() => {
     }
     m.needsUpdate = true;
   }
+  st.paint = store.get('ironcircuit.inkPaint') === '1';   // experiment: "the light paints" (cars only for now)
   st.sync = () => { if (st.on) for (const o of collect()) conv(o, true); };
   function apply(on) {
     if (on === st.on) return;
     st.on = on; document.body.classList.toggle('ink', on);
+    uni.uPaint.value = on && st.paint ? 1 : 0; if (store.get('ironcircuit.inkInv') === '1') uni.uLine.value.setHex(0x0a0a0b); for (const m of inkToonMats) inkToon(m, on && st.paint);
     for (const o of collect()) conv(o, on);
     if (on) {
       // one hard key light: faces turned to it are paper, the others fall into ink
