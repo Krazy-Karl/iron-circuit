@@ -285,6 +285,34 @@ ferme-la ou appuie sur `Ctrl+C`.
 Coche **Réseaux privés** et clique sur **Autoriser**. Sans ça, les autres PC ne
 pourront pas se connecter.
 
+### Héberger depuis un téléphone Android (sans PC)
+
+Pratique quand le PC n'a pas le droit d'ouvrir le pare-feu (PC du travail) : un téléphone Android
+peut faire tourner le serveur, les autres (PC, téléphones) le rejoignent sur le même Wi-Fi.
+
+1. Installe **Termux** depuis **F-Droid** (https://f-droid.org). La version du Play Store est ancienne et ne marche plus.
+2. Dans Termux, une seule fois :
+   ```
+   pkg update
+   pkg install nodejs git
+   git clone https://github.com/Krazy-Karl/iron-circuit
+   ```
+3. Pour lancer le serveur :
+   ```
+   cd iron-circuit
+   git pull
+   node server.js
+   ```
+4. Sur les autres appareils, ouvre `http://ADRESSE-DU-TÉLÉPHONE:3000`. L'adresse du téléphone se lit
+   dans Paramètres, Wi-Fi, ton réseau, « Adresse IP » (par exemple `192.168.1.42`). Android interdit
+   souvent à Termux de lister les adresses : le serveur ne peut alors pas l'afficher, mais le salon du
+   jeu la montre dès que quelqu'un s'est connecté.
+
+Garde Termux ouvert (ou sa notification active) et l'écran allumé de préférence : Android peut endormir
+une appli en arrière-plan. Le téléphone hôte peut aussi jouer, dans son navigateur (`http://localhost:3000`),
+mais un téléphone qui héberge et joue à la fois chauffe ; mieux vaut qu'il héberge seulement.
+Le téléphone peut aussi servir de **point d'accès** : les autres se connectent à son Wi-Fi, même sans box.
+
 ## 3. Rejoindre la partie
 
 - **Sur le PC hôte** : ouvre `http://localhost:3000` dans Chrome, Edge ou Firefox.
