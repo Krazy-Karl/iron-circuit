@@ -5753,6 +5753,27 @@ const wind = (() => {
   };
 })();
 
+/* ================= Ink style: turbo flames ================= */
+// rotoscope look: the turbo is two flat flames cut out of the car's colour, a white core and a black
+// rim, that flicker in length (particles that glowed vanished on the white road)
+const flameGeo = new THREE.ConeGeometry(0.3, 1, 8, 1, true).translate(0, 0.5, 0).rotateX(-PI / 2);
+const flameCore = new THREE.MeshBasicMaterial({ color: 0xf2f2f2, fog: false }), flameRim = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide, fog: false });
+function inkFlame(c, on, dt) {
+  if (!c.inkFlame) {
+    const g = new THREE.Group(), outer = new THREE.MeshBasicMaterial({ color: c.color, fog: false });
+    for (const q of [-0.7, 0.7]) {
+      const f = new THREE.Group(); f.position.set(q, 0.75, -2.35);
+      const o = new THREE.Mesh(flameGeo, outer), r = new THREE.Mesh(flameGeo, flameRim), k = new THREE.Mesh(flameGeo, flameCore);
+      r.scale.set(1.35, 1.35, 1.12); k.scale.set(0.45, 0.45, 0.55); f.add(r, o, k); g.add(f);
+    }
+    g.userData.inkKeep = true; g.traverse(o => { o.userData.inkKeep = true; o.castShadow = false; });
+    c.g.add(g); c.inkFlame = g; g.userData.k = 0;
+  }
+  const g = c.inkFlame; g.userData.k = clamp(g.userData.k + (on ? dt * 8 : -dt * 6), 0, 1);
+  g.visible = g.userData.k > 0.02;
+  if (g.visible) for (const f of g.children) { const L = g.userData.k * (0.9 + Math.random() * 0.8); f.scale.set(0.8 + g.userData.k * 0.3, 0.8 + g.userData.k * 0.3, L); }
+}
+
 /* ================= Ground speed lines ================= */
 // Black streaks lying on the road around the player. Like the screen speed lines they appear
 // progressively: each one has its own threshold, so more of them show (and they grow longer)
@@ -5905,7 +5926,7 @@ const ink = (() => {
     tCol: { value: rt.texture }, tDep: { value: rt.depthTexture }, uRes: { value: new THREE.Vector2(2, 2) }, uSrc: { value: new THREE.Vector2(2, 2) },
     uNear: { value: camera.near }, uFar: { value: camera.far }, uTime: { value: 0 }, uSpeed: { value: 0 }, uPx: { value: 1 },
     uPaper: { value: new THREE.Color(0xf4f1ea) }, uInk: { value: new THREE.Color(0x0a0a0b) }, uSpot: { value: new THREE.Color(0xd8241c) },
-    uFov: { value: new THREE.Vector2(1, 1) }, uStyle: { value: 0 }, uBoil: { value: 0 }, uImpact: { value: 0 }, uPaint: { value: 0 }, uLine: { value: new THREE.Color(0xf4f1ea) }, uBg: { value: new THREE.Color(0xf1e6cf) }, uInv: { value: 0 }
+    uFov: { value: new THREE.Vector2(1, 1) }, uStyle: { value: 0 }, uBoil: { value: 0 }, uImpact: { value: 0 }, uLinv: { value: 0 }, uPaint: { value: 0 }, uLine: { value: new THREE.Color(0xf4f1ea) }, uBg: { value: new THREE.Color(0xf1e6cf) }, uInv: { value: 0 }
   };
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: uni, vertexShader: INK_VS, fragmentShader: INK_FS, depthTest: false, depthWrite: false }));
   quad.frustumCulled = false;
@@ -6034,7 +6055,7 @@ const ink = (() => {
     lightYaw = lightYaw === null ? ty : wrapA(lightYaw + wrapA(ty - lightYaw) * Math.min(1, frameDt * 3));
     fwd.set(Math.sin(lightYaw), 0, Math.cos(lightYaw)); right.crossVectors(fwd, camera.up).normalize();
     moon.position.copy(camera.up).multiplyScalar(0.62).addScaledVector(fwd, -0.15).addScaledVector(right, -0.9).normalize().multiplyScalar(300).add(moon.target.position);
-    if (st.roto) { canvas.classList.toggle('inkNeg', uni.uImpact.value > 0); renderer.setRenderTarget(null); renderer.render(scene, camera); return; }   // no image filter: the materials do the look
+    if (st.roto) { canvas.classList.toggle('inkNeg', uni.uImpact.value > 0); renderer.setRenderTarget(null); renderer.render(scene, camera); if (speed > 0) rotoLines(speed); return; }   // no image filter: the materials do the look
     // count both passes in the F3 panel (three.js resets its counters on every render call)
     renderer.info.autoReset = false; renderer.info.reset();
     renderer.setRenderTarget(rt); renderer.render(scene, camera);
@@ -6044,7 +6065,7 @@ const ink = (() => {
   // classic style: only the speed lines, blended over the normal image
   const linesMat = new THREE.ShaderMaterial({
     uniforms: uni, vertexShader: INK_VS, transparent: true, depthTest: false, depthWrite: false,
-    fragmentShader: INK_FS.slice(0, INK_FS.indexOf('void main')) + [
+    fragmentShader: INK_FS.slice(0, INK_FS.indexOf('void main')) + 'uniform float uLinv;\n' + [
       'void main(){',
       '  vec2 q = (vUv - 0.5) * vec2(uRes.x / uRes.y, 1.0);',
       '  float r = length(q), a = atan(q.y, q.x) / 6.2831853 + 0.5, bins = 150.0;',
@@ -6053,11 +6074,17 @@ const ink = (() => {
       '  float start = 0.34 + hash(id + 7.1) * 0.25 + k * 0.12, taper = smoothstep(start, start + 0.35, r);',
       '  float line = (1.0 - smoothstep(0.0, 0.5 * taper, abs(fract(a * bins) - 0.5))) * taper * smoothstep(0.0, 0.25, k) * (1.0 - smoothstep(0.7, 1.0, k));',
       '  if (line < 0.02) discard;',
+      '  if (uLinv > 0.5) { gl_FragColor = vec4(vec3(step(0.35, line)), 1.0); return; }',
       '  gl_FragColor = vec4(1.0, 1.0, 1.0, line * 0.35);',
       '}'
     ].join('\n')
   });
   const linesScene = new THREE.Scene(), lq = new THREE.Mesh(quad.geometry, linesMat); lq.frustumCulled = false; linesScene.add(lq);
+  // rotoscope: the same speed lines, crisp, inverting what is behind them (white on the black sky, black on the white road)
+  const rotoLines = speed => {
+    linesMat.blending = THREE.CustomBlending; linesMat.blendEquation = THREE.AddEquation; linesMat.blendSrc = THREE.OneMinusDstColorFactor; linesMat.blendDst = THREE.OneMinusSrcColorFactor;
+    uni.uLinv.value = 1; st.lines(speed); uni.uLinv.value = 0; linesMat.blending = THREE.NormalBlending;
+  };
   st.lines = speed => {
     if (reduceMotion || speed < 0.01) return;
     renderer.getDrawingBufferSize(size); uni.uRes.value.copy(size); uni.uTime.value = time; uni.uSpeed.value = speed;
@@ -6773,7 +6800,10 @@ function updateVisuals(dt, time) {
     if (c.bubble.visible) c.bubble.material.opacity = 0.14 + 0.08 * Math.sin(time * 6) + 0.12 * (s.shield / 50);
     const fx_ = Math.sin(s.h), fz_ = Math.cos(s.h), sx = Math.cos(s.h), sz = -Math.sin(s.h);
     if (s.alive) {
-      if (s.turbo) for (const q of [-0.7, 0.7]) fx.spawn(s.x - fx_ * 2.5 + sx * q, Y + 0.75, s.z - fz_ * 2.5 + sz * q, -fx_ * 8, 0, -fz_ * 8, 0.12, 0.8, 0.2, 0x6aa8ff, 1);
+      const inkT = ink.on && ink.roto;
+      if (s.turbo && !inkT) for (const q of [-0.7, 0.7]) fx.spawn(s.x - fx_ * 2.5 + sx * q, Y + 0.75, s.z - fz_ * 2.5 + sz * q, -fx_ * 8, 0, -fz_ * 8, 0.12, 0.8, 0.2, 0x6aa8ff, 1);
+      if (inkT && (s.turbo || c.inkFlame)) inkFlame(c, s.turbo, dt);
+      else if (c.inkFlame) c.inkFlame.visible = false;
       const dcol = THEME.dustCol || 0xb8b6b0, asp = Math.abs(s.vF);
       if (s.drifting && Math.random() < 0.6) for (const q of [-1.1, 1.1]) smoke.spawn(s.x - fx_ * 1.5 + sx * q, Y + 0.4, s.z - fz_ * 1.5 + sz * q, rnd(-1, 1), rnd(0.5, 1.5), rnd(-1, 1), rnd(0.9, 1.6), 0.8, THEME.dustCol ? 4.5 : 2.6, dcol, THEME.dustCol ? 0.45 : 0.35);
       // dry circuits: the wheels raise a trail of dust that hangs behind the car
