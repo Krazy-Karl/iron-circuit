@@ -343,6 +343,7 @@ body.ink #hudRoot,body.ink #countdown,body.ink #crossTxt,body.ink #lockMark span
 body.ink #hudRoot .hud{filter:drop-shadow(0 0 1px #111)}
 /* ink style: the HUD keeps its dark panels; the accent turns to the film's red */
 body.ink{--sodium:#e0241c}
+canvas.inkNeg{filter:invert(1)}
 body.ink #cross .ring,body.ink #cross .tick{stroke:#111;stroke-width:3}
 body.ink #cross .track{stroke:rgba(0,0,0,.18)}
 body.ink #gunMark{border-color:#111;box-shadow:0 0 0 1px var(--sodium)}
@@ -5673,18 +5674,26 @@ function setMap(m, id) {
 const PART_VS = 'attribute float aSize; attribute float aAlpha; attribute vec3 aColor; uniform float uScale, uMaxPx; varying vec3 vColor; varying float vAlpha;' +
   'void main(){ vColor = aColor; vAlpha = aAlpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); float px = aSize * uScale / max(0.5, -mv.z), f = min(1.0, uMaxPx / px); gl_PointSize = px * f; vAlpha *= f * f;' +
   '  gl_Position = aAlpha > 0.0 && vAlpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); if (gl_Position.x > 1.5) gl_PointSize = 0.0; }';
-const PART_FS = 'uniform sampler2D uMap; uniform float uBoost; varying vec3 vColor; varying float vAlpha;' +
-  'void main(){ float a = texture2D(uMap, gl_PointCoord).a * vAlpha; if (a < 0.01) discard; gl_FragColor = vec4(vColor * uBoost, a); }';
+// ink style: a particle's colour becomes white (hot, bright), red (the accent) or black
+const INK_PCOL = 'vec3 inkP(vec3 c){ float l = dot(c, vec3(0.3, 0.59, 0.11)); if (l > 0.55) return vec3(0.93); if (c.r > 0.3 && c.r > c.g * 1.35 && c.r > c.b * 1.6) return vec3(0.78, 0.05, 0.04); return vec3(0.0); }';
+const PART_FS = 'uniform sampler2D uMap; uniform float uBoost, uInk; varying vec3 vColor; varying float vAlpha;' + INK_PCOL +
+  'void main(){' +
+  '  if (uInk > 0.5) { float r = length(gl_PointCoord - 0.5) * 2.0, R = 0.95 * sqrt(clamp(vAlpha * 1.4, 0.0, 1.0)); if (r > R || R < 0.2) discard;' +   // a hard dot that shrinks as it dies, ringed in black
+  '    gl_FragColor = vec4(r > R * 0.62 ? vec3(0.0) : inkP(vColor), 1.0); return; }' +
+  '  float a = texture2D(uMap, gl_PointCoord).a * vAlpha; if (a < 0.01) discard; gl_FragColor = vec4(vColor * uBoost, a); }';
 // Fire and smoke: each particle is a puff cut from a noise atlas (4 shapes), turned by its own angle
 // and lit from above, so a cloud of them reads as billowing smoke instead of round blobs.
 const PUFF_VS = 'attribute float aSize; attribute float aAlpha; attribute vec3 aColor; attribute float aRot; attribute float aVar; uniform float uScale, uMaxPx;' +
   'varying vec3 vColor; varying float vAlpha; varying float vRot; varying float vVar;' +
   'void main(){ vColor = aColor; vAlpha = aAlpha; vRot = aRot; vVar = aVar; vec4 mv = modelViewMatrix * vec4(position, 1.0); float px = aSize * uScale / max(0.5, -mv.z), f = min(1.0, uMaxPx / px); gl_PointSize = px * f; vAlpha *= f * f;' +
   '  gl_Position = aAlpha > 0.0 && vAlpha > 0.004 ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0); if (gl_Position.x > 1.5) gl_PointSize = 0.0; }';
-const PUFF_FS = 'uniform sampler2D uMap; uniform float uBoost, uLit; varying vec3 vColor; varying float vAlpha; varying float vRot; varying float vVar;' +
+const PUFF_FS = 'uniform sampler2D uMap; uniform float uBoost, uLit, uInk; varying vec3 vColor; varying float vAlpha; varying float vRot; varying float vVar;' + INK_PCOL +
   'void main(){ vec2 p = gl_PointCoord - 0.5; float c = cos(vRot), s = sin(vRot); p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);' +
   '  if (dot(p, p) > 0.25) discard;' +
   '  vec4 t = texture2D(uMap, (p + 0.5) * 0.5 + vec2(mod(vVar, 2.0), floor(vVar * 0.5)) * 0.5);' +
+  '  if (uInk > 0.5) { float k = t.a * min(1.0, vAlpha * 2.2), cut = 0.42; if (k < cut) discard;' +   // ink: the puff is cut out sharp, with a black rim; fire is white, red or black, smoke black or white
+  '    vec3 ic = uLit > 0.5 ? (dot(vColor, vec3(0.3, 0.59, 0.11)) > 0.33 ? vec3(0.93) : vec3(0.0)) : inkP(vColor * t.rgb * uBoost);' +
+  '    gl_FragColor = vec4(uLit > 0.5 && k < cut + 0.035 ? (ic.r + ic.g + ic.b < 0.3 ? vec3(0.93) : vec3(0.0)) : ic, 1.0); return; }' +
   '  float a = t.a * vAlpha; if (a < 0.01) discard;' +
   '  float lit = mix(1.0, mix(1.2, 0.68, gl_PointCoord.y), uLit);' +
   '  gl_FragColor = vec4(vColor * t.rgb * lit * uBoost, a); }';
@@ -5716,6 +5725,7 @@ const partScale = { value: 1 }, partMax = { value: 300 };
 const tmpCol = new THREE.Color();
 // colour over life for fire: white-hot core, yellow, orange, dull red, then nearly black
 const FIRE_RAMP = [[0, 1, 0.85, 0.6], [0.08, 1, 0.5, 0.14], [0.3, 0.9, 0.28, 0.05], [0.6, 0.45, 0.09, 0.02], [1, 0.08, 0.02, 0.01]];
+const partInk = { value: 0 }, pools = [];
 class Pool {
   // kind: 'spark' (additive round dots), 'fire' (additive puffs, colour over life), 'smoke' (puffs, fade in and out)
   constructor(n, kind) {
@@ -5729,11 +5739,14 @@ class Pool {
     if (puff) { dyn('aRot', [this.rot, 1]); g.setAttribute('aVar', new THREE.BufferAttribute(this.var_, 1).setUsage(THREE.DynamicDrawUsage)); }
     this.geo = g;
     const m = new THREE.ShaderMaterial({
-      uniforms: { uScale: partScale, uMaxPx: partMax, uMap: { value: puff ? puffTex : radialTex }, uBoost: partBoost, uLit: { value: kind === 'smoke' ? 1 : 0 } },
+      uniforms: { uScale: partScale, uMaxPx: partMax, uMap: { value: puff ? puffTex : radialTex }, uBoost: partBoost, uLit: { value: kind === 'smoke' ? 1 : 0 }, uInk: partInk },
       vertexShader: puff ? PUFF_VS : PART_VS, fragmentShader: puff ? PUFF_FS : PART_FS, transparent: true, depthWrite: false,
       blending: kind === 'smoke' ? THREE.NormalBlending : THREE.AdditiveBlending });
     this.points = new THREE.Points(g, m); this.points.frustumCulled = false; scene.add(this.points);
+    this.blend0 = m.blending; pools.push(this);
   }
+  // ink style: cut-out shapes drawn over what is behind (glow would vanish on the white ground)
+  inkMode(on) { const m = this.points.material; m.blending = on ? THREE.NormalBlending : this.blend0; m.needsUpdate = true; }
   spawn(x, y, z, vx, vy, vz, life, s0, s1, color, a, grav = 0, drag = 0) {
     if (Q.particles < 1 && Math.random() > Q.particles) return;
     const k = this.i; this.i = (this.i + 1) % this.n;
@@ -5894,7 +5907,9 @@ const blast = (() => {
     }
   }
   function clear() { bits.length = 0; for (const R of rings) R.m.visible = false; for (const M of marks) M.m.visible = false; }
-  return { boom, update, clear };
+  // ink style: the shock ring is a black ring drawn over the ground, not a glow
+  function inkMode(on) { for (const R of rings) { R.m.material.blending = on ? THREE.NormalBlending : THREE.AdditiveBlending; R.m.material.alphaTest = on ? 0.45 : 0; R.m.material.color.setHex(on ? 0x000000 : 0xffffff); R.m.material.needsUpdate = true; } }
+  return { boom, update, clear, inkMode };
 })();
 // ink style: an impact frame (the picture flips to its negative for an instant) when a blast goes off close
 function inkImpact(x, z, big) {
@@ -7838,7 +7853,7 @@ function handleEvent(e) {
       }
       if (gk === 'gatling' && carById(e.c)) carById(e.c).spinV = 40;
       Object.assign(t, { on: true, id: e.id, x: e.x, y: e.y, z: e.z, vx: e.vx, vy: e.vy, vz: e.vz, life: e.l || 0.45, len: gk === 'cannon' ? 5 : gk === 'shotgun' ? 1.2 : 2.4 });
-      if (ink.on && carById(e.c)) { tmpCol.setHex(carById(e.c).color); trCol.set([1, 1, 1, tmpCol.r, tmpCol.g, tmpCol.b], ti * 6); }
+      if (ink.on && carById(e.c)) { tmpCol.setHex(carById(e.c).color); if (ink.roto) trCol.set([tmpCol.r, tmpCol.g, tmpCol.b, 0, 0, 0], ti * 6); else trCol.set([1, 1, 1, tmpCol.r, tmpCol.g, tmpCol.b], ti * 6); }   // rotoscope: the team colour fading to ink, readable on white and black
       else trCol.set(gk === 'cannon' ? [1, 1, 0.85, 1, 0.6, 0.2] : gk === 'shotgun' ? [1, 0.75, 0.4, 0.8, 0.35, 0.15] : [1, 0.9, 0.6, 0.9, 0.45, 0.25], ti * 6); trGeo.attributes.color.needsUpdate = true;
       if (!e.k) {
         fx.spawn(e.x, e.y, e.z, 0, 0, 0, gk === 'mg' ? 0.05 : 0.09, gk === 'mg' ? 1.1 : 2.2, 0.6, 0xffc060, 1);
@@ -8851,6 +8866,8 @@ const ink = (() => {
     uni.uPaint.value = on && st.paint ? 1 : 0; if (store.get('ironcircuit.inkInv') === '1') uni.uLine.value.setHex(0x0a0a0b); for (const m of inkToonMats) inkToon(m, on && st.paint);
     for (const o of collect()) conv(o, on);
     if (st.roto) for (const [m, team] of carInkMats) inkMask(m, on ? 'honda' : null, 0.55, 0.35, team);
+    if (!on) canvas.classList.remove('inkNeg');
+    partInk.value = on && st.roto ? 1 : 0; for (const P of pools) P.inkMode(on && st.roto); blast.inkMode(on && st.roto);
     if (on) {
       // one hard key light: faces turned to it are paper, the others fall into ink
       hemi.color.setHex(0xffffff); hemi.groundColor.setHex(0x000000); hemi.intensity = 0.22;
@@ -8883,7 +8900,7 @@ const ink = (() => {
     lightYaw = lightYaw === null ? ty : wrapA(lightYaw + wrapA(ty - lightYaw) * Math.min(1, frameDt * 3));
     fwd.set(Math.sin(lightYaw), 0, Math.cos(lightYaw)); right.crossVectors(fwd, camera.up).normalize();
     moon.position.copy(camera.up).multiplyScalar(0.62).addScaledVector(fwd, -0.15).addScaledVector(right, -0.9).normalize().multiplyScalar(300).add(moon.target.position);
-    if (st.roto) { renderer.setRenderTarget(null); renderer.render(scene, camera); return; }   // no image filter: the materials do the look
+    if (st.roto) { canvas.classList.toggle('inkNeg', uni.uImpact.value > 0); renderer.setRenderTarget(null); renderer.render(scene, camera); return; }   // no image filter: the materials do the look
     // count both passes in the F3 panel (three.js resets its counters on every render call)
     renderer.info.autoReset = false; renderer.info.reset();
     renderer.setRenderTarget(rt); renderer.render(scene, camera);
@@ -9651,7 +9668,7 @@ function updateVisuals(dt, time) {
   for (const o of rocketObjs.values()) {
     const p = o.m.position;
     fx.spawn(p.x, p.y, p.z, 0, 0, 0, 0.18, 0.9, 0.3, ink.on ? o.col : 0xffa040, 1);
-    if (Math.random() < 0.7) smoke.spawn(p.x, p.y, p.z, rnd(-0.5, 0.5), rnd(0.2, 1), rnd(-0.5, 0.5), rnd(0.6, 1.1), 0.6, 2.2, 0x5a5550, 0.55);
+    if (Math.random() < 0.7) smoke.spawn(p.x, p.y, p.z, rnd(-0.5, 0.5), rnd(0.2, 1), rnd(-0.5, 0.5), rnd(0.6, 1.1), 0.6, 2.2, ink.on && ink.roto ? 0xffffff : 0x5a5550, 0.55);   // ink: a white trail ringed in black
   }
   for (const o of mineObjs.values()) o.led.visible = !o.armed || (time * 4 % 1) < 0.5;
   for (let k = 0; k < TRACER_N; k++) {
