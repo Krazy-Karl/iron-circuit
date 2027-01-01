@@ -710,8 +710,15 @@ destruction subie. Le lance-grenades, le harpon et le trou noir sont plus bas av
   générée au chargement (4 formes), qui tourne sur elle-même et grossit en ralentissant. Le
   feu change de couleur en vieillissant (blanc, jaune, orange, rouge sombre), la fumée
   apparaît vite puis se dissipe lentement et elle est éclairée par le haut.
-- **Explosions en couches** : flash blanc, boule de feu qui monte et refroidit, fumée épaisse
-  qui en sort et reste, braises qui retombent, anneau de poussière au sol.
+- **Explosions en couches**, chacune avec son propre rythme : un flash blanc (un dixième de
+  seconde), une onde de choc qui file au ras du sol, la boule de feu qui gonfle, monte et
+  refroidit du blanc au rouge sombre (environ une seconde), un anneau de poussière poussé
+  derrière l'onde, des gerbes de terre projetées en éventail, des débris enflammés qui volent
+  en laissant une traînée de fumée, des braises et des mottes de terre qui retombent, une
+  colonne de fumée qui monte et reste le plus longtemps, deux petits feux qui brûlent encore
+  quelques secondes, et une trace noire au sol. Le feu est dessiné par-dessus la fumée pour
+  rester lumineux. En qualité basse, gerbes, débris et mottes sont allégés ; au-delà de 90 m,
+  seules les couches principales sont affichées.
 - **Débris** : une voiture détruite (ou un baril en arène) éclate en morceaux qui volent,
   rebondissent, se couchent au sol puis disparaissent ; certains brûlent et laissent une
   traînée de fumée. Purement visuel : rien ne change dans la simulation ni en réseau.

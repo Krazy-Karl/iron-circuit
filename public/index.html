@@ -2747,8 +2747,10 @@ class Pool {
   clear() { this.life.fill(0); this.alpha.fill(0); this.geo.attributes.aAlpha.needsUpdate = true; }
 }
 const fx = new Pool(420, 'spark');
-const fire = new Pool(260, 'fire');
-const smoke = new Pool(420, 'smoke');
+const fire = new Pool(320, 'fire');
+const smoke = new Pool(640, 'smoke');
+// draw order: smoke first, then the glowing fire and sparks over it (dark smoke drawn over fire turned it olive)
+smoke.points.renderOrder = 3; fire.points.renderOrder = 4; fx.points.renderOrder = 5;
 // what floats in the air of each circuit: sand blown over the ground, ash and embers, low mist
 function ambient(dt) {
   const k = THEME.amb; if (!k || ink.on || reduceMotion || mode !== 'race') return;
@@ -2767,27 +2769,106 @@ function addShake(x, z, amt, range) {
   if (d < range) shake = Math.min(1.6, shake + amt * (1 - d / range));
 }
 function sparks(x, y, z, n, spread = 8) { for (let k = 0; k < n; k++) fx.spawn(x, y, z, rnd(-spread, spread), rnd(1, spread), rnd(-spread, spread), rnd(0.15, 0.35), 0.35, 0.05, 0xffd27a, 1, 18, 1); }
+/* ---------- Explosions ----------
+   Built in layers, each with its own timing, the way real blasts read on screen:
+   a white flash (0.1 s) · a shock wave racing over the ground (0.3 s) · the fireball, rising and cooling
+   from white to dark red (about 1 s) · a ring of dust pushed out behind the shock wave · streams of dirt
+   thrown up in a fan · burning bits that fly off trailing smoke · embers and sparks falling back · clumps
+   of earth raining down · thick smoke that rolls up and stays longest · two small fires that keep burning
+   a few seconds · a scorch mark left on the ground. Plus the light, the camera shake and the sound.
+   Everything uses the shared particle pools (their cap on screen size and the quality setting apply). */
+const blast = (() => {
+  // shock wave: a bright ring flat on the ground, thin and fading as it grows
+  const ringTex = (() => { const [c, g] = cv(128, 128); const gr = g.createRadialGradient(64, 64, 30, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, 'rgba(255,240,210,0.15)'); gr.addColorStop(0.86, 'rgba(255,236,200,1)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+  // scorch: a dark burnt patch with a ragged edge and soot streaks
+  const scorchTex = (() => { const N = 128, [c, g] = cv(N, N); g.translate(N / 2, N / 2);
+    for (let k = 0; k < 26; k++) { const a = k / 26 * TAU + Math.random() * 0.2, r = N * (0.3 + Math.random() * 0.18); g.rotate(0); const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      gr.addColorStop(0, 'rgba(8,6,5,0.34)'); gr.addColorStop(0.6, 'rgba(14,11,9,0.16)'); gr.addColorStop(1, 'rgba(20,16,12,0)'); g.fillStyle = gr;
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, r, a - 0.18, a + 0.18); g.closePath(); g.fill(); }
+    const gr = g.createRadialGradient(0, 0, 0, 0, 0, N * 0.34); gr.addColorStop(0, 'rgba(4,3,3,0.92)'); gr.addColorStop(0.55, 'rgba(10,8,6,0.7)'); gr.addColorStop(1, 'rgba(16,12,10,0)');
+    g.fillStyle = gr; g.beginPath(); g.arc(0, 0, N * 0.5, 0, TAU); g.fill(); return new THREE.CanvasTexture(c); })();
+  const ringGeo = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2), scorchGeo = new THREE.PlaneGeometry(1, 1).rotateX(-PI / 2);
+  const rings = [], marks = [];
+  for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ map: ringTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0, fog: false }));
+    m.visible = false; m.renderOrder = 2; scene.add(m); rings.push({ m, t: 1, d: 0.3, r: 1 }); }
+  for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(scorchGeo, new THREE.MeshBasicMaterial({ map: scorchTex, transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    m.visible = false; m.renderOrder = 1; scene.add(m); marks.push({ m, t: 99, life: 24 }); }
+  let ri = 0, mi = 0;
+  // things that live a while and leave a trail: burning bits (fly, fall, smoke) and small fires (stay put)
+  const bits = [];
+  const dirtCol = () => THEME.dustCol || (THEME.night ? 0x4a443e : 0x7c6a54);
+  function boom(x, z, big, y) {
+    const lo = Q.particles < 0.6, far = Math.hypot(camera.position.x - x, camera.position.z - z) > 90;
+    // 1. flash: a big white burst gone in a tenth of a second
+    fx.spawn(x, y + 1.6, z, 0, 0, 0, 0.12, 5 * big, 18 * big, 0xfff6e0, 1);
+    fx.spawn(x, y + 1.2, z, 0, 0, 0, 0.26, 3 * big, 10 * big, 0xffc070, 0.9);
+    // 2. shock wave over the ground
+    { const R = rings[ri]; ri = (ri + 1) % rings.length; R.m.position.set(x, y + 0.12, z); R.t = 0; R.d = 0.32; R.r = 15 * big; R.m.visible = true; R.m.scale.setScalar(0.5); R.m.material.opacity = 1; }
+    // 3. fireball: a dense core that swells in place, and tongues of fire thrown out and up
+    for (let k = 0; k < 8 * big; k++) { const a = Math.random() * TAU, r = rnd(0, 0.8) * big;
+      fire.spawn(x + Math.cos(a) * r, y + rnd(0.8, 1.8), z + Math.sin(a) * r, Math.cos(a) * rnd(0.5, 2), rnd(1.5, 3.5), Math.sin(a) * rnd(0.5, 2), rnd(0.7, 1.1), rnd(2, 3) * big, rnd(6.5, 9) * big, 0xffffff, 1, -2.5, 2.5); }
+    for (let k = 0; k < 20 * big; k++) { const a = Math.random() * TAU, r = rnd(0, 1.4) * big, s = rnd(4, 11) * big;
+      fire.spawn(x + Math.cos(a) * r, y + rnd(0.6, 2), z + Math.sin(a) * r, Math.cos(a) * s, rnd(3, 9), Math.sin(a) * s, rnd(0.45, 0.95), rnd(1.4, 2.4) * big, rnd(4, 6.5) * big, 0xffffff, 0.95, -2, 3.4); }
+    // 4. smoke: it rolls out of the fire, climbs as a column and stays longest (dark near the fire, greyer higher up)
+    for (let k = 0; k < 18 * big; k++) { const a = Math.random() * TAU, r = rnd(0, 1.6) * big, up = k < 8 * big, s = (up ? rnd(0.3, 1.5) : rnd(1, 4)) * big;
+      smoke.spawn(x + Math.cos(a) * r, y + rnd(1.5, 3.5), z + Math.sin(a) * r, Math.cos(a) * s, up ? rnd(7, 11) : rnd(1.5, 4), Math.sin(a) * s, rnd(3.5, 6), rnd(2.5, 3.5) * big, rnd(9, 14) * big, up ? 0x56514c : Math.random() < 0.5 ? 0x1e1b19 : 0x2e2a27, 0.8, up ? -1.4 : -0.7, up ? 0.9 : 1.2); }
+    // 5. ring of dust pushed out along the ground, just behind the shock wave
+    const dc = dirtCol();
+    for (let k = 0; k < 14 * big; k++) { const a = k / (14 * big) * TAU + rnd(-0.15, 0.15), v = rnd(11, 17) * big;
+      smoke.spawn(x + Math.cos(a) * 1.5, y + 0.4, z + Math.sin(a) * 1.5, Math.cos(a) * v, rnd(0.2, 0.8), Math.sin(a) * v, rnd(1.2, 2), 1.6 * big, rnd(5, 7) * big, dc, 0.5, 0, 3.2); }
+    // 6. streams of dirt thrown up in a fan: each stream is a line of grains launched the same way at falling speeds
+    if (!far) for (let k = 0, n = Math.round((lo ? 6 : 10) * Math.min(1.2, big)); k < n; k++) {
+      const a = k / n * TAU + rnd(-0.25, 0.25), tilt = rnd(0.18, 0.5), V = rnd(19, 27) * Math.sqrt(big);
+      for (let j = 0; j < 5; j++) { const f = 1 - j * 0.14, v = V * f;
+        smoke.spawn(x + Math.cos(a) * 0.6, y + 0.6, z + Math.sin(a) * 0.6, Math.cos(a) * v * tilt, v, Math.sin(a) * v * tilt, rnd(0.9, 1.4) - j * 0.06, 1 * big * (1 - j * 0.07), rnd(2.6, 3.6) * big, j < 2 ? 0x2a241e : dc, 0.9 - j * 0.09, 16, 0.6); }
+    }
+    // 7. embers and sparks: thrown out, they fall and bounce
+    for (let k = 0; k < 24 * big; k++) { const a = Math.random() * TAU, v = rnd(5, 17) * big;
+      fx.spawn(x, y + rnd(1, 2), z, Math.cos(a) * v, rnd(4, 15), Math.sin(a) * v, rnd(0.8, 1.8), 0.5, 0.12, Math.random() < 0.6 ? 0xff9a3a : 0xffd27a, 1, 16, 0.5); }
+    sparks(x, y + 1.2, z, 14, 15);
+    // 8. burning bits that fly off trailing smoke, and 9. two small fires left burning
+    if (!far) {
+      for (let k = 0, n = Math.round((lo ? 2 : 4) * Math.min(1.3, big)); k < n; k++) { const a = Math.random() * TAU, v = rnd(6, 13) * big;
+        bits.push({ x, y: y + 1.5, z, vx: Math.cos(a) * v, vy: rnd(8, 15), vz: Math.sin(a) * v, t: 0, life: rnd(0.9, 1.6), floor: y + 0.2, acc: 0, fire: false }); }
+      for (let k = 0; k < (big >= 1 ? 2 : 1); k++) { const a = Math.random() * TAU, r = rnd(1.5, 3.5) * big;
+        bits.push({ x: x + Math.cos(a) * r, y: y + 0.2, z: z + Math.sin(a) * r, vx: 0, vy: 0, vz: 0, t: 0, life: rnd(4, 6.5), floor: y + 0.2, acc: 0, fire: true, s: rnd(0.7, 1.1) * big }); }
+      // 10. clumps of earth raining down a moment later (the debris pieces: they tumble and bounce)
+      if (typeof debris !== 'undefined') debris.burst(x, y, z, Math.round((lo ? 4 : 8) * big), 0.38, [dc, 0x6a5a48, 0x857058], 0.85 * big, 0);
+    }
+    // 11. the scorch mark
+    { const M = marks[mi]; mi = (mi + 1) % marks.length; M.m.position.set(x, y + 0.03, z); M.m.rotation.y = Math.random() * TAU; M.m.scale.setScalar(rnd(6.5, 8) * big); M.t = 0; M.m.visible = true; M.m.material.opacity = 0.85; }
+  }
+  function update(dt) {
+    for (const R of rings) { if (!R.m.visible) continue; R.t += dt; const u = R.t / R.d;
+      if (u >= 1) { R.m.visible = false; continue; }
+      const e = 1 - (1 - u) * (1 - u) * (1 - u); R.m.scale.setScalar(0.5 + R.r * e); R.m.material.opacity = (1 - u) * (1 - u); }
+    for (const M of marks) { if (!M.m.visible) continue; M.t += dt;
+      if (M.t >= M.life) { M.m.visible = false; continue; }
+      M.m.material.opacity = 0.85 * Math.min(1, (M.life - M.t) / 6); }
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const b = bits[i]; b.t += dt; if (b.t >= b.life) { bits.splice(i, 1); continue; }
+      if (b.fire) {   // a small fire on the ground: flames and a thin smoke, dying down at the end
+        const k = 1 - b.t / b.life; b.acc += dt * 16 * (0.4 + k);
+        while (b.acc >= 1) { b.acc -= 1;
+          fire.spawn(b.x + rnd(-0.4, 0.4), b.y + 0.2, b.z + rnd(-0.4, 0.4), rnd(-0.3, 0.3), rnd(1.5, 3), rnd(-0.3, 0.3), rnd(0.35, 0.6), 0.6 * b.s, rnd(1.4, 2.2) * b.s * (0.5 + k * 0.5), 0xffffff, 0.85, -1.5, 1);
+          if (Math.random() < 0.35) smoke.spawn(b.x, b.y + 1.2, b.z, rnd(-0.3, 0.3), rnd(1.5, 2.5), rnd(-0.3, 0.3), rnd(2, 3), 1, rnd(3.5, 5) * b.s, 0x2a2624, 0.45, -0.4, 0.6); }
+        continue;
+      }
+      b.vy -= 22 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      if (b.y < b.floor) { b.y = b.floor; b.vy = Math.abs(b.vy) * 0.3; b.vx *= 0.5; b.vz *= 0.5; }
+      b.acc += dt * 22;
+      while (b.acc >= 1) { b.acc -= 1;
+        fire.spawn(b.x, b.y, b.z, 0, 0.5, 0, 0.3, 0.8, 1.5, 0xffffff, 0.9, 0, 2);
+        if (Math.random() < 0.45) smoke.spawn(b.x, b.y, b.z, rnd(-0.2, 0.2), 0.8, rnd(-0.2, 0.2), rnd(0.9, 1.5), 0.5, rnd(1.8, 2.6), 0x2c2826, 0.55, -0.3, 0.8); }
+    }
+  }
+  function clear() { bits.length = 0; for (const R of rings) R.m.visible = false; for (const M of marks) M.m.visible = false; }
+  return { boom, update, clear };
+})();
 function explosion(x, z, big = 1, y = 0) {
-  // layered like a real blast: a white flash, a fireball that rises and cools from white to dark red,
-  // thick smoke that rolls out of it and lingers, glowing embers that fall back, and a dust ring
-  fx.spawn(x, y + 1.5, z, 0, 0, 0, 0.22, 3 * big, 15 * big, 0xfff4d8, 1);
-  for (let k = 0; k < 18 * big; k++) {
-    const a = Math.random() * TAU, r = rnd(0, 1.4) * big, s = rnd(3, 10) * big;
-    fire.spawn(x + Math.cos(a) * r, y + rnd(0.8, 2.2), z + Math.sin(a) * r, Math.cos(a) * s, rnd(2, 7), Math.sin(a) * s, rnd(0.45, 0.9), rnd(1.6, 2.6) * big, rnd(4.5, 7) * big, 0xffffff, 0.95, -3, 3.2);
-  }
-  for (let k = 0; k < 16 * big; k++) {
-    const a = Math.random() * TAU, r = rnd(0, 1.8) * big, s = rnd(1, 4.5) * big;
-    smoke.spawn(x + Math.cos(a) * r, y + rnd(1, 3), z + Math.sin(a) * r, Math.cos(a) * s, rnd(1.5, 4.5), Math.sin(a) * s, rnd(2.4, 4.2), rnd(2.5, 3.5) * big, rnd(8, 12) * big, Math.random() < 0.5 ? 0x24211f : 0x353230, 0.8, -0.9, 1.3);
-  }
-  for (let k = 0; k < 22 * big; k++) {
-    const a = Math.random() * TAU, s = rnd(5, 16) * big;
-    fx.spawn(x, y + rnd(1, 2), z, Math.cos(a) * s, rnd(4, 14), Math.sin(a) * s, rnd(0.7, 1.6), 0.45, 0.12, Math.random() < 0.6 ? 0xff9a3a : 0xffd27a, 1, 16, 0.6);
-  }
-  for (let k = 0; k < 10 * big; k++) {
-    const a = k / (10 * big) * TAU + rnd(-0.2, 0.2);
-    smoke.spawn(x + Math.cos(a) * 1.5, y + 0.4, z + Math.sin(a) * 1.5, Math.cos(a) * 14 * big, 0.3, Math.sin(a) * 14 * big, rnd(0.9, 1.4), 1.6 * big, 4.5 * big, 0x5a554e, 0.45, 0, 3.5);
-  }
-  sparks(x, y + 1.2, z, 12, 14);
+  blast.boom(x, z, big, y);
   const L = boomLights[boomLightIdx]; boomLightIdx = (boomLightIdx + 1) % Math.max(1, boomLights.length);
   if (L) { L.l.position.set(x, y + 4, z); L.t = 0.6; L.l.intensity = 5 * big; }
   addShake(x, z, 0.9 * big, 70);
@@ -4008,7 +4089,7 @@ function clearWorld() {
   for (const o of mineObjs.values()) scene.remove(o.m); mineObjs.clear();
   clearWeaponFx();
   for (const o of slickObjs.values()) { scene.remove(o.m); o.m.material.dispose(); } slickObjs.clear();
-  fx.clear(); fire.clear(); smoke.clear(); debris.clear();
+  fx.clear(); fire.clear(); smoke.clear(); debris.clear(); blast.clear();
   ruleFx.reset();
   for (const p of pads) setPadActive(p, true);
   ballS.have = false;
@@ -6498,7 +6579,7 @@ function updateVisuals(dt, time) {
   if (vt === 2) for (const v of MAP.vents) for (let k = 0; k < 3; k++) {
     fx.spawn(rnd(v.x0 + 1, v.x1 - 1), v.y + 0.2, rnd(v.z0 + 1, v.z1 - 1), rnd(-0.5, 0.5), rnd(3, 6), rnd(-0.5, 0.5), rnd(0.3, 0.6), 1.2, 0.3, Math.random() < 0.5 ? 0xff6a1a : 0xffb43a, 0.9);
   }
-  fx.update(dt); fire.update(dt); smoke.update(dt); debris.update(dt);
+  blast.update(dt); fx.update(dt); fire.update(dt); smoke.update(dt); debris.update(dt);
   for (const L of boomLights) { if (L.t > 0) { L.t -= dt; L.l.intensity = Math.max(0, L.t / 0.6) * 5; } else L.l.intensity = 0; }
 }
 
