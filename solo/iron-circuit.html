@@ -3892,6 +3892,17 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) {
   L.fragmentShader = L.fragmentShader
     .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 inkAlb = diffuseColor.rgb, inkAlb0 = diffuseColor.rgb;\n#ifdef INK_TOON\n{ float mx = max(inkAlb.r, max(inkAlb.g, inkAlb.b)), mn = min(inkAlb.r, min(inkAlb.g, inkAlb.b)); inkAlb = (mx - mn) / max(mx, 1e-3) < 0.35 ? vec3(0.88, 0.79, 0.62) : inkAlb / max(mx, 1e-3) * 0.85; }\n#endif')
     .replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', [
+      '#ifdef INK_MASK',   // light and shadow as masks between three finished versions of the object: colour, black, white
+      '  { vec3 lit = outgoingLight - totalEmissiveRadiance; float aL = max(dot(inkAlb0, vec3(0.299, 0.587, 0.114)), 0.005), lv = dot(lit, vec3(0.299, 0.587, 0.114)) / aL;',
+      '    float mx = max(inkAlb0.r, max(inkAlb0.g, inkAlb0.b)), mn = min(inkAlb0.r, min(inkAlb0.g, inkAlb0.b)), sat = (mx - mn) / max(mx, 1e-3);',
+      '    vec3 vCol = sat > 0.3 ? inkAlb0 / max(mx, 1e-3) * 0.8 : vec3(mix(0.08, 0.5, smoothstep(0.02, 0.5, mx)));',   // the colour version: one flat colour per part
+      '    vec3 V[3]; V[0] = vCol; V[1] = vec3(0.012); V[2] = vec3(0.9);',
+      '    float fw = max(fwidth(lv), 0.02);',
+      '    float kA = smoothstep(INK_HI - fw, INK_HI + fw, lv), kB = 1.0 - smoothstep(INK_LO - fw, INK_LO + fw, lv);',   // antialiased mask edges
+      '    vec3 tc = mix(mix(V[INK_C], V[INK_A], kA), V[INK_B], kB);',
+      '    if (mx > 0.98 && sat > 0.5) tc = inkAlb0;',   // lamps keep their colour in every version
+      '    outgoingLight = tc; }',
+      '#endif',
       '#ifdef INK_TOON',
       '  { vec3 lit = outgoingLight - totalEmissiveRadiance; float aL = max(dot(inkAlb0, vec3(0.299, 0.587, 0.114)), 0.005), oL = dot(lit, vec3(0.299, 0.587, 0.114)), lv = oL / aL;',
       '    vec3 tc = lv > INK_HI ? inkAlb : lv > INK_LO ? inkAlb * 0.55 : vec3(0.0);',
@@ -3902,6 +3913,26 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) {
       '    outgoingLight = tc + totalEmissiveRadiance; }',
       '#endif',
       'gl_FragColor = vec4( outgoingLight, diffuseColor.a );'].join('\n'));
+}
+// Ink mask test: which version (0 colour, 1 black, 2 white) the light (A), the shadow (B) and the rest (C) show.
+function inkMask(m, map, hi = 0.75, lo = 0.35) {
+  m.defines = m.defines || {}; delete m.defines.INK_TOON; delete m.defines.INK_MASK;
+  if (map) Object.assign(m.defines, { INK_MASK: '', INK_A: String(map[0]), INK_B: String(map[1]), INK_C: String(map[2]), INK_HI: hi.toFixed(3), INK_LO: lo.toFixed(3) });
+  m.extensions = Object.assign(m.extensions || {}, { derivatives: true }); m.needsUpdate = true;
+}
+// Outline from the shape itself: a shell pushed out along smoothed normals, drawn from behind, a constant width on screen.
+const hullMat = (color, px) => new THREE.ShaderMaterial({
+  uniforms: { uCol: { value: new THREE.Color(color) }, uPx: { value: px }, uRes: { value: new THREE.Vector2(1, 1) } },
+  vertexShader: 'attribute vec3 hullN; uniform float uPx; uniform vec2 uRes; void main() { vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); vec3 n = normalMatrix * hullN; vec2 o = (projectionMatrix * vec4(n, 0.0)).xy; float l = length(o); if (l > 1e-5) p.xy += o / l * uPx * 2.0 / uRes * p.w; gl_Position = p; }',
+  fragmentShader: 'uniform vec3 uCol; void main() { gl_FragColor = vec4(uCol, 1.0); }',
+  side: THREE.BackSide });
+function inkHull(mesh, mat) {
+  const g = mesh.geometry, P = g.attributes.position, N = g.attributes.normal, n = P.count, key = new Map(), acc = new Float32Array(n * 3);
+  const k = i => Math.round(P.getX(i) * 500) + ',' + Math.round(P.getY(i) * 500) + ',' + Math.round(P.getZ(i) * 500);
+  for (let i = 0; i < n; i++) { const kk = k(i); let a = key.get(kk); if (!a) key.set(kk, a = [0, 0, 0]); a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i); }
+  for (let i = 0; i < n; i++) { const a = key.get(k(i)), l = Math.hypot(a[0], a[1], a[2]) || 1; acc[i * 3] = a[0] / l; acc[i * 3 + 1] = a[1] / l; acc[i * 3 + 2] = a[2] / l; }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', P); hg.setAttribute('hullN', new THREE.BufferAttribute(acc, 3)); if (g.index) hg.setIndex(g.index);
+  const h = new THREE.Mesh(hg, mat); h.frustumCulled = false; mesh.add(h); return h;
 }
 const inkToonMats = new Set();   // the materials that take the light-paint shading in the ink style (cars for now)
 function inkToon(m, on) { m.defines = m.defines || {}; if (on) { m.defines.INK_TOON = ''; m.defines.INK_HI = '0.6'; m.defines.INK_LO = '0.3'; if (store.get('ironcircuit.inkInv') === '1') m.defines.INK_INV = ''; } else { delete m.defines.INK_TOON; delete m.defines.INK_INV; } m.needsUpdate = true; }
@@ -9918,7 +9949,7 @@ function ceilingAt(x, z, y) {
 }
 // (test hook: screenshots can place the camera)
 let camOverride = null;
-window.ironDebug = { pools: () => ({ fx, fire, smoke }), boom: (x, z, b, y) => explosion(x, z, b, y), mapId: () => MAPID, music: () => music, musicNow: f => { musicOverride = f; }, listener: () => listener, fxCount: () => ({ tracers: tracers.filter(t => t.on).length, rockets: rocketObjs.size, shells: projObjs.size, mines: mineObjs.size }), buildCar: d => buildCar(d), loft: (a, o) => loftGeo(a, o), sfx: () => sfx, renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
+window.ironDebug = { grimeU: () => grimeU, inkMask: (m, map, hi, lo) => inkMask(m, map, hi, lo), inkHull: (mesh, mat) => inkHull(mesh, mat), hullMat: (c, px) => hullMat(c, px), pools: () => ({ fx, fire, smoke }), boom: (x, z, b, y) => explosion(x, z, b, y), mapId: () => MAPID, music: () => music, musicNow: f => { musicOverride = f; }, listener: () => listener, fxCount: () => ({ tracers: tracers.filter(t => t.on).length, rockets: rocketObjs.size, shells: projObjs.size, mines: mineObjs.size }), buildCar: d => buildCar(d), loft: (a, o) => loftGeo(a, o), sfx: () => sfx, renderer: () => renderer, replay: () => replay, state: () => ({ mode, time, rules: RULES }), map: () => MAP, camera: () => camera, scene: () => scene, cam: f => { camOverride = f; }, local: () => local, roots: () => { const o = {}; for (const k in trackSet) { let v = 0, n = 0, inst = 0; trackSet[k].root.traverse(m => { if (m.isMesh) { n++; v += m.geometry.attributes.position.count * (m.isInstancedMesh ? m.count : 1); if (m.isInstancedMesh) inst += m.count; } }); o[k] = { n, v, inst }; } return o; } };
 function updateCamera(dt, time) {
   if (camOverride) { camOverride(camera); return; }
   let focus = null;
